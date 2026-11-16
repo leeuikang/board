@@ -6,7 +6,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 ## 진행 순서
 
 - [x] 의존성 추가 — 테스트 통과
-- [ ] [01. 공통 예외 처리](01-common-exception.md)
+- [x] [01. 공통 예외 처리](01-common-exception.md)
 - [ ] [02. 게시글](02-post.md)
 - [ ] [03. 댓글](03-comment.md)
 - [ ] [04. 회원 + Security](04-member.md)
