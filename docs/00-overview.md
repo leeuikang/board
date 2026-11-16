@@ -1,0 +1,41 @@
+# 00. 개요
+
+Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시판 REST API를 만듭니다.
+기능은 아래 순서대로 하나씩 구현하고, 단계마다 완료 기준을 통과한 뒤 커밋합니다.
+
+## 진행 순서
+
+- [x] 의존성 추가 — 테스트 통과
+- [x] [01. 공통 예외 처리](01-common-exception.md)
+- [x] [02. 게시글](02-post.md)
+- [x] [03. 댓글](03-comment.md)
+- [ ] [04. 회원 + Security](04-member.md)
+
+단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
+
+## 패키지 구조
+
+```
+org/board
+├── post/     controller · service · repository · domain · dto
+├── comment/  controller · service · repository · domain · dto
+├── member/   controller · service · repository · domain · dto
+└── global/   config · domain · exception
+```
+
+## 기술 결정
+
+JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내장 DB로 시작합니다. H2는 앱을 재시작하면 데이터가 초기화됩니다.
+
+| 의존성 | 용도 | 추가 시점 |
+| --- | --- | --- |
+| spring-boot-starter-webmvc | REST API (컨트롤러, JSON) | 추가함 |
+| spring-boot-starter-data-jpa | 엔티티·리포지토리 | 추가함 |
+| spring-boot-starter-validation | 요청 값 검증 (@NotBlank 등) | 추가함 |
+| h2 | 내장 DB (실행 시에만) | 추가함 |
+| webmvc-test, data-jpa-test | 컨트롤러·리포지토리 테스트 | 추가함 |
+| spring-boot-starter-security | 로그인·권한 | 04 단계에서 |
+
+Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
+
+로컬에서 Gradle을 돌리려면 `JAVA_HOME`이 JDK 17을 가리켜야 합니다(예: `~/.jdks/graalvm-jdk-17.0.12`).

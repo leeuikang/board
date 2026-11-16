@@ -1,0 +1,34 @@
+---
+name: next-step
+model: sonnet
+description: Implements the next unchecked step from docs/00-overview.md end to end — read spec, clarify, implement, test, review, update checkboxes, commit after approval. Use when the user says "다음 단계", "next step", or names a docs step (01–04) to implement.
+---
+
+# Next Step
+
+Work through exactly ONE step from `docs/`. Never start the following step in the same run.
+
+## 1. Pick the step
+- Read `docs/00-overview.md`. The target is the first unchecked `- [ ]` item under "진행 순서", unless the user named a specific step.
+- Read that step's doc fully. Also read earlier step docs it depends on (e.g. 02–04 use the exception format from 01).
+
+## 2. Clarify before coding
+- List anything the doc leaves open (marked **미정**, "제안", or ambiguous) and ask the user. Do not pick silently.
+- State a short plan mapped to the doc's 완료 기준:
+  ```
+  1. [what] → verify: [which test / criterion]
+  ```
+
+## 3. Implement
+- Follow the `spring-conventions` skill and the package layout in `00-overview.md`.
+- Write tests for every 완료 기준 item and every status code in the doc's table.
+- Add dependencies only if the doc says this step adds them (e.g. Security in 04).
+
+## 4. Verify
+- Run the `test-runner` agent. Fix failures and rerun until all pass.
+- Run the `code-reviewer` agent. Fix real issues; tell the user about any you deliberately skip.
+
+## 5. Close out
+- Check off satisfied items in the step doc's "완료 기준" and the step in `00-overview.md`. Leave unmet items unchecked and say why.
+- Show the user a summary (files changed, tests added, open questions).
+- Never run `git commit` — the user commits. Only suggest the files to stage and a commit message following recent history (e.g. `-feat : 01 공통 예외 처리`).
