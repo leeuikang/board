@@ -1,5 +1,6 @@
 package org.board.post.service;
 
+import org.board.comment.repository.CommentRepository;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.post.domain.Post;
@@ -18,9 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostService {
 
     private final PostRepository postRepository;
+    private final CommentRepository commentRepository;
 
-    public PostService(PostRepository postRepository) {
+    public PostService(PostRepository postRepository, CommentRepository commentRepository) {
         this.postRepository = postRepository;
+        this.commentRepository = commentRepository;
     }
 
     @Transactional
@@ -48,7 +51,9 @@ public class PostService {
 
     @Transactional
     public void delete(Long id) {
-        postRepository.delete(getPost(id));
+        Post post = getPost(id);
+        commentRepository.deleteAllByPostId(id);
+        postRepository.delete(post);
     }
 
     private Post getPost(Long id) {

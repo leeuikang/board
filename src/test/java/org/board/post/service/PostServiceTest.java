@@ -1,8 +1,12 @@
 package org.board.post.service;
 
+import org.board.comment.domain.Comment;
+import org.board.comment.repository.CommentRepository;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.post.domain.Post;
+import org.board.post.repository.PostRepository;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
@@ -21,6 +25,12 @@ class PostServiceTest {
 
     @Autowired
     PostService postService;
+
+    @Autowired
+    PostRepository postRepository;
+
+    @Autowired
+    CommentRepository commentRepository;
 
     @Test
     void 작성하면_작성시각과_수정시각이_채워진다() {
@@ -76,6 +86,22 @@ class PostServiceTest {
 
         assertThatThrownBy(() -> postService.findById(created.id()))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 게시글을_삭제하면_댓글도_삭제된다() {
+        PostResponse created = postService.create(new PostCreateRequest("제목", "본문", "작성자"));
+        Post post = postRepository.findById(created.id()).orElseThrow();
+        commentRepository.save(new Comment(post, "댓글1", "작성자"));
+        commentRepository.save(new Comment(post, "댓글2", "작성자"));
+        PostResponse other = postService.create(new PostCreateRequest("다른 글", "본문", "작성자"));
+        commentRepository.save(new Comment(postRepository.findById(other.id()).orElseThrow(), "남는 댓글", "작성자"));
+
+        postService.delete(created.id());
+        postRepository.flush();
+
+        assertThat(commentRepository.findAll()).extracting(Comment::getContent).containsExactly("남는 댓글");
+        assertThat(postRepository.existsById(created.id())).isFalse();
     }
 
     @Test
