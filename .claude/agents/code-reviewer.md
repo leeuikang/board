@@ -6,5 +6,7 @@ model: inherit
 ---
 Inspect `git diff` and `git status`. Flag: changes not traceable to the request,
 speculative abstractions/config, unrelated refactors, missing tests for new behavior,
-Spring issues (field injection, logic in controllers, missing @Transactional on writes).
+violations of `.claude/skills/spring-conventions/SKILL.md`.
+Then find the step doc in `docs/` the change belongs to and check each 완료 기준 item
+and each endpoint/status code in its table: met, unmet, or untested.
 Report findings ranked by severity with file:line. Never edit files.

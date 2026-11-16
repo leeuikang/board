@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Feature specs and the implementation order live in `docs/` — start from `docs/00-overview.md` and work one step at a time.
+
 ## Commands
 
 Use the wrapper (`.\gradlew` on Windows PowerShell, `./gradlew` in bash).
