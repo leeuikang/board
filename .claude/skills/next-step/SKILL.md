@@ -29,5 +29,5 @@ Work through exactly ONE step from `docs/`. Never start the following step in th
 
 ## 5. Close out
 - Check off satisfied items in the step doc's "완료 기준" and the step in `00-overview.md`. Leave unmet items unchecked and say why.
-- Show the user a summary (files changed, tests added, open questions) and ask before committing.
-- Commit message format follows recent history (e.g. `-feat : 01 공통 예외 처리`).
+- Show the user a summary (files changed, tests added, open questions).
+- Never run `git commit` — the user commits. Only suggest the files to stage and a commit message following recent history (e.g. `-feat : 01 공통 예외 처리`).

@@ -13,6 +13,8 @@
 
 검증 규칙: 제목은 1–100자, 본문은 비어 있을 수 없음. 없는 id는 404, 검증 실패는 400을 돌려줍니다.
 
+01에서 미룬 작업: 깨진 JSON(`HttpMessageNotReadableException`)과 경로 타입 불일치(`/api/posts/abc`, `MethodArgumentTypeMismatchException`)도 `{status, message}` 형식의 400으로 응답하게 `GlobalExceptionHandler`에 추가합니다.
+
 ## 완료 기준
 
 - [ ] 다섯 엔드포인트가 위 표대로 응답한다
