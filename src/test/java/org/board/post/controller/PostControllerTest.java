@@ -91,6 +91,20 @@ class PostControllerTest {
     }
 
     @Test
+    void 수정_요청의_author는_오류_없이_무시된다() throws Exception {
+        given(postService.update(eq(1L), any(PostUpdateRequest.class))).willReturn(response);
+
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "새 제목", "content": "새 본문", "author": "다른사람"}
+                                """))
+                .andExpect(status().isOk());
+
+        verify(postService).update(1L, new PostUpdateRequest("새 제목", "새 본문"));
+    }
+
+    @Test
     void 삭제하면_204를_반환한다() throws Exception {
         mockMvc.perform(delete("/api/posts/1"))
                 .andExpect(status().isNoContent());
