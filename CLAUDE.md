@@ -4,18 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Feature specs and the implementation order live in `docs/` — start from `docs/00-overview.md` and work one step at a time.
 
-## Commands
-
-Use the wrapper (`.\gradlew` on Windows PowerShell, `./gradlew` in bash).
-
-```
-./gradlew build                 # compile + test + package
-./gradlew bootRun               # run the application
-./gradlew test                  # run all tests
-./gradlew test --tests "org.board.BoardApplicationTests"                 # single test class
-./gradlew test --tests "org.board.BoardApplicationTests.contextLoads"    # single test method
-./gradlew clean
-```
+Gradle needs `JAVA_HOME` set to JDK 17 (`~/.jdks/graalvm-jdk-17.0.12`); it is unset by default on this machine.
 
 ## Coding Guidelines
 

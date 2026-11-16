@@ -1,5 +1,6 @@
 ---
 name: next-step
+model: sonnet
 description: Implements the next unchecked step from docs/00-overview.md end to end — read spec, clarify, implement, test, review, update checkboxes, commit after approval. Use when the user says "다음 단계", "next step", or names a docs step (01–04) to implement.
 ---
 

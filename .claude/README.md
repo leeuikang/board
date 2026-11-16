@@ -39,7 +39,7 @@
 | 이름 | 모델 | 도구 | 역할 |
 | --- | --- | --- | --- |
 | `test-runner` | haiku | Bash, Read, Grep, Glob | `./gradlew test` 실행 후 통과·실패 수와 실패 원인을 짧게 보고합니다. JDK·`JAVA_HOME` 문제는 테스트 실패와 구분해 "환경 문제"로 보고합니다. |
-| `code-reviewer` | inherit | Read, Grep, Glob, Bash | `git diff`를 CLAUDE.md 지침과 `spring-conventions` 기준으로 검토하고, 해당 단계 docs의 완료 기준·엔드포인트별 충족 여부를 보고합니다. |
+| `code-reviewer` | sonnet | Read, Grep, Glob, Bash | `git diff`를 CLAUDE.md 지침과 `spring-conventions` 기준으로 검토하고, 해당 단계 docs의 완료 기준·엔드포인트별 충족 여부를 보고합니다. |
 
 두 에이전트 모두 파일을 수정하지 않고 보고만 합니다.
 
@@ -47,7 +47,7 @@
 
 | 이름 | 언제 쓰나 | 내용 |
 | --- | --- | --- |
-| `next-step` | "다음 단계", `/next-step`, 특정 단계(01–04) 구현 요청 | 단계 선택부터 커밋 메시지 제안까지 한 단계만 진행하는 절차 |
+| `next-step` | "다음 단계", `/next-step`, 특정 단계(01–04) 구현 요청 | 단계 선택부터 커밋 메시지 제안까지 한 단계만 진행하는 절차. sonnet으로 실행 |
 | `spring-conventions` | `src/` 코드 작성·리뷰 시 | 계층별 역할, 생성자 주입, record DTO, `@Transactional`, 공통 예외 사용, 테스트 패턴, Spring Boot 4 주의점 |
 | `karpathy-guidelines` | 코드 작성·리뷰·리팩터링 시 | 가정 명시, 최소 구현, 국소적 변경, 검증 가능한 목표 |
 
