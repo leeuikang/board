@@ -3,15 +3,21 @@ package org.board.global.config;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.board.member.controller.JwtLoginHandler;
 import org.board.member.controller.LoginHandler;
+import org.board.member.repository.MemberRepository;
 import org.board.member.service.JwtTokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
@@ -45,12 +51,18 @@ public class JwtAuthConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder() {
+    NimbusJwtDecoder jwtDecoder() {
         return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
     @Bean
-    AuthModeConfigurer jwtAuthMode(JwtDecoder jwtDecoder) {
+    AuthModeConfigurer jwtAuthMode(NimbusJwtDecoder jwtDecoder, MemberRepository memberRepository) {
+        // 서명·만료 검사(기본 검증)에 더해, 탈퇴해서 없어진 회원의 토큰은 만료 전이어도 401로 거부한다
+        OAuth2TokenValidator<Jwt> memberExists = jwt -> memberRepository.existsByEmail(jwt.getSubject())
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "존재하지 않는 회원입니다.", null));
+        jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), memberExists));
+
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
         // 만료된 토큰을 계속 보내는 클라이언트도 다시 로그인하고 글을 볼 수 있도록 공개 요청에서는 토큰을 무시
         BearerTokenResolver resolver = request ->

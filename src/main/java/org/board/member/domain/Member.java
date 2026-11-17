@@ -7,8 +7,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import org.board.global.domain.BaseTimeEntity;
 
+import java.time.LocalDateTime;
+
 @Entity
 public class Member extends BaseTimeEntity {
+
+    private static final String WITHDRAWN_EMAIL_PREFIX = "withdrawn-"; // '@'가 없어 가입 이메일과 겹치지 않는다
+    private static final String WITHDRAWN_NICKNAME = "탈퇴한 회원";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,6 +27,8 @@ public class Member extends BaseTimeEntity {
 
     @Column(nullable = false, length = 20)
     private String nickname;
+
+    private LocalDateTime withdrawnAt;
 
     protected Member() {
     }
@@ -46,5 +53,28 @@ public class Member extends BaseTimeEntity {
 
     public String getNickname() {
         return nickname;
+    }
+
+    public boolean isWithdrawn() {
+        return withdrawnAt != null;
+    }
+
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
+    /**
+     * 탈퇴 처리. 글·댓글이 가리키는 행은 남기되, 이메일을 이메일 형식이 아닌 회원별 고유 값으로 바꿔
+     * 같은 이메일로 다시 가입할 수 있게 하고, 로그인할 수 없는 비밀번호로 덮어쓴다.
+     */
+    public void withdraw(String unusableEncodedPassword) {
+        this.email = WITHDRAWN_EMAIL_PREFIX + id;
+        this.password = unusableEncodedPassword;
+        this.nickname = WITHDRAWN_NICKNAME;
+        this.withdrawnAt = LocalDateTime.now();
     }
 }
