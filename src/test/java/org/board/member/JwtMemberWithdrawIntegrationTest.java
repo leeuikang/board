@@ -6,7 +6,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +32,9 @@ class JwtMemberWithdrawIntegrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JwtEncoder jwtEncoder;
 
     private void signUp(String email, String nickname) throws Exception {
         mockMvc.perform(post("/api/members")
@@ -76,6 +86,46 @@ class JwtMemberWithdrawIntegrationTest {
         mockMvc.perform(get("/api/posts").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk());
         login("bye@jwt-withdraw.com", "password1", 401);
+    }
+
+    private String tokenIssuedAt(String email, Instant issuedAt) {
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(email)
+                .issuedAt(issuedAt)
+                .expiresAt(Instant.now().plusSeconds(3600))
+                .build();
+        return "Bearer " + jwtEncoder.encode(
+                JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+
+    @Test
+    void 탈퇴_전에_발급된_토큰은_같은_이메일로_다시_가입한_계정에_쓸_수_없다() throws Exception {
+        signUp("again@jwt-withdraw.com", "옛계정");
+        String old = login("again@jwt-withdraw.com", "password1", 200);
+        mockMvc.perform(delete("/api/members/me").header(HttpHeaders.AUTHORIZATION, old)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isNoContent());
+        signUp("again@jwt-withdraw.com", "새계정");
+
+        // 다시 가입하기 전(탈퇴 전)에 발급된, 아직 만료되지 않은 토큰. 실제 토큰은 같은 초 안에 만들어질 수 있어 시각을 정해 만든다.
+        String issuedBeforeSignUp = tokenIssuedAt("again@jwt-withdraw.com", Instant.now().minusSeconds(60));
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, issuedBeforeSignUp))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/posts").header(HttpHeaders.AUTHORIZATION, issuedBeforeSignUp)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isUnauthorized());
+
+        // 새 계정으로 새로 받은 토큰은 가입 직후(같은 초)여도 통과한다
+        String fresh = login("again@jwt-withdraw.com", "password1", 200);
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, fresh))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("새계정"));
     }
 
     @Test
