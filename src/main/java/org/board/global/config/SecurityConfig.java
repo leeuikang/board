@@ -5,6 +5,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.global.exception.ErrorResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,28 +15,47 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
+/**
+ * 세션·JWT 공통 설정. 방식별 설정은 {@code board.auth.mode}에 따라
+ * {@link SessionAuthConfig} 또는 {@link JwtAuthConfig} 중 하나가 적용된다.
+ */
 @Configuration
+@Import({SessionAuthConfig.class, JwtAuthConfig.class})
 public class SecurityConfig {
 
+    /** 로그인 없이 접근 가능한 요청. JWT 모드는 여기에 실린 토큰을 검사하지 않는다. */
+    static final RequestMatcher PUBLIC_ENDPOINTS = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/members"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"));
+
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                            AuthModeConfigurer authMode) {
+        AuthenticationEntryPoint entryPoint =
+                (req, res, ex) -> writeError(objectMapper, res, ErrorCode.UNAUTHORIZED);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/members", "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/posts", "/api/posts/**").permitAll()
+                        .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
-                        .authenticationEntryPoint((req, res, ex) -> writeError(objectMapper, res, ErrorCode.UNAUTHORIZED))
+                        .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler((req, res, ex) -> writeError(objectMapper, res, ErrorCode.FORBIDDEN)))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpStatus.NO_CONTENT.value())));
+        authMode.configure(http, entryPoint);
         return http.build();
     }
 

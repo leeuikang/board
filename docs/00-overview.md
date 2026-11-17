@@ -34,7 +34,8 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | spring-boot-starter-validation | 요청 값 검증 (@NotBlank 등) | 추가함 |
 | h2 | 내장 DB (실행 시에만) | 추가함 |
 | webmvc-test, data-jpa-test | 컨트롤러·리포지토리 테스트 | 추가함 |
-| spring-boot-starter-security | 로그인·권한 | 04 단계에서 |
+| spring-boot-starter-security | 로그인·권한 | 추가함 (04) |
+| spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 
