@@ -82,7 +82,10 @@ public class JwtAuthConfig {
                         .jwt(jwt -> jwt.decoder(jwtDecoder)));
     }
 
-    /** iat는 초 단위로 잘려 담기므로, 가입한 그 초에 발급된 토큰도 통과하도록 가입 시각도 초 단위로 자른다. */
+    /**
+     * iat는 초 단위로 잘려 담기므로, 가입한 그 초에 발급된 토큰도 통과하도록 가입 시각도 초 단위로 자른다.
+     * 서버 한 대(같은 시계)와 초 미만까지 저장하는 가입 시각 컬럼을 전제로 한다(docs/08 참고).
+     */
     private static boolean isIssuedAfterSignUp(Jwt jwt, Member member) {
         Instant signedUpAt = member.getCreatedAt().truncatedTo(ChronoUnit.SECONDS)
                 .atZone(ZoneId.systemDefault()).toInstant();

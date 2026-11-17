@@ -178,10 +178,14 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 start.countDown();
 
                 // 비밀번호 변경이 먼저 끝나면 탈퇴의 비밀번호 확인이 틀려 400이 된다. 이때는 탈퇴하지 않은 상태로 남는다.
+                // 비밀번호 변경이 세션을 끊은 뒤 도착한 탈퇴는 401이 된다. 이때도 탈퇴하지 않은 상태로 남는다.
                 int withdrawStatus = withdrawal.get(15, TimeUnit.SECONDS);
-                assertThat(withdrawStatus).as("round %d withdraw", round).isIn(204, 400);
+                int passwordStatus = passwordChange.get(15, TimeUnit.SECONDS);
+                assertThat(withdrawStatus).as("round %d withdraw", round).isIn(204, 400, 401);
                 assertThat(rename.get(15, TimeUnit.SECONDS)).as("round %d rename", round).isIn(200, 401);
-                assertThat(passwordChange.get(15, TimeUnit.SECONDS)).as("round %d password", round).isIn(204, 401);
+                assertThat(passwordStatus).as("round %d password", round).isIn(204, 401);
+                // 회원 잠금으로 차례로 처리되므로 탈퇴와 비밀번호 변경이 둘 다 성공할 수는 없다
+                assertThat(withdrawStatus == 204 && passwordStatus == 204).as("round %d both succeeded", round).isFalse();
 
                 Member stored = memberRepository.findById(leaverId).orElseThrow();
                 if (withdrawStatus == 204) {
