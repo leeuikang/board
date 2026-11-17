@@ -85,6 +85,11 @@ class MyActivityControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/members/me/comments").param("page", "-1"))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/posts").param("page", "10000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 10000000 이하여야 합니다."));
+        mockMvc.perform(get("/api/members/me/comments").param("page", "10000001"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

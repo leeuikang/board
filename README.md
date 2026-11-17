@@ -43,7 +43,7 @@ Spring Boot 게시판 프로젝트.
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
 | 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글만) |
 
-목록은 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0 이상, `size` 1–100).
+목록은 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100).
 페이지 응답은 `{content, page, size, totalElements, totalPages}` 형식입니다.
 
 - **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·500).
