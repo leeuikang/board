@@ -27,7 +27,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "board.auth.mode=jwt")
+@SpringBootTest(properties = {
+        "board.auth.mode=jwt",
+        "board.jwt.secret=test-only-jwt-secret-0123456789abcdefghij"
+})
 @AutoConfigureMockMvc
 class JwtAuthFlowIntegrationTest {
 

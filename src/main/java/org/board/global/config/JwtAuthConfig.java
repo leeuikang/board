@@ -3,6 +3,7 @@ package org.board.global.config;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.board.member.controller.JwtLoginHandler;
 import org.board.member.controller.LoginHandler;
+import org.board.member.service.JwtTokenService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -29,10 +30,11 @@ public class JwtAuthConfig {
 
     private static final int MIN_SECRET_BYTES = 32; // HS256은 256비트 이상 키가 필요
 
-    public JwtAuthConfig(@Value("${board.jwt.secret}") String secret) {
+    public JwtAuthConfig(@Value("${board.jwt.secret:}") String secret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < MIN_SECRET_BYTES) { // 로그인 시 500이 아니라 시작 시점에 실패하도록
-            throw new IllegalStateException("board.jwt.secret은 " + MIN_SECRET_BYTES + "바이트 이상이어야 합니다.");
+        if (bytes.length < MIN_SECRET_BYTES) { // 기본 키 없이, 키가 없거나 짧으면 시작 시점에 실패
+            throw new IllegalStateException("JWT 모드에서는 board.jwt.secret(환경변수 BOARD_JWT_SECRET)을 "
+                    + MIN_SECRET_BYTES + "바이트 이상으로 설정해야 합니다.");
         }
         this.key = new SecretKeySpec(bytes, "HmacSHA256");
     }
@@ -62,7 +64,12 @@ public class JwtAuthConfig {
     }
 
     @Bean
-    LoginHandler jwtLoginHandler(JwtEncoder jwtEncoder, @Value("${board.jwt.expiration}") Duration expiration) {
-        return new JwtLoginHandler(jwtEncoder, expiration);
+    JwtTokenService jwtTokenService(JwtEncoder jwtEncoder, @Value("${board.jwt.expiration}") Duration expiration) {
+        return new JwtTokenService(jwtEncoder, expiration);
+    }
+
+    @Bean
+    LoginHandler jwtLoginHandler(JwtTokenService jwtTokenService) {
+        return new JwtLoginHandler(jwtTokenService);
     }
 }
