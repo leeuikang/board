@@ -159,6 +159,12 @@ class JwtAuthFlowIntegrationTest {
     }
 
     @Test
+    void 토큰_없이_로그아웃해도_204() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 로그아웃은_204() throws Exception {
         signUp("logout@jwt.com", "로그아웃");
         String token = login("logout@jwt.com");

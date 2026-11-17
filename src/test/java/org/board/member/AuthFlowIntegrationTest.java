@@ -129,6 +129,12 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
+    void 로그인하지_않고_로그아웃해도_204() throws Exception {
+        mockMvc.perform(post("/api/auth/logout"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 로그인_없이_글을_쓰면_401() throws Exception {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
