@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
@@ -32,8 +34,8 @@ public class PostController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse create(@Valid @RequestBody PostCreateRequest request) {
-        return postService.create(request);
+    public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {
+        return postService.create(principal.getName(), request);
     }
 
     @GetMapping
@@ -50,13 +52,14 @@ public class PostController {
     }
 
     @PutMapping("/{id}")
-    public PostResponse update(@PathVariable Long id, @Valid @RequestBody PostUpdateRequest request) {
-        return postService.update(id, request);
+    public PostResponse update(Principal principal, @PathVariable Long id,
+                               @Valid @RequestBody PostUpdateRequest request) {
+        return postService.update(principal.getName(), id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        postService.delete(id);
+    public void delete(Principal principal, @PathVariable Long id) {
+        postService.delete(principal.getName(), id);
     }
 }

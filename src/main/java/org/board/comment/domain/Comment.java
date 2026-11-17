@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import org.board.global.domain.BaseTimeEntity;
+import org.board.member.domain.Member;
 import org.board.post.domain.Post;
 
 @Entity
@@ -25,16 +26,21 @@ public class Comment extends BaseTimeEntity {
     @Column(nullable = false, length = 500)
     private String content;
 
-    @Column(nullable = false, length = 20)
-    private String author;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_id", nullable = false)
+    private Member member;
 
     protected Comment() {
     }
 
-    public Comment(Post post, String content, String author) {
+    public Comment(Post post, String content, Member member) {
         this.post = post;
         this.content = content;
-        this.author = author;
+        this.member = member;
+    }
+
+    public boolean isWrittenBy(String email) {
+        return member.getEmail().equals(email);
     }
 
     public void update(String content) {
@@ -53,7 +59,7 @@ public class Comment extends BaseTimeEntity {
         return content;
     }
 
-    public String getAuthor() {
-        return author;
+    public Member getMember() {
+        return member;
     }
 }

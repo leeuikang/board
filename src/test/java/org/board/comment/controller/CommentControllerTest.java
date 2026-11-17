@@ -4,12 +4,16 @@ import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
+import org.board.global.config.SecurityConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CommentController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(username = "user@test.com")
 class CommentControllerTest {
 
     @Autowired
@@ -42,12 +48,12 @@ class CommentControllerTest {
 
     @Test
     void 작성하면_201과_댓글을_반환한다() throws Exception {
-        given(commentService.create(eq(10L), any(CommentCreateRequest.class))).willReturn(response);
+        given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class))).willReturn(response);
 
         mockMvc.perform(post("/api/posts/10/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content": "댓글", "author": "작성자"}
+                                {"content": "댓글"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
@@ -66,7 +72,7 @@ class CommentControllerTest {
 
     @Test
     void 수정하면_200과_수정된_댓글을_반환한다() throws Exception {
-        given(commentService.update(eq(1L), any(CommentUpdateRequest.class))).willReturn(response);
+        given(commentService.update(eq("user@test.com"), eq(1L), any(CommentUpdateRequest.class))).willReturn(response);
 
         mockMvc.perform(put("/api/comments/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -82,18 +88,18 @@ class CommentControllerTest {
         mockMvc.perform(delete("/api/comments/1"))
                 .andExpect(status().isNoContent());
 
-        verify(commentService).delete(1L);
+        verify(commentService).delete("user@test.com", 1L);
     }
 
     @Test
     void 없는_게시글에_작성하면_404를_반환한다() throws Exception {
-        given(commentService.create(eq(99L), any(CommentCreateRequest.class)))
+        given(commentService.create(eq("user@test.com"), eq(99L), any(CommentCreateRequest.class)))
                 .willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(post("/api/posts/99/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content": "댓글", "author": "작성자"}
+                                {"content": "댓글"}
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("게시글을 찾을 수 없습니다."));
@@ -109,7 +115,7 @@ class CommentControllerTest {
 
     @Test
     void 없는_댓글을_수정하면_404를_반환한다() throws Exception {
-        given(commentService.update(eq(99L), any(CommentUpdateRequest.class)))
+        given(commentService.update(eq("user@test.com"), eq(99L), any(CommentUpdateRequest.class)))
                 .willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 
         mockMvc.perform(put("/api/comments/99")
@@ -124,7 +130,7 @@ class CommentControllerTest {
 
     @Test
     void 없는_댓글을_삭제하면_404를_반환한다() throws Exception {
-        willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND)).given(commentService).delete(99L);
+        willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND)).given(commentService).delete("user@test.com", 99L);
 
         mockMvc.perform(delete("/api/comments/99"))
                 .andExpect(status().isNotFound());
@@ -135,7 +141,7 @@ class CommentControllerTest {
         mockMvc.perform(post("/api/posts/10/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content": " ", "author": "작성자"}
+                                {"content": " "}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("content: 본문은 필수입니다."));
@@ -164,19 +170,8 @@ class CommentControllerTest {
     }
 
     @Test
-    void 작성자가_20자를_넘으면_400을_반환한다() throws Exception {
-        mockMvc.perform(post("/api/posts/10/comments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"content": "댓글", "author": "%s"}
-                                """.formatted("가".repeat(21))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("author: 작성자는 20자 이하여야 합니다."));
-    }
-
-    @Test
     void 수정_요청의_author는_오류_없이_무시된다() throws Exception {
-        given(commentService.update(eq(1L), any(CommentUpdateRequest.class))).willReturn(response);
+        given(commentService.update(eq("user@test.com"), eq(1L), any(CommentUpdateRequest.class))).willReturn(response);
 
         mockMvc.perform(put("/api/comments/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -185,17 +180,60 @@ class CommentControllerTest {
                                 """))
                 .andExpect(status().isOk());
 
-        verify(commentService).update(1L, new CommentUpdateRequest("새 댓글"));
+        verify(commentService).update("user@test.com", 1L, new CommentUpdateRequest("새 댓글"));
     }
 
     @Test
-    void 작성자가_없으면_400을_반환한다() throws Exception {
+    @WithAnonymousUser
+    void 로그인_없이_작성하면_401을_반환한다() throws Exception {
         mockMvc.perform(post("/api/posts/10/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"content": "댓글"}
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("author: 작성자는 필수입니다."));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_목록_조회는_가능하다() throws Exception {
+        given(commentService.findAllByPost(10L)).willReturn(List.of(response));
+
+        mockMvc.perform(get("/api/posts/10/comments")).andExpect(status().isOk());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_수정_삭제하면_401을_반환한다() throws Exception {
+        mockMvc.perform(put("/api/comments/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글"}
+                                """))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/comments/1")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 남의_댓글을_수정하면_403을_반환한다() throws Exception {
+        given(commentService.update(eq("user@test.com"), eq(1L), any(CommentUpdateRequest.class)))
+                .willThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(put("/api/comments/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("권한이 없습니다."));
+    }
+
+    @Test
+    void 남의_댓글을_삭제하면_403을_반환한다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.FORBIDDEN)).given(commentService).delete("user@test.com", 1L);
+
+        mockMvc.perform(delete("/api/comments/1"))
+                .andExpect(status().isForbidden());
     }
 }

@@ -3,6 +3,8 @@ package org.board.post.service;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.member.domain.Member;
+import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
@@ -20,15 +22,20 @@ public class PostService {
 
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
+    private final MemberRepository memberRepository;
 
-    public PostService(PostRepository postRepository, CommentRepository commentRepository) {
+    public PostService(PostRepository postRepository, CommentRepository commentRepository,
+                       MemberRepository memberRepository) {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
+        this.memberRepository = memberRepository;
     }
 
     @Transactional
-    public PostResponse create(PostCreateRequest request) {
-        Post post = postRepository.save(new Post(request.title(), request.content(), request.author()));
+    public PostResponse create(String email, PostCreateRequest request) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Post post = postRepository.save(new Post(request.title(), request.content(), member));
         return PostResponse.from(post);
     }
 
@@ -42,18 +49,26 @@ public class PostService {
     }
 
     @Transactional
-    public PostResponse update(Long id, PostUpdateRequest request) {
-        Post post = getPost(id);
+    public PostResponse update(String email, Long id, PostUpdateRequest request) {
+        Post post = getOwnedPost(email, id);
         post.update(request.title(), request.content());
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return PostResponse.from(post);
     }
 
     @Transactional
-    public void delete(Long id) {
-        Post post = getPost(id);
+    public void delete(String email, Long id) {
+        Post post = getOwnedPost(email, id);
         commentRepository.deleteAllByPostId(id);
         postRepository.delete(post);
+    }
+
+    private Post getOwnedPost(String email, Long id) {
+        Post post = getPost(id);
+        if (!post.isWrittenBy(email)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return post;
     }
 
     private Post getPost(Long id) {

@@ -5,8 +5,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
 import org.board.global.domain.BaseTimeEntity;
+import org.board.member.domain.Member;
 
 @Entity
 public class Post extends BaseTimeEntity {
@@ -22,16 +26,21 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false)
     private String content;
 
-    @Column(nullable = false, length = 20)
-    private String author;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_id", nullable = false)
+    private Member member;
 
     protected Post() {
     }
 
-    public Post(String title, String content, String author) {
+    public Post(String title, String content, Member member) {
         this.title = title;
         this.content = content;
-        this.author = author;
+        this.member = member;
+    }
+
+    public boolean isWrittenBy(String email) {
+        return member.getEmail().equals(email);
     }
 
     public void update(String title, String content) {
@@ -51,7 +60,7 @@ public class Post extends BaseTimeEntity {
         return content;
     }
 
-    public String getAuthor() {
-        return author;
+    public Member getMember() {
+        return member;
     }
 }

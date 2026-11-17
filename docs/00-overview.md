@@ -9,7 +9,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [01. 공통 예외 처리](01-common-exception.md)
 - [x] [02. 게시글](02-post.md)
 - [x] [03. 댓글](03-comment.md)
-- [ ] [04. 회원 + Security](04-member.md)
+- [x] [04. 회원 + Security](04-member.md)
 
 단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
