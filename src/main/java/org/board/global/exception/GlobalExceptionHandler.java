@@ -4,6 +4,7 @@ import java.util.Comparator;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -56,6 +57,15 @@ public class GlobalExceptionHandler {
         ErrorCode code = e.getErrorCode();
         return ResponseEntity.status(code.getStatus())
                 .body(new ErrorResponse(code.getStatus().value(), code.getMessage()));
+    }
+
+    /**
+     * 읽은 뒤 저장하기 전에 다른 요청이 그 행을 지운 경우(예: 댓글 수정 중 글 삭제로 댓글이 함께 삭제).
+     * 지운 쪽이 이겼으므로 이미 없는 리소스로 응답한다.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleConcurrentDelete(OptimisticLockingFailureException e) {
+        return handleBusiness(new BusinessException(ErrorCode.ALREADY_DELETED));
     }
 
     /** 클라이언트가 JSON을 받지 않겠다고 했으므로 본문 없이 406만 돌려준다. */

@@ -6,6 +6,7 @@ public enum ErrorCode {
 
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+    ALREADY_DELETED(HttpStatus.NOT_FOUND, "요청한 대상이 이미 삭제되었습니다."),
     PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "password: 비밀번호가 너무 깁니다. (최대 72바이트)"),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),

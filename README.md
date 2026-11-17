@@ -54,6 +54,7 @@ Spring Boot 게시판 프로젝트.
   - 게시글: 제목 1–100자, 본문 1–5000자
   - 댓글: 1–500자
   - 검색어: 50자 이하
+  - 회원: 이메일 255자 이하, 비밀번호 8–50자, 닉네임 20자 이하
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키)입니다. `application.properties`의 `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식으로 바뀝니다. 이때 `board.jwt.secret`(32바이트 이상)을 반드시 지정해야 합니다.
 
 ## Stack

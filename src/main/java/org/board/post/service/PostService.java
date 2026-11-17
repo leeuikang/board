@@ -88,12 +88,8 @@ public class PostService {
 
     @Transactional
     public void delete(String email, Long id) {
-        // 잠금으로 진행 중인 댓글·좋아요 작성이 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
-        Post post = getPostForUpdate(id);
-        if (!post.isWrittenBy(email)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
-        }
-        postRepository.delete(post);
+        // 잠금으로 진행 중인 수정·댓글·좋아요가 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
+        postRepository.delete(getOwnedPost(email, id));
     }
 
     /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
@@ -107,17 +103,18 @@ public class PostService {
         }
     }
 
-    /** 좋아요하지 않은 글이면 아무 일도 하지 않는다(멱등). */
+    /** 좋아요하지 않은 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 글 삭제(좋아요 연쇄 삭제)와 겹치지 않게 한다. */
     @Transactional
     public void unlike(String email, Long id) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        getPost(id);
+        getPostForUpdate(id);
         postLikeRepository.deleteByPostIdAndMemberId(id, member.getId());
     }
 
+    /** 수정·삭제용. 글을 잠가 같은 글에 대한 수정과 삭제가 겹치지 않게 한다. */
     private Post getOwnedPost(String email, Long id) {
-        Post post = getPost(id);
+        Post post = getPostForUpdate(id);
         if (!post.isWrittenBy(email)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }

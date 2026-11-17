@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 글 삭제 도중 다른 요청이 좋아요·댓글을 추가해도 삭제가 실패하지 않아야 한다. */
@@ -114,6 +115,70 @@ class PostDeleteConcurrencyIntegrationTest {
                 mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
                 assertThat(commentRepository.findAll()).noneMatch(c -> c.getPost().getId().equals(postId));
                 assertThat(postLikeRepository.findAll()).noneMatch(l -> l.getPost().getId().equals(postId));
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private long createComment(MockHttpSession session, long postId) throws Exception {
+        String body = mockMvc.perform(post("/api/posts/" + postId + "/comments").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return Long.parseLong(body.replaceAll("^\\{\"id\":([0-9]+).*", "$1"));
+    }
+
+    @Test
+    void 글_삭제와_동시에_글_수정_댓글_수정_삭제가_와도_500이_아니다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@edit-race.com");
+        MockHttpSession commenter = signUpAndLogin("commenter@edit-race.com");
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        try {
+            for (int round = 0; round < ROUNDS; round++) {
+                long postId = createPost(writer);
+                long editedComment = createComment(commenter, postId);
+                long deletedComment = createComment(commenter, postId);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Callable<Integer>> tasks = List.of(
+                        () -> mockMvc.perform(put("/api/posts/" + postId).session(writer)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"title": "수정", "content": "수정"}
+                                                """))
+                                .andReturn().getResponse().getStatus(),
+                        () -> mockMvc.perform(put("/api/comments/" + editedComment).session(commenter)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("""
+                                                {"content": "수정"}
+                                                """))
+                                .andReturn().getResponse().getStatus(),
+                        () -> mockMvc.perform(delete("/api/comments/" + deletedComment).session(commenter))
+                                .andReturn().getResponse().getStatus());
+                Future<Integer> deletion = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(delete("/api/posts/" + postId).session(writer))
+                            .andReturn().getResponse().getStatus();
+                });
+                List<Future<Integer>> others = new ArrayList<>();
+                for (Callable<Integer> task : tasks) {
+                    others.add(executor.submit(() -> {
+                        start.await();
+                        return task.call();
+                    }));
+                }
+                start.countDown();
+
+                assertThat(deletion.get(10, TimeUnit.SECONDS)).as("round %d delete", round).isEqualTo(204);
+                for (Future<Integer> other : others) {
+                    // 삭제보다 먼저 처리되면 성공(200·204), 늦으면 이미 삭제되어 404
+                    assertThat(other.get(10, TimeUnit.SECONDS)).as("round %d edit", round).isIn(200, 204, 404);
+                }
+                mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
+                assertThat(commentRepository.findAll()).noneMatch(c -> c.getPost().getId().equals(postId));
             }
         } finally {
             executor.shutdownNow();
