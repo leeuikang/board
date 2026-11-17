@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.board.global.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -91,6 +93,22 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(""));
     }
 
+    @Test
+    void 컨트롤러에서_던진_AccessDeniedException은_500이_아니라_Security가_403으로_처리한다() throws Exception {
+        mockMvc.perform(get("/test/access-denied"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("권한이 없습니다."));
+    }
+
+    @Test
+    void 컨트롤러에서_던진_AuthenticationException은_500이_아니라_Security가_401로_처리한다() throws Exception {
+        mockMvc.perform(get("/test/unauthenticated"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("로그인이 필요합니다."));
+    }
+
     record TestRequest(@NotBlank(message = "이름은 필수입니다.") String name) {
     }
 
@@ -114,6 +132,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/ok")
         TestRequest ok() {
             return new TestRequest("ok");
+        }
+
+        @GetMapping("/test/access-denied")
+        void accessDenied() {
+            throw new AccessDeniedException("denied");
+        }
+
+        @GetMapping("/test/unauthenticated")
+        void unauthenticated() {
+            throw new InsufficientAuthenticationException("unauthenticated");
         }
     }
 }
