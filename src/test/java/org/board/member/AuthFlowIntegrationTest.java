@@ -1,6 +1,11 @@
 package org.board.member;
 
+import org.board.global.config.JwtAuthConfig;
+import org.board.member.controller.LoginHandler;
+import org.board.member.controller.SessionLoginHandler;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -8,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -21,6 +27,9 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    ApplicationContext context;
 
     private void signUp(String email, String nickname) throws Exception {
         mockMvc.perform(post("/api/members")
@@ -109,6 +118,14 @@ class AuthFlowIntegrationTest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/members/me").session(owner))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 기본_세션_모드는_서명_키_없이_시작하고_JWT_빈이_없다() {
+        assertThat(context.getEnvironment().getProperty("board.jwt.secret")).isNull();
+        assertThat(context.getBeansOfType(JwtAuthConfig.class)).isEmpty();
+        assertThat(context.getBeansOfType(JwtDecoder.class)).isEmpty();
+        assertThat(context.getBean(LoginHandler.class)).isInstanceOf(SessionLoginHandler.class);
     }
 
     @Test
