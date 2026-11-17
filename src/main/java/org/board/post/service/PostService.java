@@ -11,6 +11,7 @@ import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -39,9 +40,17 @@ public class PostService {
         return PostResponse.from(post);
     }
 
-    public PostPageResponse findAll(int page, int size) {
+    public PostPageResponse findAll(String keyword, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        return PostPageResponse.from(postRepository.findAll(pageable).map(PostResponse::from));
+        Page<Post> posts = (keyword == null || keyword.isBlank())
+                ? postRepository.findAll(pageable)
+                : postRepository.search(escapeLike(keyword.strip()), pageable);
+        return PostPageResponse.from(posts.map(PostResponse::from));
+    }
+
+    /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */
+    private static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     public PostResponse findById(Long id) {

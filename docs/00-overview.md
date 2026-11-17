@@ -10,7 +10,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [02. 게시글](02-post.md)
 - [x] [03. 댓글](03-comment.md)
 - [x] [04. 회원 + Security](04-member.md)
-- [ ] [05. 게시글 검색](05-post-search.md)
+- [x] [05. 게시글 검색](05-post-search.md)
 - [ ] [06. 내 글·댓글 목록](06-my-activity.md)
 - [ ] [07. 좋아요](07-like.md)
 - [ ] [08. 회원 정보 수정·탈퇴](08-member-update.md)
