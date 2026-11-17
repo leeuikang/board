@@ -39,7 +39,8 @@ public class CommentService {
     public CommentResponse create(String email, Long postId, CommentCreateRequest request) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        Post post = postRepository.findById(postId)
+        // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
+        Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         Comment comment = commentRepository.save(new Comment(post, request.content(), member));
         return CommentResponse.from(comment);

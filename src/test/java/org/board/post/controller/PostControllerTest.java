@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -363,14 +362,6 @@ class PostControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(postService).like("user@test.com", 1L);
-    }
-
-    @Test
-    void 동시_요청으로_unique_제약에_걸려도_좋아요는_204를_반환한다() throws Exception {
-        willThrow(new DataIntegrityViolationException("duplicate")).given(postService).like("user@test.com", 1L);
-
-        mockMvc.perform(post("/api/posts/1/likes"))
-                .andExpect(status().isNoContent());
     }
 
     @Test

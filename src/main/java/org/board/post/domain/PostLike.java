@@ -11,6 +11,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import org.board.global.domain.BaseTimeEntity;
 import org.board.member.domain.Member;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"post_id", "member_id"}))
@@ -22,6 +24,7 @@ public class PostLike extends BaseTimeEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "post_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE) // 글 삭제 시 DB가 함께 지워 동시 좋아요와 경합하지 않게 한다
     private Post post;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

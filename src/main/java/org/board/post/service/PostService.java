@@ -1,6 +1,5 @@
 package org.board.post.service;
 
-import org.board.comment.repository.CommentRepository;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
@@ -29,14 +28,12 @@ import java.util.stream.Collectors;
 public class PostService {
 
     private final PostRepository postRepository;
-    private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
     private final PostLikeRepository postLikeRepository;
 
-    public PostService(PostRepository postRepository, CommentRepository commentRepository,
-                       MemberRepository memberRepository, PostLikeRepository postLikeRepository) {
+    public PostService(PostRepository postRepository, MemberRepository memberRepository,
+                       PostLikeRepository postLikeRepository) {
         this.postRepository = postRepository;
-        this.commentRepository = commentRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
     }
@@ -91,18 +88,20 @@ public class PostService {
 
     @Transactional
     public void delete(String email, Long id) {
-        Post post = getOwnedPost(email, id);
-        commentRepository.deleteAllByPostId(id);
-        postLikeRepository.deleteAllByPostId(id);
+        // 잠금으로 진행 중인 댓글·좋아요 작성이 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
+        Post post = getPostForUpdate(id);
+        if (!post.isWrittenBy(email)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
         postRepository.delete(post);
     }
 
-    /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). */
+    /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
     @Transactional
     public void like(String email, Long id) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        Post post = getPost(id);
+        Post post = getPostForUpdate(id);
         if (!postLikeRepository.existsByPostIdAndMemberId(id, member.getId())) {
             postLikeRepository.save(new PostLike(post, member));
         }
@@ -123,6 +122,11 @@ public class PostService {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return post;
+    }
+
+    private Post getPostForUpdate(Long id) {
+        return postRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
     }
 
     private Post getPost(Long id) {

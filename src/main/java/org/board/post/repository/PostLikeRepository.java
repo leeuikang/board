@@ -24,8 +24,4 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from PostLike l where l.post.id = :postId and l.member.id = :memberId")
     void deleteByPostIdAndMemberId(@Param("postId") Long postId, @Param("memberId") Long memberId);
-
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from PostLike l where l.post.id = :postId")
-    void deleteAllByPostId(@Param("postId") Long postId);
 }

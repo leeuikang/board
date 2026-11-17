@@ -9,7 +9,6 @@ import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.service.PostService;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -64,12 +63,7 @@ public class PostController {
     @PostMapping("/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void like(Principal principal, @PathVariable Long id) {
-        try {
-            postService.like(principal.getName(), id);
-        } catch (DataIntegrityViolationException e) {
-            // 같은 회원의 동시 요청이 먼저 저장해 unique 제약에 걸린 경우. 이미 좋아요 상태이므로 204로 끝낸다.
-            // 서비스 트랜잭션 안에서 잡으면 rollback-only가 되어 커밋에서 실패하므로 트랜잭션 밖인 여기서 잡는다.
-        }
+        postService.like(principal.getName(), id);
     }
 
     @DeleteMapping("/{id}/likes")
