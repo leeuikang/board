@@ -250,4 +250,32 @@ class PostServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.POST_NOT_FOUND);
     }
+
+    @Test
+    void 내_글_목록은_내_글만_최신순으로_페이지를_나눈다() {
+        for (int i = 1; i <= 12; i++) {
+            postService.create(EMAIL, new PostCreateRequest("내글" + i, "본문"));
+            postService.create(OTHER_EMAIL, new PostCreateRequest("남의글" + i, "본문"));
+        }
+
+        PostPageResponse first = postService.findMine(EMAIL, 0, 10);
+        PostPageResponse second = postService.findMine(EMAIL, 1, 10);
+
+        assertThat(first.content()).hasSize(10);
+        assertThat(first.content().get(0).title()).isEqualTo("내글12");
+        assertThat(first.content()).allMatch(p -> p.author().equals("작성자"));
+        assertThat(first.totalElements()).isEqualTo(12);
+        assertThat(first.totalPages()).isEqualTo(2);
+        assertThat(second.content()).extracting(PostResponse::title).containsExactly("내글2", "내글1");
+    }
+
+    @Test
+    void 쓴_글이_없으면_내_글_목록이_비어_있다() {
+        postService.create(OTHER_EMAIL, new PostCreateRequest("남의글", "본문"));
+
+        PostPageResponse result = postService.findMine(EMAIL, 0, 10);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.totalElements()).isZero();
+    }
 }

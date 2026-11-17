@@ -48,6 +48,11 @@ public class PostService {
         return PostPageResponse.from(posts.map(PostResponse::from));
     }
 
+    public PostPageResponse findMine(String email, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return PostPageResponse.from(postRepository.findByMemberEmail(email, pageable).map(PostResponse::from));
+    }
+
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */
     private static String escapeLike(String keyword) {
         return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
