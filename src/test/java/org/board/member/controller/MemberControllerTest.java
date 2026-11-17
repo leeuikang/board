@@ -125,6 +125,19 @@ class MemberControllerTest {
 
     @Test
     @WithAnonymousUser
+    void 형식은_맞지만_255자를_넘는_이메일이면_400을_반환한다() throws Exception {
+        String email = "a".repeat(64) + "@" + ("b".repeat(60) + ".").repeat(4) + "com"; // 312자
+        mockMvc.perform(post("/api/members")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "%s", "password": "password1", "nickname": "닉네임"}
+                                """.formatted(email)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("email: 이메일은 255자 이하여야 합니다."));
+    }
+
+    @Test
+    @WithAnonymousUser
     void 로그인하면_200과_회원_정보를_반환한다() throws Exception {
         given(authService.authenticate(any(LoginRequest.class)))
                 .willReturn(UsernamePasswordAuthenticationToken.authenticated(

@@ -12,6 +12,7 @@ import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostUpdateRequest;
+import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,7 @@ import org.springframework.context.annotation.Import;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 @DataJpaTest
 @Import({PostService.class, JpaAuditingConfig.class})
@@ -277,5 +279,99 @@ class PostServiceTest {
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
+    }
+
+    @Autowired
+    PostLikeRepository postLikeRepository;
+
+    @Test
+    void 좋아요하면_likeCount에_반영되고_취소하면_줄어든다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+        assertThat(created.likeCount()).isZero();
+
+        postService.like(OTHER_EMAIL, created.id());
+        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+
+        postService.unlike(OTHER_EMAIL, created.id());
+        assertThat(postService.findById(created.id()).likeCount()).isZero();
+    }
+
+    @Test
+    void 같은_회원이_같은_글에_두_번_좋아요해도_한_번만_센다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+
+        postService.like(OTHER_EMAIL, created.id());
+        postService.like(OTHER_EMAIL, created.id());
+
+        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 좋아요하지_않은_글을_취소해도_오류가_없고_다른_회원의_좋아요는_남는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+        postService.like(EMAIL, created.id());
+
+        postService.unlike(OTHER_EMAIL, created.id());
+
+        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 여러_회원의_좋아요는_모두_세고_자기_글에도_할_수_있다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+
+        postService.like(EMAIL, created.id());
+        postService.like(OTHER_EMAIL, created.id());
+
+        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 목록과_내_글_목록과_수정_응답에도_글별_likeCount가_담긴다() {
+        PostResponse liked = postService.create(EMAIL, new PostCreateRequest("좋아요 받은 글", "본문"));
+        postService.create(EMAIL, new PostCreateRequest("그냥 글", "본문"));
+        postService.like(EMAIL, liked.id());
+        postService.like(OTHER_EMAIL, liked.id());
+
+        assertThat(postService.findAll(null, 0, 10).content())
+                .extracting(PostResponse::title, PostResponse::likeCount)
+                .containsExactly(tuple("그냥 글", 0L), tuple("좋아요 받은 글", 2L));
+        assertThat(postService.findAll("좋아요", 0, 10).content())
+                .extracting(PostResponse::likeCount).containsExactly(2L);
+        assertThat(postService.findMine(EMAIL, 0, 10).content())
+                .extracting(PostResponse::likeCount).containsExactly(0L, 2L);
+        assertThat(postService.update(EMAIL, liked.id(), new PostUpdateRequest("수정", "본문")).likeCount())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void 게시글을_삭제하면_좋아요도_삭제된다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+        PostResponse other = postService.create(EMAIL, new PostCreateRequest("다른 글", "본문"));
+        postService.like(OTHER_EMAIL, created.id());
+        postService.like(OTHER_EMAIL, other.id());
+
+        postService.delete(EMAIL, created.id());
+        postRepository.flush();
+
+        assertThat(postLikeRepository.findAll()).extracting(l -> l.getPost().getId()).containsExactly(other.id());
+    }
+
+    @Test
+    void 없는_글에_좋아요하거나_취소하면_POST_NOT_FOUND_예외가_난다() {
+        assertThatThrownBy(() -> postService.like(EMAIL, 999L))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.POST_NOT_FOUND);
+        assertThatThrownBy(() -> postService.unlike(EMAIL, 999L))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.POST_NOT_FOUND);
+    }
+
+    @Test
+    void 없는_회원이_좋아요하거나_취소하면_UNAUTHORIZED_예외가_난다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+
+        assertThatThrownBy(() -> postService.like("none@test.com", created.id()))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED);
+        assertThatThrownBy(() -> postService.unlike("none@test.com", created.id()))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED);
     }
 }

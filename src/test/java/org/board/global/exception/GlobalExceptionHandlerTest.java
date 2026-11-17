@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -109,6 +110,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("로그인이 필요합니다."));
     }
 
+    @Test
+    void 처리_중_다른_요청이_대상을_지웠으면_500이_아니라_404를_반환한다() throws Exception {
+        mockMvc.perform(get("/test/concurrently-deleted"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("요청한 대상이 이미 삭제되었습니다."));
+    }
+
     record TestRequest(@NotBlank(message = "이름은 필수입니다.") String name) {
     }
 
@@ -142,6 +151,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/unauthenticated")
         void unauthenticated() {
             throw new InsufficientAuthenticationException("unauthenticated");
+        }
+
+        @GetMapping("/test/concurrently-deleted")
+        void concurrentlyDeleted() {
+            throw new ObjectOptimisticLockingFailureException(Object.class, 1L);
         }
     }
 }

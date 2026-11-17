@@ -1,12 +1,16 @@
 package org.board.post.repository;
 
+import jakarta.persistence.LockModeType;
 import org.board.post.domain.Post;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
@@ -16,6 +20,14 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     @EntityGraph(attributePaths = "member")
     Page<Post> findByMemberEmail(String email, Pageable pageable);
+
+    /**
+     * 글 행을 잠그고 읽는다. 삭제·좋아요·댓글 작성처럼 글에 딸린 데이터를 바꾸는 요청을 글 단위로 줄 세워
+     * 삭제와 동시에 들어온 댓글·좋아요가 남거나 같은 회원의 좋아요가 중복 저장되는 것을 막는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Post p where p.id = :id")
+    Optional<Post> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * 제목 또는 본문에 keyword가 포함된 글. 대소문자 무시, 와일드카드는 '!'로 이스케이프해서 넘긴다.

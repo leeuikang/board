@@ -39,7 +39,8 @@ public class CommentService {
     public CommentResponse create(String email, Long postId, CommentCreateRequest request) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
-        Post post = postRepository.findById(postId)
+        // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
+        Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         Comment comment = commentRepository.save(new Comment(post, request.content(), member));
         return CommentResponse.from(comment);
@@ -73,8 +74,15 @@ public class CommentService {
         commentRepository.delete(getOwnedComment(email, id));
     }
 
+    /**
+     * 수정·삭제용. 댓글이 달린 글을 잠가 글 삭제(댓글 연쇄 삭제)와 겹치지 않게 한다.
+     * 잠금을 기다리는 동안 글이 삭제됐다면 댓글도 함께 삭제된 것이다.
+     */
     private Comment getOwnedComment(String email, Long id) {
         Comment comment = getComment(id);
+        if (postRepository.findByIdForUpdate(comment.getPost().getId()).isEmpty()) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
         if (!comment.isWrittenBy(email)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }

@@ -60,6 +60,18 @@ public class PostController {
         return postService.update(principal.getName(), id, request);
     }
 
+    @PostMapping("/{id}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void like(Principal principal, @PathVariable Long id) {
+        postService.like(principal.getName(), id);
+    }
+
+    @DeleteMapping("/{id}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlike(Principal principal, @PathVariable Long id) {
+        postService.unlike(principal.getName(), id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {
