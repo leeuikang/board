@@ -15,6 +15,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [07. 좋아요](07-like.md)
 - [x] [08. 회원 정보 수정·탈퇴](08-member-update.md)
 - [ ] [09. 보안 보완](09-security-hardening.md)
+- [ ] [10. 리뷰 후속 보완](10-review-followups.md)
 
 단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
