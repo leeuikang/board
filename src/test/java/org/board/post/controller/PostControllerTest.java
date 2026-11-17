@@ -1,5 +1,6 @@
 package org.board.post.controller;
 
+import org.board.global.config.SecurityConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.post.dto.PostCreateRequest;
@@ -10,7 +11,10 @@ import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PostController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(username = "user@test.com")
 class PostControllerTest {
 
     @Autowired
@@ -43,21 +49,22 @@ class PostControllerTest {
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
-        given(postService.create(any(PostCreateRequest.class))).willReturn(response);
+        given(postService.create(eq("user@test.com"), any(PostCreateRequest.class))).willReturn(response);
 
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문", "author": "작성자"}
+                                {"title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title").value("제목"));
+                .andExpect(jsonPath("$.title").value("제목"))
+                .andExpect(jsonPath("$.author").value("작성자"));
     }
 
     @Test
     void 목록은_200과_페이지를_반환한다() throws Exception {
-        given(postService.findAll(0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts"))
                 .andExpect(status().isOk())
@@ -66,6 +73,43 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void 키워드로_검색하면_200과_페이지를_반환한다() throws Exception {
+        given(postService.findAll("스프링", 1, 5)).willReturn(new PostPageResponse(List.of(response), 1, 5, 6, 2));
+
+        mockMvc.perform(get("/api/posts").param("keyword", "스프링").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.totalElements").value(6));
+    }
+
+    @Test
+    void 키워드가_50자까지는_허용한다() throws Exception {
+        String keyword = "가".repeat(50);
+        given(postService.findAll(keyword, 0, 10)).willReturn(new PostPageResponse(List.of(), 0, 10, 0, 0));
+
+        mockMvc.perform(get("/api/posts").param("keyword", keyword))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void 키워드가_50자를_넘으면_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/posts").param("keyword", "가".repeat(51)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("keyword: 50자 이하여야 합니다."));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_검색할_수_있다() throws Exception {
+        given(postService.findAll("스프링", 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/posts").param("keyword", "스프링"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -79,7 +123,7 @@ class PostControllerTest {
 
     @Test
     void 수정하면_200과_수정된_글을_반환한다() throws Exception {
-        given(postService.update(eq(1L), any(PostUpdateRequest.class))).willReturn(response);
+        given(postService.update(eq("user@test.com"), eq(1L), any(PostUpdateRequest.class))).willReturn(response);
 
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -92,7 +136,7 @@ class PostControllerTest {
 
     @Test
     void 수정_요청의_author는_오류_없이_무시된다() throws Exception {
-        given(postService.update(eq(1L), any(PostUpdateRequest.class))).willReturn(response);
+        given(postService.update(eq("user@test.com"), eq(1L), any(PostUpdateRequest.class))).willReturn(response);
 
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,7 +145,7 @@ class PostControllerTest {
                                 """))
                 .andExpect(status().isOk());
 
-        verify(postService).update(1L, new PostUpdateRequest("새 제목", "새 본문"));
+        verify(postService).update("user@test.com", 1L, new PostUpdateRequest("새 제목", "새 본문"));
     }
 
     @Test
@@ -109,7 +153,7 @@ class PostControllerTest {
         mockMvc.perform(delete("/api/posts/1"))
                 .andExpect(status().isNoContent());
 
-        verify(postService).delete(1L);
+        verify(postService).delete("user@test.com", 1L);
     }
 
     @Test
@@ -124,7 +168,7 @@ class PostControllerTest {
 
     @Test
     void 없는_글을_삭제하면_404를_반환한다() throws Exception {
-        willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND)).given(postService).delete(99L);
+        willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND)).given(postService).delete("user@test.com", 99L);
 
         mockMvc.perform(delete("/api/posts/99"))
                 .andExpect(status().isNotFound());
@@ -132,7 +176,7 @@ class PostControllerTest {
 
     @Test
     void 없는_글을_수정하면_404를_반환한다() throws Exception {
-        given(postService.update(eq(99L), any(PostUpdateRequest.class)))
+        given(postService.update(eq("user@test.com"), eq(99L), any(PostUpdateRequest.class)))
                 .willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(put("/api/posts/99")
@@ -144,33 +188,11 @@ class PostControllerTest {
     }
 
     @Test
-    void 작성자가_없으면_400을_반환한다() throws Exception {
-        mockMvc.perform(post("/api/posts")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"title": "제목", "content": "본문"}
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("author: 작성자는 필수입니다."));
-    }
-
-    @Test
-    void 작성자가_20자를_넘으면_400을_반환한다() throws Exception {
-        mockMvc.perform(post("/api/posts")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"title": "제목", "content": "본문", "author": "%s"}
-                                """.formatted("가".repeat(21))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("author: 작성자는 20자 이하여야 합니다."));
-    }
-
-    @Test
     void 제목이_비어있으면_400을_반환한다() throws Exception {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": " ", "content": "본문", "author": "작성자"}
+                                {"title": " ", "content": "본문"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -184,10 +206,40 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "%s", "content": "본문", "author": "작성자"}
+                                {"title": "%s", "content": "본문"}
                                 """.formatted(title)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("title: 제목은 100자 이하여야 합니다."));
+    }
+
+    @Test
+    void 본문은_5000자까지_허용한다() throws Exception {
+        given(postService.create(eq("user@test.com"), any(PostCreateRequest.class))).willReturn(response);
+
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5000))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 본문이_5000자를_넘으면_400을_반환한다() throws Exception {
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5001))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5001))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
     }
 
     @Test
@@ -237,5 +289,63 @@ class PostControllerTest {
         mockMvc.perform(get("/api/posts").param("size", "0"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("size: 1 이상이어야 합니다."));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_작성하면_401을_반환한다() throws Exception {
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("로그인이 필요합니다."));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_수정_삭제하면_401을_반환한다() throws Exception {
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/posts/1")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_조회는_가능하다() throws Exception {
+        given(postService.findById(1L)).willReturn(response);
+        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/posts/1")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 남의_글을_수정하면_403을_반환한다() throws Exception {
+        given(postService.update(eq("user@test.com"), eq(1L), any(PostUpdateRequest.class)))
+                .willThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("권한이 없습니다."));
+    }
+
+    @Test
+    void 남의_글을_삭제하면_403을_반환한다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.FORBIDDEN)).given(postService).delete("user@test.com", 1L);
+
+        mockMvc.perform(delete("/api/posts/1"))
+                .andExpect(status().isForbidden());
     }
 }

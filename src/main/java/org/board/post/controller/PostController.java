@@ -3,6 +3,7 @@ package org.board.post.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
+
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
@@ -32,16 +35,17 @@ public class PostController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse create(@Valid @RequestBody PostCreateRequest request) {
-        return postService.create(request);
+    public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {
+        return postService.create(principal.getName(), request);
     }
 
     @GetMapping
     public PostPageResponse findAll(
+            @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return postService.findAll(page, size);
+        return postService.findAll(keyword, page, size);
     }
 
     @GetMapping("/{id}")
@@ -50,13 +54,14 @@ public class PostController {
     }
 
     @PutMapping("/{id}")
-    public PostResponse update(@PathVariable Long id, @Valid @RequestBody PostUpdateRequest request) {
-        return postService.update(id, request);
+    public PostResponse update(Principal principal, @PathVariable Long id,
+                               @Valid @RequestBody PostUpdateRequest request) {
+        return postService.update(principal.getName(), id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        postService.delete(id);
+    public void delete(Principal principal, @PathVariable Long id) {
+        postService.delete(principal.getName(), id);
     }
 }

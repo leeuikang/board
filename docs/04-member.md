@@ -13,10 +13,21 @@
 비밀번호는 BCrypt로 암호화해 저장하고, 이메일은 중복 가입할 수 없습니다(409).
 이 단계에서 게시글·댓글의 작성자 문자열을 회원 연관관계로 바꿉니다.
 
-**미정:** 로그인 방식(세션 또는 JWT). 학습용 REST API라면 세션이 더 단순합니다.
+**결정:** 로그인 방식은 세션. 학습용 REST API라면 세션이 더 단순합니다.
+
+JWT로도 갈아끼울 수 있습니다. `application.properties`의 `board.auth.mode`를 `jwt`로 바꾸면 됩니다(기본 `session`).
+
+| 항목 | session | jwt |
+| --- | --- | --- |
+| 로그인 응답 | 회원 정보 | `{accessToken, tokenType: "Bearer", member}` |
+| 인증 방법 | `JSESSIONID` 쿠키 | `Authorization: Bearer <토큰>` |
+| 로그아웃 | 세션 무효화 후 204 | 204만 반환(클라이언트가 토큰 폐기) |
+| 설정 | — | `board.jwt.secret`(HS256, 32바이트 이상, **기본값 없음** — `BOARD_JWT_SECRET` 환경변수 등으로 반드시 지정, 없으면 시작 실패), `board.jwt.expiration`(기본 1h), 리프레시 토큰 없음 |
 
 ## 완료 기준
 
-- [ ] 로그인 없이 글 작성 시 401
-- [ ] 남의 글 수정·삭제 시 403
-- [ ] `./gradlew test` 전체 통과
+- [x] 로그인 없이 글 작성 시 401
+- [x] 남의 글 수정·삭제 시 403
+- [x] `./gradlew test` 전체 통과
+- [x] (JWT 모드) 로그인 시 Bearer 토큰 발급, 토큰 없음·위조·만료 시 401
+- [x] (JWT 모드) 공개 요청(가입·로그인·조회)은 잘못된 토큰이 붙어도 통과

@@ -18,7 +18,7 @@ public record PostResponse(
                 post.getId(),
                 post.getTitle(),
                 post.getContent(),
-                post.getAuthor(),
+                post.getMember().getNickname(),
                 post.getCreatedAt(),
                 post.getUpdatedAt()
         );

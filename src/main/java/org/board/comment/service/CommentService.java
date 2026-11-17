@@ -7,6 +7,8 @@ import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.member.domain.Member;
+import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.springframework.stereotype.Service;
@@ -20,17 +22,22 @@ public class CommentService {
 
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
+    private final MemberRepository memberRepository;
 
-    public CommentService(CommentRepository commentRepository, PostRepository postRepository) {
+    public CommentService(CommentRepository commentRepository, PostRepository postRepository,
+                          MemberRepository memberRepository) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
+        this.memberRepository = memberRepository;
     }
 
     @Transactional
-    public CommentResponse create(Long postId, CommentCreateRequest request) {
+    public CommentResponse create(String email, Long postId, CommentCreateRequest request) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        Comment comment = commentRepository.save(new Comment(post, request.content(), request.author()));
+        Comment comment = commentRepository.save(new Comment(post, request.content(), member));
         return CommentResponse.from(comment);
     }
 
@@ -44,16 +51,24 @@ public class CommentService {
     }
 
     @Transactional
-    public CommentResponse update(Long id, CommentUpdateRequest request) {
-        Comment comment = getComment(id);
+    public CommentResponse update(String email, Long id, CommentUpdateRequest request) {
+        Comment comment = getOwnedComment(email, id);
         comment.update(request.content());
         commentRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return CommentResponse.from(comment);
     }
 
     @Transactional
-    public void delete(Long id) {
-        commentRepository.delete(getComment(id));
+    public void delete(String email, Long id) {
+        commentRepository.delete(getOwnedComment(email, id));
+    }
+
+    private Comment getOwnedComment(String email, Long id) {
+        Comment comment = getComment(id);
+        if (!comment.isWrittenBy(email)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return comment;
     }
 
     private Comment getComment(Long id) {

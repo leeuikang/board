@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -28,8 +29,9 @@ public class CommentController {
 
     @PostMapping("/api/posts/{postId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
-    public CommentResponse create(@PathVariable Long postId, @Valid @RequestBody CommentCreateRequest request) {
-        return commentService.create(postId, request);
+    public CommentResponse create(Principal principal, @PathVariable Long postId,
+                                  @Valid @RequestBody CommentCreateRequest request) {
+        return commentService.create(principal.getName(), postId, request);
     }
 
     @GetMapping("/api/posts/{postId}/comments")
@@ -38,13 +40,14 @@ public class CommentController {
     }
 
     @PutMapping("/api/comments/{id}")
-    public CommentResponse update(@PathVariable Long id, @Valid @RequestBody CommentUpdateRequest request) {
-        return commentService.update(id, request);
+    public CommentResponse update(Principal principal, @PathVariable Long id,
+                                  @Valid @RequestBody CommentUpdateRequest request) {
+        return commentService.update(principal.getName(), id, request);
     }
 
     @DeleteMapping("/api/comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        commentService.delete(id);
+    public void delete(Principal principal, @PathVariable Long id) {
+        commentService.delete(principal.getName(), id);
     }
 }

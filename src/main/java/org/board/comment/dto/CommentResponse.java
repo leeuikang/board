@@ -18,7 +18,7 @@ public record CommentResponse(
                 comment.getId(),
                 comment.getPost().getId(),
                 comment.getContent(),
-                comment.getAuthor(),
+                comment.getMember().getNickname(),
                 comment.getCreatedAt(),
                 comment.getUpdatedAt()
         );

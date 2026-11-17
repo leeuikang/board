@@ -9,7 +9,12 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [01. 공통 예외 처리](01-common-exception.md)
 - [x] [02. 게시글](02-post.md)
 - [x] [03. 댓글](03-comment.md)
-- [ ] [04. 회원 + Security](04-member.md)
+- [x] [04. 회원 + Security](04-member.md)
+- [x] [05. 게시글 검색](05-post-search.md)
+- [ ] [06. 내 글·댓글 목록](06-my-activity.md)
+- [ ] [07. 좋아요](07-like.md)
+- [ ] [08. 회원 정보 수정·탈퇴](08-member-update.md)
+- [ ] [09. 보안 보완](09-security-hardening.md)
 
 단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
@@ -34,7 +39,8 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | spring-boot-starter-validation | 요청 값 검증 (@NotBlank 등) | 추가함 |
 | h2 | 내장 DB (실행 시에만) | 추가함 |
 | webmvc-test, data-jpa-test | 컨트롤러·리포지토리 테스트 | 추가함 |
-| spring-boot-starter-security | 로그인·권한 | 04 단계에서 |
+| spring-boot-starter-security | 로그인·권한 | 추가함 (04) |
+| spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 
