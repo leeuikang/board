@@ -1,7 +1,11 @@
 package org.board.member.repository;
 
+import jakarta.persistence.LockModeType;
 import org.board.member.domain.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -10,4 +14,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /**
+     * 회원 행을 잠그고 읽는다. 탈퇴와 닉네임·비밀번호 변경이 겹쳐도 차례로 처리되어,
+     * 늦게 끝난 변경이 탈퇴 전 값으로 행 전체를 덮어써 계정을 되살리지 않게 한다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.email = :email")
+    Optional<Member> findByEmailForUpdate(@Param("email") String email);
 }

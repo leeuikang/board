@@ -6,6 +6,9 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.dto.LoginRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
+import org.board.member.dto.MemberUpdateRequest;
+import org.board.member.dto.MemberWithdrawRequest;
+import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.service.AuthService;
 import org.board.member.service.MemberService;
 import org.junit.jupiter.api.Test;
@@ -22,9 +25,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -192,5 +202,144 @@ class MemberControllerTest {
     void 로그아웃하면_204를_반환한다() throws Exception {
         mockMvc.perform(post("/api/auth/logout"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 닉네임을_수정하면_200과_회원_정보를_반환한다() throws Exception {
+        given(memberService.updateNickname(eq("a@test.com"), any(MemberUpdateRequest.class)))
+                .willReturn(new MemberResponse(1L, "a@test.com", "새닉"));
+
+        mockMvc.perform(patch("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "새닉"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("새닉"));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 닉네임이_20자를_넘거나_비어_있으면_수정은_400이다() throws Exception {
+        mockMvc.perform(patch("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "%s"}
+                                """.formatted("가".repeat(21))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("nickname: 닉네임은 20자 이하여야 합니다."));
+        mockMvc.perform(patch("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": " "}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 비밀번호를_바꾸면_204이다() throws Exception {
+        mockMvc.perform(put("/api/members/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(memberService).changePassword(eq("a@test.com"), any(PasswordChangeRequest.class));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 현재_비밀번호가_틀리면_비밀번호_변경은_400이다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.WRONG_PASSWORD))
+                .given(memberService).changePassword(eq("a@test.com"), any(PasswordChangeRequest.class));
+
+        mockMvc.perform(put("/api/members/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "wrong", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("현재 비밀번호가 올바르지 않습니다."));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 새_비밀번호가_8자_미만이면_비밀번호_변경은_400이다() throws Exception {
+        mockMvc.perform(put("/api/members/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "short"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("newPassword: 비밀번호는 8자 이상 50자 이하여야 합니다."));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 탈퇴하면_204이다() throws Exception {
+        mockMvc.perform(delete("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(memberService).withdraw(eq("a@test.com"), any(MemberWithdrawRequest.class));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 탈퇴할_때_비밀번호가_틀리면_400이다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.WRONG_PASSWORD))
+                .given(memberService).withdraw(eq("a@test.com"), any(MemberWithdrawRequest.class));
+
+        mockMvc.perform(delete("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "wrong"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("현재 비밀번호가 올바르지 않습니다."));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 탈퇴_본문이_없거나_비밀번호가_비어_있으면_400이다() throws Exception {
+        mockMvc.perform(delete("/api/members/me"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": ""}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("password: 비밀번호는 필수입니다."));
+        verify(memberService, never()).withdraw(any(), any());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_수정_비밀번호변경_탈퇴를_하면_401이다() throws Exception {
+        mockMvc.perform(patch("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "새닉"}
+                                """))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/members/me/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/members/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -5,13 +5,19 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
+import org.board.member.dto.MemberUpdateRequest;
+import org.board.member.dto.MemberWithdrawRequest;
+import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.repository.MemberRepository;
+import org.board.post.repository.PostLikeRepository;
+import org.board.post.repository.PostRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
@@ -20,18 +26,21 @@ public class MemberService {
     private static final int BCRYPT_MAX_BYTES = 72;
 
     private final MemberRepository memberRepository;
+    private final PostRepository postRepository;
+    private final PostLikeRepository postLikeRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public MemberService(MemberRepository memberRepository, PasswordEncoder passwordEncoder) {
+    public MemberService(MemberRepository memberRepository, PostRepository postRepository,
+                         PostLikeRepository postLikeRepository, PasswordEncoder passwordEncoder) {
         this.memberRepository = memberRepository;
+        this.postRepository = postRepository;
+        this.postLikeRepository = postLikeRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
     public MemberResponse signUp(MemberSignUpRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
-            throw new BusinessException(ErrorCode.PASSWORD_TOO_LONG);
-        }
+        checkPasswordLength(request.password());
         if (memberRepository.existsByEmail(request.email())) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
@@ -45,7 +54,61 @@ public class MemberService {
     }
 
     public MemberResponse findByEmail(String email) {
-        return MemberResponse.from(memberRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED)));
+        return MemberResponse.from(getMember(email));
+    }
+
+    @Transactional
+    public MemberResponse updateNickname(String email, MemberUpdateRequest request) {
+        Member member = getMemberForUpdate(email);
+        member.updateNickname(request.nickname());
+        return MemberResponse.from(member);
+    }
+
+    @Transactional
+    public void changePassword(String email, PasswordChangeRequest request) {
+        checkPasswordLength(request.newPassword());
+        Member member = getMemberForUpdate(email);
+        checkCurrentPassword(member, request.currentPassword());
+        member.changePassword(passwordEncoder.encode(request.newPassword()));
+    }
+
+    /**
+     * 탈퇴: 본인의 좋아요는 지우고, 글·댓글은 남긴 채 작성자를 "탈퇴한 회원"으로 바꾼다.
+     * 좋아요를 지우기 전에 해당 글을 잠가(00의 "동시 요청 처리") 같은 글의 삭제·다른 요청과 겹쳐도 안전하게 한다.
+     */
+    @Transactional
+    public void withdraw(String email, MemberWithdrawRequest request) {
+        Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 반대 순서로 잠그는 경로는 없다.
+        checkCurrentPassword(member, request.password());
+        for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
+            postRepository.findByIdForUpdate(postId); // 그 사이 지워진 글이면 좋아요도 이미 지워졌다
+        }
+        postLikeRepository.deleteByMemberId(member.getId());
+        member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
+    }
+
+    private Member getMember(String email) {
+        return memberRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /** 회원 정보를 바꾸는 요청용. 잠금을 기다리는 동안 탈퇴했다면 이메일이 바뀌어 없는 회원(401)이 된다. */
+    private Member getMemberForUpdate(String email) {
+        return memberRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    private void checkPasswordLength(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw new BusinessException(ErrorCode.PASSWORD_TOO_LONG);
+        }
+    }
+
+    /** 72바이트를 넘는 값은 저장된 비밀번호와 같을 수 없고, BCrypt 비교에 넣으면 오류가 날 수 있어 바로 틀린 것으로 본다. */
+    private void checkCurrentPassword(Member member, String rawPassword) {
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES
+                || !passwordEncoder.matches(rawPassword, member.getPassword())) {
+            throw new BusinessException(ErrorCode.WRONG_PASSWORD);
+        }
     }
 }
