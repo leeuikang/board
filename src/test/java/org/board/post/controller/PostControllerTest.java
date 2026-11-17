@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -45,7 +46,7 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, "제목", "본문", "작성자", LocalDateTime.now(), LocalDateTime.now());
+            1L, "제목", "본문", "작성자", 3, LocalDateTime.now(), LocalDateTime.now());
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -354,5 +355,59 @@ class PostControllerTest {
 
         mockMvc.perform(delete("/api/posts/1"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 좋아요하면_204를_반환한다() throws Exception {
+        mockMvc.perform(post("/api/posts/1/likes"))
+                .andExpect(status().isNoContent());
+
+        verify(postService).like("user@test.com", 1L);
+    }
+
+    @Test
+    void 동시_요청으로_unique_제약에_걸려도_좋아요는_204를_반환한다() throws Exception {
+        willThrow(new DataIntegrityViolationException("duplicate")).given(postService).like("user@test.com", 1L);
+
+        mockMvc.perform(post("/api/posts/1/likes"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 좋아요를_취소하면_204를_반환한다() throws Exception {
+        mockMvc.perform(delete("/api/posts/1/likes"))
+                .andExpect(status().isNoContent());
+
+        verify(postService).unlike("user@test.com", 1L);
+    }
+
+    @Test
+    void 없는_글에_좋아요하면_404를_반환한다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND)).given(postService).like("user@test.com", 99L);
+        willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND)).given(postService).unlike("user@test.com", 99L);
+
+        mockMvc.perform(post("/api/posts/99/likes"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+        mockMvc.perform(delete("/api/posts/99/likes"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_좋아요하거나_취소하면_401을_반환한다() throws Exception {
+        mockMvc.perform(post("/api/posts/1/likes"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        mockMvc.perform(delete("/api/posts/1/likes"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 글_응답에_likeCount가_포함된다() throws Exception {
+        given(postService.findById(1L)).willReturn(response);
+
+        mockMvc.perform(get("/api/posts/1"))
+                .andExpect(jsonPath("$.likeCount").value(3));
     }
 }

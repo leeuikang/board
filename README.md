@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-6 / 9 단계 완료
+7 / 9 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Spring Boot 게시판 프로젝트.
 | 04 | [회원 + Security (세션/JWT)](docs/04-member.md) | ✅ 완료 |
 | 05 | [게시글 검색](docs/05-post-search.md) | ✅ 완료 |
 | 06 | [내 글·댓글 목록](docs/06-my-activity.md) | ✅ 완료 |
-| 07 | [좋아요](docs/07-like.md) | ⬜ 예정 |
+| 07 | [좋아요](docs/07-like.md) | ✅ 완료 |
 | 08 | [회원 정보 수정·탈퇴](docs/08-member-update.md) | ⬜ 예정 |
 | 09 | [보안 보완](docs/09-security-hardening.md) | ⬜ 예정 |
 
@@ -37,7 +37,9 @@ Spring Boot 게시판 프로젝트.
 | 게시글 목록·검색 | GET | /api/posts?keyword=&page=0&size=10 | 200 + 페이지 |
 | 게시글 상세 | GET | /api/posts/{id} | 200 |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
-| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글만, 댓글도 함께 삭제) |
+| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글만, 댓글·좋아요도 함께 삭제) |
+| 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
+| 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 댓글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 |
 | 댓글 목록 | GET | /api/posts/{postId}/comments | 200 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
@@ -45,6 +47,7 @@ Spring Boot 게시판 프로젝트.
 
 목록은 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100).
 페이지 응답은 `{content, page, size, totalElements, totalPages}` 형식입니다.
+게시글 응답에는 좋아요 수(`likeCount`)가 들어갑니다.
 
 - **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·500).
 - **검증 규칙**:
