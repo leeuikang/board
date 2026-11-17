@@ -4,6 +4,8 @@ import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
+import org.board.comment.dto.MyCommentPageResponse;
+import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -11,6 +13,8 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +52,12 @@ public class CommentService {
         return commentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
                 .map(CommentResponse::from)
                 .toList();
+    }
+
+    public MyCommentPageResponse findMine(String email, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return MyCommentPageResponse.from(
+                commentRepository.findByMemberEmail(email, pageable).map(MyCommentResponse::from));
     }
 
     @Transactional

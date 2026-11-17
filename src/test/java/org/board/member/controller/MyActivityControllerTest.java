@@ -1,0 +1,105 @@
+package org.board.member.controller;
+
+import org.board.comment.dto.MyCommentPageResponse;
+import org.board.comment.dto.MyCommentResponse;
+import org.board.comment.service.CommentService;
+import org.board.global.config.SecurityConfig;
+import org.board.post.dto.PostPageResponse;
+import org.board.post.dto.PostResponse;
+import org.board.post.service.PostService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(MyActivityController.class)
+@Import(SecurityConfig.class)
+@WithMockUser(username = "user@test.com")
+class MyActivityControllerTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @MockitoBean
+    PostService postService;
+
+    @MockitoBean
+    CommentService commentService;
+
+    @Test
+    void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
+        PostResponse post = new PostResponse(1L, "제목", "본문", "작성자", LocalDateTime.now(), LocalDateTime.now());
+        given(postService.findMine("user@test.com", 0, 10)).willReturn(new PostPageResponse(List.of(post), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/members/me/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void 내_글_목록은_page와_size를_전달한다() throws Exception {
+        given(postService.findMine("user@test.com", 2, 5)).willReturn(new PostPageResponse(List.of(), 2, 5, 11, 3));
+
+        mockMvc.perform(get("/api/members/me/posts").param("page", "2").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(5));
+    }
+
+    @Test
+    void 내_댓글_목록은_200과_게시글_제목을_포함한_페이지를_반환한다() throws Exception {
+        MyCommentResponse comment = new MyCommentResponse(
+                7L, 3L, "글 제목", "댓글", LocalDateTime.now(), LocalDateTime.now());
+        given(commentService.findMine("user@test.com", 0, 10))
+                .willReturn(new MyCommentPageResponse(List.of(comment), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/members/me/comments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(7))
+                .andExpect(jsonPath("$.content[0].postId").value(3))
+                .andExpect(jsonPath("$.content[0].postTitle").value("글 제목"))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void 잘못된_page_size는_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/members/me/posts").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+        mockMvc.perform(get("/api/members/me/posts").param("size", "0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/comments").param("size", "101"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/comments").param("page", "-1"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/posts").param("page", "10000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 10000000 이하여야 합니다."));
+        mockMvc.perform(get("/api/members/me/comments").param("page", "10000001"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_요청하면_401을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/members/me/posts"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        mockMvc.perform(get("/api/members/me/comments"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+}

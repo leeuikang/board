@@ -3,6 +3,8 @@ package org.board.comment.service;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
+import org.board.comment.dto.MyCommentPageResponse;
+import org.board.comment.dto.MyCommentResponse;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -126,5 +128,30 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.delete(EMAIL, 999L))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    void 내_댓글_목록은_내_댓글만_최신순으로_게시글_제목과_함께_페이지를_나눈다() {
+        for (int i = 1; i <= 12; i++) {
+            commentService.create(EMAIL, postId, new CommentCreateRequest("내댓글" + i));
+            commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글" + i));
+        }
+
+        MyCommentPageResponse first = commentService.findMine(EMAIL, 0, 10);
+        MyCommentPageResponse second = commentService.findMine(EMAIL, 1, 10);
+
+        assertThat(first.content()).hasSize(10);
+        assertThat(first.content().get(0).content()).isEqualTo("내댓글12");
+        assertThat(first.content()).allMatch(c -> c.postId().equals(postId) && c.postTitle().equals("제목"));
+        assertThat(first.totalElements()).isEqualTo(12);
+        assertThat(first.totalPages()).isEqualTo(2);
+        assertThat(second.content()).extracting(MyCommentResponse::content).containsExactly("내댓글2", "내댓글1");
+    }
+
+    @Test
+    void 쓴_댓글이_없으면_내_댓글_목록이_비어_있다() {
+        commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글"));
+
+        assertThat(commentService.findMine(EMAIL, 0, 10).content()).isEmpty();
     }
 }

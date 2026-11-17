@@ -278,6 +278,13 @@ class PostControllerTest {
     }
 
     @Test
+    void page가_10000000을_넘으면_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/posts").param("page", "10000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 10000000 이하여야 합니다."));
+    }
+
+    @Test
     void size가_100을_넘으면_400을_반환한다() throws Exception {
         mockMvc.perform(get("/api/posts").param("size", "101"))
                 .andExpect(status().isBadRequest())
