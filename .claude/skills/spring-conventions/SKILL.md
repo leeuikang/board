@@ -12,7 +12,13 @@ Keep every domain (`post`, `comment`, `member`) shaped the same way. When in dou
 - **service**: business logic. Class-level `@Transactional(readOnly = true)`; write methods add `@Transactional`.
 - **repository**: `JpaRepository` interfaces. Add query methods only when a service needs them.
 - **domain**: JPA entities. protected no-arg constructor for JPA, no public setters — change state through intent-named methods (e.g. `update(title, content)`).
-- **dto**: request/response types as Java `record`s. Never return entities from controllers. Validation annotations (`@NotBlank`, `@Size`) live on request DTOs.
+- **dto**: request/response types as Java `record`s. Never return entities from controllers. Validation annotations (`@NotBlank`, `@Size`) live on request DTOs. String fields stored in a length-limited column also get a `@Size(max = <column length>)`, so an over-long value is a 400 instead of a DB error.
+
+## Concurrency (see docs/00-overview.md "동시 요청 처리")
+- Any write to a post or to data hanging off a post (comments, likes, and future ones) first locks the post with `postRepository.findByIdForUpdate(...)`. Reads never lock.
+- Child rows of a post use `@OnDelete(action = OnDeleteAction.CASCADE)` on their `post` FK instead of bulk-deleting in the service.
+- Don't catch `DataIntegrityViolationException` inside a `@Transactional` method to continue: the transaction is already rollback-only. Prevent the race with the lock instead.
+- Add a concurrent integration test (threads + `CountDownLatch`) for new write paths that can race with post deletion. Assert both the responses (never 500) and the final DB state.
 
 ## Injection
 - Constructor injection with `final` fields only. No field `@Autowired`.
@@ -24,7 +30,7 @@ Keep every domain (`post`, `comment`, `member`) shaped the same way. When in dou
 
 ## Tests
 - Controller: `@WebMvcTest(XxxController.class)` + `MockMvc`, service mocked with `@MockitoBean`. Assert status code and JSON fields.
-- Repository: `@DataJpaTest` for custom queries and cascades (e.g. comments deleted with post).
+- Repository: `@DataJpaTest` for custom queries and cascades (e.g. comments and likes deleted with post).
 - Cover each status code listed in the step doc (201/200/204/400/404/…).
 
 ## Spring Boot 4 pitfalls
