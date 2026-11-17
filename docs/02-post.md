@@ -11,7 +11,7 @@
 | 수정 | PUT | /api/posts/{id} | 200 + 수정된 글 |
 | 삭제 | DELETE | /api/posts/{id} | 204 |
 
-검증 규칙: 제목은 1–100자, 본문은 비어 있을 수 없음. 없는 id는 404, 검증 실패는 400을 돌려줍니다.
+검증 규칙: 제목은 1–100자, 본문은 1–5000자. 없는 id는 404, 검증 실패는 400을 돌려줍니다.
 
 01에서 미룬 작업: 깨진 JSON(`HttpMessageNotReadableException`)과 경로 타입 불일치(`/api/posts/abc`, `MethodArgumentTypeMismatchException`)도 `{status, message}` 형식의 400으로 응답하게 `GlobalExceptionHandler`에 추가합니다.
 

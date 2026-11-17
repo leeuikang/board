@@ -213,6 +213,36 @@ class PostControllerTest {
     }
 
     @Test
+    void 본문은_5000자까지_허용한다() throws Exception {
+        given(postService.create(eq("user@test.com"), any(PostCreateRequest.class))).willReturn(response);
+
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5000))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 본문이_5000자를_넘으면_400을_반환한다() throws Exception {
+        mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5001))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "%s"}
+                                """.formatted("가".repeat(5001))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
+    }
+
+    @Test
     void 본문이_비어있으면_수정도_400을_반환한다() throws Exception {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)

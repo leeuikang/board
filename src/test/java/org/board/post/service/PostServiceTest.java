@@ -158,7 +158,7 @@ class PostServiceTest {
 
     @Test
     void 긴_본문의_뒷부분에_있는_키워드도_검색된다() {
-        String content = "가".repeat(5000) + " 스프링 " + "나".repeat(5000);
+        String content = "가".repeat(2400) + " 스프링 " + "나".repeat(2400); // 5000자 제한 안, 255자보다 훨씬 뒤
         postService.create(EMAIL, new PostCreateRequest("제목", content));
 
         assertThat(postService.findAll("스프링", 0, 10).totalElements()).isEqualTo(1);

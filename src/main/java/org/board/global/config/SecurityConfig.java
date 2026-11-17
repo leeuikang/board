@@ -1,5 +1,6 @@
 package org.board.global.config;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.ErrorResponse;
@@ -47,6 +48,8 @@ public class SecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        // 오류 응답(/error 포워드)은 누구나 받아야 한다. 막으면 비로그인 사용자에게 모든 오류가 401로 보인다.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

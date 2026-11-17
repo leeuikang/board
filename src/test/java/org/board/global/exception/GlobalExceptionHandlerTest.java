@@ -16,7 +16,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,6 +49,48 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("게시글을 찾을 수 없습니다."));
     }
 
+    @Test
+    void 지원하지_않는_메서드면_405와_Allow_헤더를_반환한다() throws Exception {
+        mockMvc.perform(patch("/test/validation"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "POST"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.message").value("지원하지 않는 HTTP 메서드입니다."));
+    }
+
+    @Test
+    void 지원하지_않는_ContentType이면_415를_반환한다() throws Exception {
+        mockMvc.perform(post("/test/validation")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("name"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.message").value("지원하지 않는 Content-Type입니다. application/json으로 보내 주세요."));
+    }
+
+    @Test
+    void 없는_경로면_404를_우리_형식으로_반환한다() throws Exception {
+        mockMvc.perform(get("/test/nothing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("요청한 경로를 찾을 수 없습니다."));
+    }
+
+    @Test
+    void 예상하지_못한_예외면_500을_반환하고_내부_메시지는_숨긴다() throws Exception {
+        mockMvc.perform(get("/test/boom"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("서버 오류가 발생했습니다."));
+    }
+
+    @Test
+    void JSON을_받지_않는_클라이언트에는_본문_없이_406을_반환한다() throws Exception {
+        mockMvc.perform(get("/test/ok").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().string(""));
+    }
+
     record TestRequest(@NotBlank(message = "이름은 필수입니다.") String name) {
     }
 
@@ -59,6 +104,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/not-found")
         void notFound() {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
+        }
+
+        @GetMapping("/test/boom")
+        void boom() {
+            throw new IllegalStateException("내부 정보가 담긴 메시지");
+        }
+
+        @GetMapping("/test/ok")
+        TestRequest ok() {
+            return new TestRequest("ok");
         }
     }
 }
