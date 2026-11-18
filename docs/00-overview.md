@@ -16,6 +16,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [08. 회원 정보 수정·탈퇴](08-member-update.md)
 - [x] [09. 보안 보완](09-security-hardening.md)
 - [x] [10. 리뷰 후속 보완](10-review-followups.md)
+- [ ] [11. 운영 DB 전환](11-production-db.md)
 
 단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
@@ -42,6 +43,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | webmvc-test, data-jpa-test | 컨트롤러·리포지토리 테스트 | 추가함 |
 | spring-boot-starter-security | 로그인·권한 | 추가함 (04) |
 | spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
+| 운영 DB 드라이버, Flyway, (테스트) Testcontainers | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 11 (DB·테스트 전략에 따라) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 
