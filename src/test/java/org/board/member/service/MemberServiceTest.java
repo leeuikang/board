@@ -147,7 +147,7 @@ class MemberServiceTest {
     }
 
     @Test
-    void 현재_비밀번호를_너무_많이_틀려_막혔으면_맞아도_LOGIN_LOCKED_이고_바뀌지_않는다() {
+    void 현재_비밀번호를_너무_많이_틀려_막혔으면_맞아도_PASSWORD_ATTEMPTS_EXCEEDED_이고_바뀌지_않는다() {
         memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
         String before = memberRepository.findByEmail("a@test.com").orElseThrow().getPassword();
         given(loginAttemptService.isLocked("a@test.com")).willReturn(true);
@@ -155,10 +155,10 @@ class MemberServiceTest {
         assertThatThrownBy(() -> memberService.changePassword(
                 "a@test.com", new PasswordChangeRequest("password1", "newpassword2")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.LOGIN_LOCKED);
+                .isEqualTo(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
         assertThatThrownBy(() -> memberService.withdraw("a@test.com", new MemberWithdrawRequest("password1")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.LOGIN_LOCKED);
+                .isEqualTo(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
         Member stored = memberRepository.findByEmail("a@test.com").orElseThrow();
         assertThat(stored.getPassword()).isEqualTo(before);
         assertThat(stored.isWithdrawn()).isFalse();

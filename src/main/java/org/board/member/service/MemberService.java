@@ -118,7 +118,7 @@ public class MemberService {
     private void checkCurrentPassword(Member member, String rawPassword) {
         String email = member.getEmail();
         if (loginAttemptService.isLocked(email)) {
-            throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+            throw new BusinessException(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
         }
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES
                 || !passwordEncoder.matches(rawPassword, member.getPassword())) {

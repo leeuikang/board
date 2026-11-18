@@ -114,6 +114,34 @@ class AuthHardeningIntegrationTest {
     }
 
     @Test
+    void 비밀번호_변경에_성공하면_실패_횟수가_초기화된다() throws Exception {
+        signUp("recover@hardening.com").andExpect(status().isCreated());
+        MockHttpSession session = (MockHttpSession) login("recover@hardening.com", "password1")
+                .andExpect(status().isOk())
+                .andReturn().getRequest().getSession(false);
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(put("/api/members/me/password").session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"currentPassword": "guess-%d", "newPassword": "newpassword2"}
+                                    """.formatted(i)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(put("/api/members/me/password").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        // 초기화되지 않았다면 실패가 4회가 되어 막혔을 것이다
+        login("recover@hardening.com", "wrong-password").andExpect(status().isUnauthorized());
+        login("recover@hardening.com", "wrong-password").andExpect(status().isUnauthorized());
+        login("recover@hardening.com", "newpassword2").andExpect(status().isOk());
+    }
+
+    @Test
     void 가입되지_않은_이메일도_같은_방식으로_막힌다() throws Exception {
         for (int i = 0; i < 3; i++) {
             login("nobody@hardening.com", "password1").andExpect(status().isUnauthorized());
