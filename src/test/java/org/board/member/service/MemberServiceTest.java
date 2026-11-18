@@ -151,13 +151,13 @@ class MemberServiceTest {
     }
 
     @Test
-    void 새_비밀번호가_72바이트를_넘으면_PASSWORD_TOO_LONG_이다() {
+    void 새_비밀번호가_72바이트를_넘으면_NEW_PASSWORD_TOO_LONG_이다() {
         memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
 
         assertThatThrownBy(() -> memberService.changePassword(
                 "a@test.com", new PasswordChangeRequest("password1", "가".repeat(25))))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.PASSWORD_TOO_LONG);
+                .isEqualTo(ErrorCode.NEW_PASSWORD_TOO_LONG);
     }
 
     @Test

@@ -5,6 +5,7 @@ import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
+import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CommentController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PermitAllLoginStateChecker.class})
 @WithMockUser(username = "user@test.com")
 class CommentControllerTest {
 

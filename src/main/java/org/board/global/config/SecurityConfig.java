@@ -18,6 +18,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -42,7 +43,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
-                                            AuthModeConfigurer authMode) {
+                                            AuthModeConfigurer authMode, LoginStateChecker loginStateChecker) {
         AuthenticationEntryPoint entryPoint =
                 (req, res, ex) -> writeError(objectMapper, res, ErrorCode.UNAUTHORIZED);
         http
@@ -57,7 +58,9 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) -> writeError(objectMapper, res, ErrorCode.FORBIDDEN)))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
-                        .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpStatus.NO_CONTENT.value())));
+                        .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpStatus.NO_CONTENT.value())))
+                // 인증(세션 복원·토큰 검증) 뒤, 권한 검사 전에 로그인 상태가 아직 유효한지 본다
+                .addFilterBefore(new CredentialsCheckFilter(loginStateChecker), AuthorizationFilter.class);
         authMode.configure(http, entryPoint);
         return http.build();
     }

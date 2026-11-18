@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import org.board.global.domain.BaseTimeEntity;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
 public class Member extends BaseTimeEntity {
@@ -28,15 +29,25 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private String nickname;
 
+    /** 이 시각보다 먼저 만들어진 로그인 상태(세션·토큰)는 무효다. 가입·비밀번호 변경 때 갱신한다. */
+    @Column(nullable = false)
+    private LocalDateTime credentialsChangedAt;
+
     private LocalDateTime withdrawnAt;
 
     protected Member() {
+    }
+
+    /** 이메일은 대소문자를 구분하지 않으므로 저장·비교 전에 이 형태로 맞춘다. */
+    public static String normalizeEmail(String email) {
+        return email.toLowerCase(Locale.ROOT);
     }
 
     public Member(String email, String password, String nickname) {
         this.email = email;
         this.password = password;
         this.nickname = nickname;
+        this.credentialsChangedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -55,6 +66,10 @@ public class Member extends BaseTimeEntity {
         return nickname;
     }
 
+    public LocalDateTime getCredentialsChangedAt() {
+        return credentialsChangedAt;
+    }
+
     public boolean isWithdrawn() {
         return withdrawnAt != null;
     }
@@ -65,6 +80,7 @@ public class Member extends BaseTimeEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+        this.credentialsChangedAt = LocalDateTime.now();
     }
 
     /**

@@ -3,6 +3,7 @@ package org.board.global.exception;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.board.global.config.SecurityConfig;
+import org.board.global.config.PermitAllLoginStateChecker;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
@@ -27,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(GlobalExceptionHandlerTest.TestController.class)
-@Import({GlobalExceptionHandlerTest.TestController.class, SecurityConfig.class})
+@Import({GlobalExceptionHandlerTest.TestController.class, SecurityConfig.class, PermitAllLoginStateChecker.class})
 @WithMockUser
 class GlobalExceptionHandlerTest {
 

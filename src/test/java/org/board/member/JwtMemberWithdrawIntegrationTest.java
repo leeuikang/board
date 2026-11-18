@@ -145,6 +145,32 @@ class JwtMemberWithdrawIntegrationTest {
     }
 
     @Test
+    void 비밀번호를_바꾸기_전에_발급된_다른_토큰은_401이고_새로_받은_토큰은_통과한다() throws Exception {
+        signUp("pw-other@jwt-withdraw.com", "닉");
+        String laptop = login("pw-other@jwt-withdraw.com", "password1", 200);
+        String phone = login("pw-other@jwt-withdraw.com", "password1", 200);
+        // iat는 초 단위라 바꾼 그 초에 발급된 토큰은 걸러지지 않는다(docs/10). 다음 초로 넘어간 뒤 바꾼다.
+        Thread.sleep(1100);
+
+        mockMvc.perform(put("/api/members/me/password").header(HttpHeaders.AUTHORIZATION, laptop)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, phone))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/members/me/posts").header(HttpHeaders.AUTHORIZATION, phone))
+                .andExpect(status().isUnauthorized());
+
+        // 바꾼 직후(같은 초)에 새로 받은 토큰은 통과한다
+        String fresh = login("pw-other@jwt-withdraw.com", "newpassword2", 200);
+        mockMvc.perform(get("/api/members/me").header(HttpHeaders.AUTHORIZATION, fresh))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void 현재_비밀번호가_틀리면_탈퇴도_변경도_400이다() throws Exception {
         signUp("wrong@jwt-withdraw.com", "닉");
         String token = login("wrong@jwt-withdraw.com", "password1", 200);
