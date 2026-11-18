@@ -5,10 +5,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +79,38 @@ class AuthHardeningIntegrationTest {
             login("reset@hardening.com", "wrong-password").andExpect(status().isUnauthorized());
             login("reset@hardening.com", "password1").andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void 비밀번호_변경에서_현재_비밀번호를_연속으로_틀리면_변경_탈퇴_로그인_모두_429다() throws Exception {
+        signUp("stolen@hardening.com").andExpect(status().isCreated());
+        MockHttpSession session = (MockHttpSession) login("stolen@hardening.com", "password1")
+                .andExpect(status().isOk())
+                .andReturn().getRequest().getSession(false);
+
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(put("/api/members/me/password").session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"currentPassword": "guess-%d", "newPassword": "newpassword2"}
+                                    """.formatted(i)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(put("/api/members/me/password").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "newpassword2"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429));
+        mockMvc.perform(delete("/api/members/me").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isTooManyRequests());
+        login("stolen@hardening.com", "password1").andExpect(status().isTooManyRequests());
     }
 
     @Test

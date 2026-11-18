@@ -29,13 +29,16 @@ public class MemberService {
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final LoginAttemptService loginAttemptService;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
-                         PostLikeRepository postLikeRepository, PasswordEncoder passwordEncoder) {
+                         PostLikeRepository postLikeRepository, PasswordEncoder passwordEncoder,
+                         LoginAttemptService loginAttemptService) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
         this.passwordEncoder = passwordEncoder;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @Transactional
@@ -107,11 +110,21 @@ public class MemberService {
         }
     }
 
-    /** 72바이트를 넘는 값은 저장된 비밀번호와 같을 수 없고, BCrypt 비교에 넣으면 오류가 날 수 있어 바로 틀린 것으로 본다. */
+    /**
+     * 72바이트를 넘는 값은 저장된 비밀번호와 같을 수 없고, BCrypt 비교에 넣으면 오류가 날 수 있어 바로 틀린 것으로 본다.
+     * 탈취한 세션·토큰으로 현재 비밀번호를 대입하지 못하도록 로그인과 같은 실패 횟수를 쓴다(막힌 동안에는 맞아도 429).
+     * 실패 기록은 메모리에 남으므로 이 메서드가 던진 예외로 트랜잭션이 롤백돼도 지워지지 않는다.
+     */
     private void checkCurrentPassword(Member member, String rawPassword) {
+        String email = member.getEmail();
+        if (loginAttemptService.isLocked(email)) {
+            throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+        }
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES
                 || !passwordEncoder.matches(rawPassword, member.getPassword())) {
+            loginAttemptService.recordFailure(email);
             throw new BusinessException(ErrorCode.WRONG_PASSWORD);
         }
+        loginAttemptService.reset(email);
     }
 }
