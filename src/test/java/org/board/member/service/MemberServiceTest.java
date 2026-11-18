@@ -24,9 +24,13 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @DataJpaTest
 @Import({MemberService.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class})
@@ -42,6 +46,10 @@ class MemberServiceTest {
 
     @Autowired
     MemberService memberService;
+
+    /** 실패 횟수는 테스트 사이에 공유되므로 목으로 둔다. 실제 차단은 AuthHardeningIntegrationTest에서 확인한다. */
+    @MockitoBean
+    LoginAttemptService loginAttemptService;
 
     @Autowired
     MemberRepository memberRepository;
@@ -135,6 +143,35 @@ class MemberServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.WRONG_PASSWORD);
         assertThat(memberRepository.findByEmail("a@test.com").orElseThrow().getPassword()).isEqualTo(before);
+        verify(loginAttemptService).recordFailure("a@test.com");
+    }
+
+    @Test
+    void 현재_비밀번호를_너무_많이_틀려_막혔으면_맞아도_PASSWORD_ATTEMPTS_EXCEEDED_이고_바뀌지_않는다() {
+        memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
+        String before = memberRepository.findByEmail("a@test.com").orElseThrow().getPassword();
+        given(loginAttemptService.isLocked("a@test.com")).willReturn(true);
+
+        assertThatThrownBy(() -> memberService.changePassword(
+                "a@test.com", new PasswordChangeRequest("password1", "newpassword2")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
+        assertThatThrownBy(() -> memberService.withdraw("a@test.com", new MemberWithdrawRequest("password1")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
+        Member stored = memberRepository.findByEmail("a@test.com").orElseThrow();
+        assertThat(stored.getPassword()).isEqualTo(before);
+        assertThat(stored.isWithdrawn()).isFalse();
+    }
+
+    @Test
+    void 현재_비밀번호가_맞으면_실패_횟수를_초기화한다() {
+        memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
+
+        memberService.changePassword("a@test.com", new PasswordChangeRequest("password1", "newpassword2"));
+
+        verify(loginAttemptService).reset("a@test.com");
+        verify(loginAttemptService, never()).recordFailure("a@test.com");
     }
 
     @Test

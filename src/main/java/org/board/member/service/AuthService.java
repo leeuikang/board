@@ -25,7 +25,7 @@ public class AuthService {
     public Authentication authenticate(LoginRequest request) {
         String email = Member.normalizeEmail(request.email());
         if (loginAttemptService.isLocked(email)) {
-            throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+            throw new BusinessException(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
         }
         try {
             Authentication authentication = authenticationManager.authenticate(
