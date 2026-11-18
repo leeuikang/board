@@ -1,6 +1,7 @@
 package org.board.post.controller;
 
 import org.board.global.config.SecurityConfig;
+import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.post.dto.PostCreateRequest;
@@ -34,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PostController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PermitAllLoginStateChecker.class})
 @WithMockUser(username = "user@test.com")
 class PostControllerTest {
 

@@ -67,7 +67,9 @@ public class MemberService {
 
     @Transactional
     public void changePassword(String email, PasswordChangeRequest request) {
-        checkPasswordLength(request.newPassword());
+        if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
+            throw new BusinessException(ErrorCode.NEW_PASSWORD_TOO_LONG);
+        }
         Member member = getMemberForUpdate(email);
         checkCurrentPassword(member, request.currentPassword());
         member.changePassword(passwordEncoder.encode(request.newPassword()));
@@ -79,7 +81,7 @@ public class MemberService {
      */
     @Transactional
     public void withdraw(String email, MemberWithdrawRequest request) {
-        Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 반대 순서로 잠그는 경로는 없다.
+        Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 모든 경로가 이 순서를 따른다(docs/10).
         checkCurrentPassword(member, request.password());
         for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
             postRepository.findByIdForUpdate(postId); // 그 사이 지워진 글이면 좋아요도 이미 지워졌다

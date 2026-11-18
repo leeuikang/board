@@ -40,8 +40,7 @@ public class PostService {
 
     @Transactional
     public PostResponse create(String email, PostCreateRequest request) {
-        Member member = memberRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Member member = getMemberForUpdate(email);
         Post post = postRepository.save(new Post(request.title(), request.content(), member));
         return PostResponse.from(post, 0);
     }
@@ -95,8 +94,7 @@ public class PostService {
     /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
     @Transactional
     public void like(String email, Long id) {
-        Member member = memberRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Member member = getMemberForUpdate(email);
         Post post = getPostForUpdate(id);
         if (!postLikeRepository.existsByPostIdAndMemberId(id, member.getId())) {
             postLikeRepository.save(new PostLike(post, member));
@@ -106,10 +104,18 @@ public class PostService {
     /** 좋아요하지 않은 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 글 삭제(좋아요 연쇄 삭제)와 겹치지 않게 한다. */
     @Transactional
     public void unlike(String email, Long id) {
-        Member member = memberRepository.findByEmail(email)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Member member = getMemberForUpdate(email);
         getPostForUpdate(id);
         postLikeRepository.deleteByPostIdAndMemberId(id, member.getId());
+    }
+
+    /**
+     * 회원을 가리키는 행을 만드는 쓰기(글 작성, 좋아요·취소)용. 탈퇴처럼 회원을 먼저 잠그고 글은 그다음에 잠근다(docs/10).
+     * 탈퇴가 끝나길 기다린 요청은 이메일이 바뀌어 회원을 찾지 못하므로 401이 되고, 탈퇴한 회원의 데이터가 남지 않는다.
+     */
+    private Member getMemberForUpdate(String email) {
+        return memberRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
     /** 수정·삭제용. 글을 잠가 같은 글에 대한 수정과 삭제가 겹치지 않게 한다. */

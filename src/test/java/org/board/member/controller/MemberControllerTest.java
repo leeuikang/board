@@ -1,6 +1,7 @@
 package org.board.member.controller;
 
 import org.board.global.config.SecurityConfig;
+import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.dto.LoginRequest;
@@ -39,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({MemberController.class, AuthController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PermitAllLoginStateChecker.class})
 class MemberControllerTest {
 
     @Autowired

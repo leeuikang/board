@@ -29,6 +29,10 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private String nickname;
 
+    /** 이 시각보다 먼저 만들어진 로그인 상태(세션·토큰)는 무효다. 가입·비밀번호 변경 때 갱신한다. */
+    @Column(nullable = false)
+    private LocalDateTime credentialsChangedAt;
+
     private LocalDateTime withdrawnAt;
 
     protected Member() {
@@ -43,6 +47,7 @@ public class Member extends BaseTimeEntity {
         this.email = email;
         this.password = password;
         this.nickname = nickname;
+        this.credentialsChangedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -61,6 +66,10 @@ public class Member extends BaseTimeEntity {
         return nickname;
     }
 
+    public LocalDateTime getCredentialsChangedAt() {
+        return credentialsChangedAt;
+    }
+
     public boolean isWithdrawn() {
         return withdrawnAt != null;
     }
@@ -71,6 +80,7 @@ public class Member extends BaseTimeEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+        this.credentialsChangedAt = LocalDateTime.now();
     }
 
     /**

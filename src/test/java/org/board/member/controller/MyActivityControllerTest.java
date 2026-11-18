@@ -4,6 +4,7 @@ import org.board.comment.dto.MyCommentPageResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
+import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.service.PostService;
@@ -25,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(MyActivityController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PermitAllLoginStateChecker.class})
 @WithMockUser(username = "user@test.com")
 class MyActivityControllerTest {
 

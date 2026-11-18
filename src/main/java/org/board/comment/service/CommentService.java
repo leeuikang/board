@@ -37,7 +37,8 @@ public class CommentService {
 
     @Transactional
     public CommentResponse create(String email, Long postId, CommentCreateRequest request) {
-        Member member = memberRepository.findByEmail(email)
+        // 탈퇴처럼 회원을 먼저, 글은 그다음에 잠근다(docs/10). 탈퇴가 끝나길 기다렸다면 회원을 찾지 못해 401이다.
+        Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
         Post post = postRepository.findByIdForUpdate(postId)

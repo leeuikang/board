@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -44,6 +45,9 @@ class MemberWithdrawConcurrencyIntegrationTest {
     @Autowired
     MemberRepository memberRepository;
 
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
     private MockHttpSession signUpAndLogin(String email) throws Exception {
         mockMvc.perform(post("/api/members")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -51,6 +55,10 @@ class MemberWithdrawConcurrencyIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        return login(email);
+    }
+
+    private MockHttpSession login(String email) throws Exception {
         return (MockHttpSession) mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -197,6 +205,82 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 } else {
                     assertThat(stored.isWithdrawn()).as("round %d not withdrawn", round).isFalse();
                 }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void 탈퇴와_같은_회원의_좋아요_글_댓글_작성이_겹쳐도_탈퇴한_회원의_데이터가_새로_남지_않는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@withdraw-write-race.com");
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        try {
+            for (int round = 0; round < ROUNDS; round++) {
+                MockHttpSession leaver = signUpAndLogin("leaver" + round + "@withdraw-write-race.com");
+                // 좋아요한 글이 있으면 탈퇴가 글 잠금을 기다리는 동안 다른 요청이 끼어들 틈이 넓어진다
+                for (int i = 0; i < POSTS_PER_ROUND; i++) {
+                    mockMvc.perform(post("/api/posts/" + createPost(writer) + "/likes").session(leaver))
+                            .andExpect(status().is2xxSuccessful());
+                }
+                long target = createPost(writer);
+                String me = mockMvc.perform(get("/api/members/me").session(leaver))
+                        .andReturn().getResponse().getContentAsString();
+                long leaverId = Long.parseLong(me.replaceAll(".*\"id\":([0-9]+).*", "$1"));
+                // 기기마다 세션이 따로 있다. 한 MockHttpSession을 여러 스레드가 함께 쓰면 MockMvc 쪽에서 오류가 난다.
+                String email = "leaver" + round + "@withdraw-write-race.com";
+                MockHttpSession likeDevice = login(email);
+                MockHttpSession postDevice = login(email);
+                MockHttpSession commentDevice = login(email);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> withdrawal = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(delete("/api/members/me").session(leaver)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("""
+                                            {"password": "password1"}
+                                            """))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> like = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/posts/" + target + "/likes").session(likeDevice))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> newPost = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/posts").session(postDevice)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("""
+                                            {"title": "제목", "content": "본문"}
+                                            """))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> newComment = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/posts/" + target + "/comments").session(commentDevice)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("""
+                                            {"content": "댓글"}
+                                            """))
+                            .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+
+                assertThat(withdrawal.get(15, TimeUnit.SECONDS)).as("round %d withdraw", round).isEqualTo(204);
+                // 탈퇴보다 먼저 처리되면 성공, 탈퇴가 끝난 뒤면 회원을 찾지 못해 401. 500은 없다.
+                assertThat(like.get(15, TimeUnit.SECONDS)).as("round %d like", round).isIn(204, 401);
+                assertThat(newPost.get(15, TimeUnit.SECONDS)).as("round %d post", round).isIn(201, 401);
+                assertThat(newComment.get(15, TimeUnit.SECONDS)).as("round %d comment", round).isIn(201, 401);
+
+                assertThat(postLikeRepository.findPostIdsByMemberId(leaverId))
+                        .as("round %d likes of the withdrawn member", round).isEmpty();
+                // 탈퇴 전에 만든 글·댓글은 남는 것이 정상이다. 탈퇴 뒤에 만들어진 것은 없어야 한다.
+                assertThat(jdbcTemplate.queryForObject("""
+                        select (select count(*) from post p where p.member_id = m.id and p.created_at > m.withdrawn_at)
+                             + (select count(*) from comment c where c.member_id = m.id and c.created_at > m.withdrawn_at)
+                        from member m where m.id = ?
+                        """, Long.class, leaverId)).as("round %d rows created after withdrawal", round).isZero();
             }
         } finally {
             executor.shutdownNow();
