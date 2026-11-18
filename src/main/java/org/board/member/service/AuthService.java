@@ -2,6 +2,7 @@ package org.board.member.service;
 
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.member.domain.Member;
 import org.board.member.dto.LoginRequest;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -13,16 +14,26 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final AuthenticationManager authenticationManager;
+    private final LoginAttemptService loginAttemptService;
 
-    public AuthService(AuthenticationManager authenticationManager) {
+    public AuthService(AuthenticationManager authenticationManager, LoginAttemptService loginAttemptService) {
         this.authenticationManager = authenticationManager;
+        this.loginAttemptService = loginAttemptService;
     }
 
+    /** 가입된 이메일인지와 상관없이 같은 이메일로 연속 실패하면 막는다(막힌 동안에는 올바른 비밀번호도 429). */
     public Authentication authenticate(LoginRequest request) {
+        String email = Member.normalizeEmail(request.email());
+        if (loginAttemptService.isLocked(email)) {
+            throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+        }
         try {
-            return authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
+            Authentication authentication = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+            loginAttemptService.reset(email);
+            return authentication;
         } catch (AuthenticationException e) {
+            loginAttemptService.recordFailure(email);
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
     }
