@@ -2,6 +2,7 @@ package org.board.comment.service;
 
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentCreateRequest;
+import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.dto.MyCommentPageResponse;
@@ -18,7 +19,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
@@ -47,13 +47,13 @@ public class CommentService {
         return CommentResponse.from(comment);
     }
 
-    public List<CommentResponse> findAllByPost(Long postId) {
+    /** 오래된 순. */
+    public CommentPageResponse findAllByPost(Long postId, int page, int size) {
         if (!postRepository.existsById(postId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        return commentRepository.findAllByPostIdOrderByIdAsc(postId).stream()
-                .map(CommentResponse::from)
-                .toList();
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+        return CommentPageResponse.from(commentRepository.findByPostId(postId, pageable).map(CommentResponse::from));
     }
 
     public MyCommentPageResponse findMine(String email, int page, int size) {

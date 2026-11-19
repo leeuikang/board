@@ -1,7 +1,10 @@
 package org.board.comment.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.board.comment.dto.CommentCreateRequest;
+import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
@@ -12,11 +15,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
-import java.util.List;
 
 @RestController
 public class CommentController {
@@ -35,8 +38,13 @@ public class CommentController {
     }
 
     @GetMapping("/api/posts/{postId}/comments")
-    public List<CommentResponse> findAllByPost(@PathVariable Long postId) {
-        return commentService.findAllByPost(postId);
+    public CommentPageResponse findAllByPost(
+            @PathVariable Long postId,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return commentService.findAllByPost(postId, page, size);
     }
 
     @PutMapping("/api/comments/{id}")
