@@ -1,11 +1,10 @@
 package org.board.member.controller;
 
-import org.board.comment.dto.MyCommentPageResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
-import org.board.post.dto.PostPageResponse;
+import org.board.global.dto.PageResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,7 @@ class MyActivityControllerTest {
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
         PostSummaryResponse post = new PostSummaryResponse(1L, "제목", "작성자", 0, LocalDateTime.now(), LocalDateTime.now());
-        given(postService.findMine("user@test.com", 0, 10)).willReturn(new PostPageResponse(List.of(post), 0, 10, 1, 1));
+        given(postService.findMine("user@test.com", 0, 10)).willReturn(new PageResponse<>(List.of(post), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/posts"))
                 .andExpect(status().isOk())
@@ -52,7 +51,7 @@ class MyActivityControllerTest {
 
     @Test
     void 내_글_목록은_page와_size를_전달한다() throws Exception {
-        given(postService.findMine("user@test.com", 2, 5)).willReturn(new PostPageResponse(List.of(), 2, 5, 11, 3));
+        given(postService.findMine("user@test.com", 2, 5)).willReturn(new PageResponse<>(List.of(), 2, 5, 11, 3));
 
         mockMvc.perform(get("/api/members/me/posts").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk())
@@ -65,7 +64,7 @@ class MyActivityControllerTest {
         MyCommentResponse comment = new MyCommentResponse(
                 7L, 3L, "글 제목", "댓글", LocalDateTime.now(), LocalDateTime.now());
         given(commentService.findMine("user@test.com", 0, 10))
-                .willReturn(new MyCommentPageResponse(List.of(comment), 0, 10, 1, 1));
+                .willReturn(new PageResponse<>(List.of(comment), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/comments"))
                 .andExpect(status().isOk())

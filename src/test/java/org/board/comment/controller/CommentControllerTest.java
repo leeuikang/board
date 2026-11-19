@@ -1,12 +1,12 @@
 package org.board.comment.controller;
 
 import org.board.comment.dto.CommentCreateRequest;
-import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class CommentControllerTest {
 
     private final CommentResponse response = new CommentResponse(
             1L, 10L, "댓글", "작성자", LocalDateTime.now(), LocalDateTime.now());
-    private final CommentPageResponse page = new CommentPageResponse(List.of(response), 0, 10, 1, 1);
+    private final PageResponse<CommentResponse> page = new PageResponse<>(List.of(response), 0, 10, 1, 1);
 
     @Test
     void 작성하면_201과_댓글을_반환한다() throws Exception {

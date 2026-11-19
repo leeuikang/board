@@ -3,13 +3,13 @@ package org.board.post.service;
 import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.config.JpaAuditingConfig;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.dto.PostCreateRequest;
-import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
@@ -75,8 +75,8 @@ class PostServiceTest {
             postService.create(EMAIL, new PostCreateRequest("제목" + i, "본문"));
         }
 
-        PostPageResponse first = postService.findAll(null, 0, 10);
-        PostPageResponse second = postService.findAll(null, 1, 10);
+        PageResponse<PostSummaryResponse> first = postService.findAll(null, 0, 10);
+        PageResponse<PostSummaryResponse> second = postService.findAll(null, 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.content().get(0).title()).isEqualTo("제목12");
@@ -93,7 +93,7 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("JPA", "관계 없는 내용"));
         postService.create(EMAIL, new PostCreateRequest("스프링 시큐리티", "본문"));
 
-        PostPageResponse result = postService.findAll("스프링", 0, 10);
+        PageResponse<PostSummaryResponse> result = postService.findAll("스프링", 0, 10);
 
         assertThat(result.content()).extracting(PostSummaryResponse::title)
                 .containsExactly("스프링 시큐리티", "자바 기초", "스프링 입문");
@@ -116,8 +116,8 @@ class PostServiceTest {
         }
         postService.create(EMAIL, new PostCreateRequest("다른 글", "본문"));
 
-        PostPageResponse first = postService.findAll("스프링", 0, 10);
-        PostPageResponse second = postService.findAll("스프링", 1, 10);
+        PageResponse<PostSummaryResponse> first = postService.findAll("스프링", 0, 10);
+        PageResponse<PostSummaryResponse> second = postService.findAll("스프링", 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.totalElements()).isEqualTo(12);
@@ -139,7 +139,7 @@ class PostServiceTest {
     void 일치하는_글이_없으면_빈_페이지를_반환한다() {
         postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
 
-        PostPageResponse result = postService.findAll("없는키워드", 0, 10);
+        PageResponse<PostSummaryResponse> result = postService.findAll("없는키워드", 0, 10);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
@@ -261,8 +261,8 @@ class PostServiceTest {
             postService.create(OTHER_EMAIL, new PostCreateRequest("남의글" + i, "본문"));
         }
 
-        PostPageResponse first = postService.findMine(EMAIL, 0, 10);
-        PostPageResponse second = postService.findMine(EMAIL, 1, 10);
+        PageResponse<PostSummaryResponse> first = postService.findMine(EMAIL, 0, 10);
+        PageResponse<PostSummaryResponse> second = postService.findMine(EMAIL, 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.content().get(0).title()).isEqualTo("내글12");
@@ -276,7 +276,7 @@ class PostServiceTest {
     void 쓴_글이_없으면_내_글_목록이_비어_있다() {
         postService.create(OTHER_EMAIL, new PostCreateRequest("남의글", "본문"));
 
-        PostPageResponse result = postService.findMine(EMAIL, 0, 10);
+        PageResponse<PostSummaryResponse> result = postService.findMine(EMAIL, 0, 10);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();

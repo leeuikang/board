@@ -1,19 +1,20 @@
-package org.board.post.dto;
+package org.board.global.dto;
 
 import org.springframework.data.domain.Page;
 
 import java.util.List;
 
-public record PostPageResponse(
-        List<PostSummaryResponse> content,
+/** 목록 API 공통 페이지 응답. */
+public record PageResponse<T>(
+        List<T> content,
         int page,
         int size,
         long totalElements,
         int totalPages
 ) {
 
-    public static PostPageResponse from(Page<PostSummaryResponse> page) {
-        return new PostPageResponse(
+    public static <T> PageResponse<T> from(Page<T> page) {
+        return new PageResponse<>(
                 page.getContent(),
                 page.getNumber(),
                 page.getSize(),
