@@ -6,6 +6,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,6 +69,44 @@ class LoginAttemptServiceTest {
         service.recordFailure("a@x.com");
         service.recordFailure("a@x.com");
         assertThat(service.isLocked("a@x.com")).isFalse();
+    }
+
+    @Test
+    void tryAcquire는_기준_횟수까지만_통과시키고_막힌_동안에는_잠금을_연장하지_않는다() {
+        for (int i = 0; i < 3; i++) {
+            assertThat(service.tryAcquire("a@x.com")).isTrue();
+        }
+        assertThat(service.tryAcquire("a@x.com")).isFalse();
+        assertThat(service.isLocked("a@x.com")).isTrue();
+
+        clock.now = clock.now.plus(Duration.ofMinutes(4));
+        assertThat(service.tryAcquire("a@x.com")).isFalse();
+        clock.now = clock.now.plus(Duration.ofMinutes(1)); // 마지막으로 센 시도로부터 5분
+        assertThat(service.tryAcquire("a@x.com")).isTrue();
+    }
+
+    @Test
+    void tryAcquire는_동시에_불러도_기준_횟수만큼만_통과시킨다() throws Exception {
+        int threads = 30;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Boolean>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return service.tryAcquire("a@x.com");
+            }));
+        }
+        start.countDown();
+        int acquired = 0;
+        for (Future<Boolean> result : results) {
+            if (result.get(10, TimeUnit.SECONDS)) {
+                acquired++;
+            }
+        }
+        pool.shutdown();
+
+        assertThat(acquired).isEqualTo(3);
     }
 
     @Test

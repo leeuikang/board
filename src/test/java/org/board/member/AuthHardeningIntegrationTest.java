@@ -9,6 +9,15 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -68,6 +77,32 @@ class AuthHardeningIntegrationTest {
                 .andExpect(jsonPath("$.status").value(429))
                 .andExpect(jsonPath("$.message").exists());
         login("LOCK@hardening.com", "password1").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void 동시에_보낸_로그인도_기준_횟수까지만_비밀번호를_확인하고_나머지는_429다() throws Exception {
+        signUp("parallel@hardening.com").andExpect(status().isCreated());
+
+        int requests = 30;
+        ExecutorService pool = Executors.newFixedThreadPool(requests);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> statuses = new ArrayList<>();
+        for (int i = 0; i < requests; i++) {
+            String password = "wrong-password" + i;
+            statuses.add(pool.submit(() -> {
+                start.await();
+                return login("parallel@hardening.com", password).andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        List<Integer> results = new ArrayList<>();
+        for (Future<Integer> status : statuses) {
+            results.add(status.get(30, TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+
+        assertThat(results).filteredOn(s -> s == 401).hasSize(3);
+        assertThat(results).filteredOn(s -> s == 429).hasSize(requests - 3);
     }
 
     @Test

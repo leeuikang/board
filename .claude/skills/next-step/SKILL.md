@@ -1,7 +1,7 @@
 ---
 name: next-step
 model: sonnet
-description: Implements the next unchecked step from docs/00-overview.md end to end — read spec, clarify, implement, test, review, update checkboxes, commit after approval. Use when the user says "다음 단계", "next step", or names a docs step (01–04) to implement.
+description: Implements the next unchecked step from docs/00-overview.md end to end — read spec, clarify, implement, test, review, update checkboxes, suggest a commit message (the user commits). Use when the user says "다음 단계", "next step", or names a docs step to implement.
 ---
 
 # Next Step
@@ -25,7 +25,7 @@ Work through exactly ONE step from `docs/`. Never start the following step in th
 - Add dependencies only if the doc says this step adds them (e.g. Security in 04).
 
 ## 4. Verify
-- Run the `test-runner` agent. Fix failures and rerun until all pass.
+- Run `./gradlew test` yourself (JAVA_HOME per CLAUDE.md) and read only the result line and failures, e.g. `--console=plain 2>&1 | grep -E "FAILED|tests completed|BUILD"`. Fix failures and rerun until all pass.
 - Run the `code-reviewer` agent. Fix real issues; tell the user about any you deliberately skip.
 
 ## 5. Close out

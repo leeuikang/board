@@ -47,13 +47,38 @@ public class LoginAttemptService {
     /** 잠금 중에는 호출되지 않는다(잠금 시간이 연장되지 않는다). 마지막 실패로부터 잠금 시간이 지나면 횟수는 처음부터 센다. */
     public void recordFailure(String email) {
         Instant now = clock.instant();
+        cleanUpIfLarge(now);
+        attempts.compute(email, (key, attempt) -> nextFailure(attempt, now));
+    }
+
+    /**
+     * 비밀번호를 비교하기 전에 부른다. 막혀 있으면 false를 돌려주고 아무것도 바꾸지 않는다(잠금 시간이 연장되지 않는다).
+     * 아니면 이 시도를 실패로 미리 세고 true를 돌려준다. 성공하면 호출한 쪽이 {@link #reset}으로 지운다.
+     * 확인과 기록을 한 번에 하므로 동시에 들어온 요청도 기준 횟수까지만 비밀번호 비교로 넘어간다.
+     */
+    public boolean tryAcquire(String email) {
+        Instant now = clock.instant();
+        cleanUpIfLarge(now);
+        boolean[] acquired = {false};
+        attempts.compute(email, (key, attempt) -> {
+            if (attempt != null && attempt.failures() >= maxFailures && now.isBefore(attempt.resetAt())) {
+                return attempt;
+            }
+            acquired[0] = true;
+            return nextFailure(attempt, now);
+        });
+        return acquired[0];
+    }
+
+    private Attempt nextFailure(Attempt attempt, Instant now) {
+        int failures = (attempt == null || !now.isBefore(attempt.resetAt())) ? 1 : attempt.failures() + 1;
+        return new Attempt(failures, now.plus(lockDuration));
+    }
+
+    private void cleanUpIfLarge(Instant now) {
         if (attempts.size() > CLEANUP_THRESHOLD) {
             attempts.values().removeIf(a -> !now.isBefore(a.resetAt()));
         }
-        attempts.compute(email, (key, attempt) -> {
-            int failures = (attempt == null || !now.isBefore(attempt.resetAt())) ? 1 : attempt.failures() + 1;
-            return new Attempt(failures, now.plus(lockDuration));
-        });
     }
 
     public void reset(String email) {

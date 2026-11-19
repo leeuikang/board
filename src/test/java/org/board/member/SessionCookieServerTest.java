@@ -28,7 +28,7 @@ class SessionCookieServerTest {
     }
 
     @Test
-    void 세션_쿠키에_SameSite_Lax가_붙는다() throws Exception {
+    void 세션_쿠키에_SameSite_Lax가_붙고_로컬에서는_Secure가_없다() throws Exception {
         assertThat(post("/api/members", """
                 {"email": "cookie@hardening.com", "password": "password1", "nickname": "닉"}
                 """).statusCode()).isEqualTo(201);
@@ -39,6 +39,7 @@ class SessionCookieServerTest {
 
         assertThat(login.statusCode()).isEqualTo(200);
         assertThat(login.headers().allValues("Set-Cookie"))
-                .anySatisfy(cookie -> assertThat(cookie).startsWith("JSESSIONID=").contains("SameSite=Lax"));
+                .anySatisfy(cookie -> assertThat(cookie).startsWith("JSESSIONID=").contains("SameSite=Lax")
+                        .doesNotContain("Secure"));
     }
 }
