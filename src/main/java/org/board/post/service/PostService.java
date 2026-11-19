@@ -9,6 +9,7 @@ import org.board.post.domain.PostLike;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostLikeCount;
 import org.board.post.repository.PostLikeRepository;
@@ -64,7 +65,7 @@ public class PostService {
         Map<Long, Long> likeCounts = ids.isEmpty() ? Map.of()
                 : postLikeRepository.countByPostIds(ids).stream()
                         .collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
-        return PostPageResponse.from(posts.map(p -> PostResponse.from(p, likeCounts.getOrDefault(p.getId(), 0L))));
+        return PostPageResponse.from(posts.map(p -> PostSummaryResponse.from(p, likeCounts.getOrDefault(p.getId(), 0L))));
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */

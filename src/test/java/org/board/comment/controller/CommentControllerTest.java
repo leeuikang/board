@@ -1,6 +1,7 @@
 package org.board.comment.controller;
 
 import org.board.comment.dto.CommentCreateRequest;
+import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
@@ -46,6 +47,7 @@ class CommentControllerTest {
 
     private final CommentResponse response = new CommentResponse(
             1L, 10L, "댓글", "작성자", LocalDateTime.now(), LocalDateTime.now());
+    private final CommentPageResponse page = new CommentPageResponse(List.of(response), 0, 10, 1, 1);
 
     @Test
     void 작성하면_201과_댓글을_반환한다() throws Exception {
@@ -62,13 +64,46 @@ class CommentControllerTest {
     }
 
     @Test
-    void 목록은_200과_댓글_배열을_반환한다() throws Exception {
-        given(commentService.findAllByPost(10L)).willReturn(List.of(response));
+    void 목록은_기본_page_0_size_10으로_200과_댓글_페이지를_반환한다() throws Exception {
+        given(commentService.findAllByPost(10L, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].content").value("댓글"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].content").value("댓글"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void 목록은_page와_size를_넘겨받는다() throws Exception {
+        given(commentService.findAllByPost(10L, 2, 5)).willReturn(page);
+
+        mockMvc.perform(get("/api/posts/10/comments").param("page", "2").param("size", "5"))
+                .andExpect(status().isOk());
+
+        verify(commentService).findAllByPost(10L, 2, 5);
+    }
+
+    @Test
+    void 목록의_page_size가_범위를_벗어나면_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/posts/10/comments").param("size", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size: 1 이상이어야 합니다."));
+        mockMvc.perform(get("/api/posts/10/comments").param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size: 100 이하여야 합니다."));
+        mockMvc.perform(get("/api/posts/10/comments").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 0 이상이어야 합니다."));
+        mockMvc.perform(get("/api/posts/10/comments").param("page", "10000001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 10000000 이하여야 합니다."));
+        mockMvc.perform(get("/api/posts/10/comments").param("size", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size: 형식이 올바르지 않습니다."));
     }
 
     @Test
@@ -108,7 +143,7 @@ class CommentControllerTest {
 
     @Test
     void 없는_게시글의_목록은_404를_반환한다() throws Exception {
-        given(commentService.findAllByPost(99L)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
+        given(commentService.findAllByPost(99L, 0, 10)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(get("/api/posts/99/comments"))
                 .andExpect(status().isNotFound());
@@ -199,7 +234,7 @@ class CommentControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_목록_조회는_가능하다() throws Exception {
-        given(commentService.findAllByPost(10L)).willReturn(List.of(response));
+        given(commentService.findAllByPost(10L, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments")).andExpect(status().isOk());
     }

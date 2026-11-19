@@ -29,7 +29,7 @@
  ├─ 2. 미정·애매한 항목 질문, 완료 기준에 맞춘 계획 제시
  ├─ 3. 구현 ──────────── spring-conventions, karpathy-guidelines 참고
  ├─ 4. 검증
- │    ├─ test-runner ─── 전체 통과할 때까지 수정 후 재실행
+ │    ├─ ./gradlew test ─ 직접 실행, 전체 통과할 때까지 수정 후 재실행
  │    └─ code-reviewer ─ spring-conventions 위반 + 완료 기준 충족 여부 확인
  └─ 5. 체크박스 갱신 → 요약 보고 → 커밋 메시지 제안 (커밋은 사용자가 직접)
 ```

@@ -10,7 +10,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 /**
@@ -35,7 +34,7 @@ public class MemberLoginStateChecker implements LoginStateChecker {
 
     private static boolean isLoggedInAfterCredentialsChange(Authentication authentication, HttpServletRequest request,
                                                             Member member) {
-        Instant changedAt = member.getCredentialsChangedAt().atZone(ZoneId.systemDefault()).toInstant();
+        Instant changedAt = member.getCredentialsChangedAt();
         if (authentication instanceof JwtAuthenticationToken jwt) {
             // iat는 초 단위로 잘려 담기므로 기준 시각도 초 단위로 자른다. 바꾼 그 초에 발급된 옛 토큰은 걸러지지 않는다.
             // 서버 한 대(같은 시계)와 초 미만까지 저장하는 시각 컬럼을 전제로 한다(docs/08 참고).

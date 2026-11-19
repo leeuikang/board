@@ -6,7 +6,7 @@ import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.post.dto.PostPageResponse;
-import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +41,7 @@ class MyActivityControllerTest {
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
-        PostResponse post = new PostResponse(1L, "제목", "본문", "작성자", 0, LocalDateTime.now(), LocalDateTime.now());
+        PostSummaryResponse post = new PostSummaryResponse(1L, "제목", "작성자", 0, LocalDateTime.now(), LocalDateTime.now());
         given(postService.findMine("user@test.com", 0, 10)).willReturn(new PostPageResponse(List.of(post), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/posts"))

@@ -177,10 +177,10 @@ class MemberUpdateIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.author").value("탈퇴한 회원"));
         mockMvc.perform(get("/api/posts/" + leaversPost + "/comments"))
-                .andExpect(jsonPath("$[0].id").value(staysComment))
-                .andExpect(jsonPath("$[0].author").value("남은사람"));
+                .andExpect(jsonPath("$.content[0].id").value(staysComment))
+                .andExpect(jsonPath("$.content[0].author").value("남은사람"));
         mockMvc.perform(get("/api/posts/" + staysPost + "/comments"))
-                .andExpect(jsonPath("$[0].author").value("탈퇴한 회원"));
+                .andExpect(jsonPath("$.content[0].author").value("탈퇴한 회원"));
         // 본인 좋아요는 지워지고 남의 좋아요는 남는다
         mockMvc.perform(get("/api/posts/" + staysPost)).andExpect(jsonPath("$.likeCount").value(1));
         mockMvc.perform(get("/api/posts/" + leaversPost)).andExpect(jsonPath("$.likeCount").value(0));

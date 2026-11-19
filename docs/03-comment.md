@@ -6,11 +6,13 @@
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |
 | 작성 | POST | /api/posts/{postId}/comments | 201 + 댓글 |
-| 목록 | GET | /api/posts/{postId}/comments | 200 + 댓글 목록(오래된 순) |
+| 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 댓글 페이지(오래된 순) |
 | 수정 | PUT | /api/comments/{id} | 200 + 수정된 댓글 |
 | 삭제 | DELETE | /api/comments/{id} | 204 |
 
 검증 규칙: 본문은 1–500자. 없는 게시글이나 댓글은 404.
+
+목록은 페이지로 나눕니다(리뷰 후 보완). 응답은 글 목록과 같은 `{content, page, size, totalElements, totalPages}`이고, `page`는 0–10000000(기본 0), `size`는 1–100(기본 10)입니다. 범위를 벗어나거나 숫자가 아니면 400입니다. 이전에는 댓글 배열 전체를 돌려줬습니다.
 
 글을 삭제하면 DB가 댓글을 함께 지웁니다(FK `ON DELETE CASCADE`). 댓글 작성·수정·삭제는 댓글이 달린 글을 잠그고 처리합니다. 그래서 글 삭제와 겹쳐도 500이 나거나 지워진 글의 댓글이 남지 않고, 삭제보다 늦게 온 요청은 404입니다(00의 "동시 요청 처리").
 

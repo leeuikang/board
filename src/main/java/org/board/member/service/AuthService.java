@@ -21,10 +21,13 @@ public class AuthService {
         this.loginAttemptService = loginAttemptService;
     }
 
-    /** 가입된 이메일인지와 상관없이 같은 이메일로 연속 실패하면 막는다(막힌 동안에는 올바른 비밀번호도 429). */
+    /**
+     * 가입된 이메일인지와 상관없이 같은 이메일로 연속 실패하면 막는다(막힌 동안에는 올바른 비밀번호도 429).
+     * 비교 전에 시도를 실패로 미리 세어, 동시에 보낸 요청으로 기준 횟수를 넘겨 대입하지 못하게 한다.
+     */
     public Authentication authenticate(LoginRequest request) {
         String email = Member.normalizeEmail(request.email());
-        if (loginAttemptService.isLocked(email)) {
+        if (!loginAttemptService.tryAcquire(email)) {
             throw new BusinessException(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);
         }
         try {
@@ -33,7 +36,6 @@ public class AuthService {
             loginAttemptService.reset(email);
             return authentication;
         } catch (AuthenticationException e) {
-            loginAttemptService.recordFailure(email);
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
     }
