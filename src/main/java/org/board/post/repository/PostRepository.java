@@ -31,7 +31,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     /**
      * 제목 또는 본문에 keyword가 포함된 글. 대소문자 무시, 와일드카드는 '!'로 이스케이프해서 넘긴다.
-     * 본문은 @Lob(CLOB)이라 lower()에 바로 넣을 수 없어 문자열로 cast한다.
+     * 본문은 text 컬럼이다. H2에서 text는 CLOB이라 lower()에 바로 넣을 수 없어 문자열로 cast한다.
      */
     @EntityGraph(attributePaths = "member")
     @Query("""

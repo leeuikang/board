@@ -58,3 +58,12 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 - [ ] 비밀번호 변경·재가입 뒤 이전 세션·토큰이 401이고, 직후 새로 로그인한 세션·토큰은 통과한다(시각 정밀도 확인)
 - [ ] 앱을 재시작해도 데이터가 남는다
 - [ ] `./gradlew test` 전체 통과
+
+## 진행 상황 (결정·미검증)
+
+- 로컬에서 실제 DB를 쓰려면 `docker compose up -d` 후 `prod` 프로필로 실행합니다(`docker-compose.yml` 주석 참고).
+- 결정: **PostgreSQL**, 테스트는 **(나)** H2 + 실제 DB 테스트 일부(`*PostgresTest`, Testcontainers), 로컬 `bootRun`은 **H2 유지**. 운영은 `prod` 프로필(`BOARD_DB_URL`·`BOARD_DB_USERNAME`·`BOARD_DB_PASSWORD`).
+- 이 PC에 Docker를 설치할 수 없어 `*PostgresTest`는 모두 건너뜁니다. 실제 DB에 대한 완료 기준은 Docker가 있는 환경에서 `./gradlew test`로 확인할 때까지 체크하지 않습니다.
+- 확인한 것(H2): Flyway `V1__init.sql`로 스키마 생성 + `ddl-auto=validate` 통과, 기존 테스트 전체 통과. `prod` 프로필은 `BOARD_DB_URL`이 없으면 시작에 실패합니다(수동 확인).
+- 검색의 `cast(p.content as String)`은 길이 없는 `varchar`로 렌더링되어 긴 본문이 잘리지 않습니다(H2에서 확인).
+- 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).
