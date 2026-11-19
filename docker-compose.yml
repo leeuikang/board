@@ -1,0 +1,19 @@
+# Local PostgreSQL for trying the prod profile (docs/11). Default bootRun still uses H2.
+#   docker compose up -d
+#   BOARD_DB_URL=jdbc:postgresql://localhost:5432/board BOARD_DB_USERNAME=board BOARD_DB_PASSWORD=board \
+#   SPRING_PROFILES_ACTIVE=prod ./gradlew bootRun
+# Local-only credentials; never reuse them for a real server.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: board
+      POSTGRES_USER: board
+      POSTGRES_PASSWORD: board
+    ports:
+      - "5432:5432"
+    volumes:
+      - board-db:/var/lib/postgresql/data # keeps data across container restarts
+
+volumes:
+  board-db:

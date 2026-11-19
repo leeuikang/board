@@ -61,6 +61,7 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 
 ## 진행 상황 (결정·미검증)
 
+- 로컬에서 실제 DB를 쓰려면 `docker compose up -d` 후 `prod` 프로필로 실행합니다(`docker-compose.yml` 주석 참고).
 - 결정: **PostgreSQL**, 테스트는 **(나)** H2 + 실제 DB 테스트 일부(`*PostgresTest`, Testcontainers), 로컬 `bootRun`은 **H2 유지**. 운영은 `prod` 프로필(`BOARD_DB_URL`·`BOARD_DB_USERNAME`·`BOARD_DB_PASSWORD`).
 - 이 PC에 Docker를 설치할 수 없어 `*PostgresTest`는 모두 건너뜁니다. 실제 DB에 대한 완료 기준은 Docker가 있는 환경에서 `./gradlew test`로 확인할 때까지 체크하지 않습니다.
 - 확인한 것(H2): Flyway `V1__init.sql`로 스키마 생성 + `ddl-auto=validate` 통과, 기존 테스트 전체 통과. `prod` 프로필은 `BOARD_DB_URL`이 없으면 시작에 실패합니다(수동 확인).
