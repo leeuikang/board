@@ -7,6 +7,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,8 @@ class PostControllerTest {
 
     private final PostResponse response = new PostResponse(
             1L, "제목", "본문", "작성자", 3, LocalDateTime.now(), LocalDateTime.now());
+    private final PostSummaryResponse summary = new PostSummaryResponse(
+            1L, "제목", "작성자", 3, LocalDateTime.now(), LocalDateTime.now());
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -64,12 +67,14 @@ class PostControllerTest {
     }
 
     @Test
-    void 목록은_200과_페이지를_반환한다() throws Exception {
-        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+    void 목록은_200과_본문_없는_페이지를_반환한다() throws Exception {
+        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("제목"))
+                .andExpect(jsonPath("$.content[0].content").doesNotExist()) // 본문은 상세 조회에서만
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.totalElements").value(1))
@@ -78,7 +83,7 @@ class PostControllerTest {
 
     @Test
     void 키워드로_검색하면_200과_페이지를_반환한다() throws Exception {
-        given(postService.findAll("스프링", 1, 5)).willReturn(new PostPageResponse(List.of(response), 1, 5, 6, 2));
+        given(postService.findAll("스프링", 1, 5)).willReturn(new PostPageResponse(List.of(summary), 1, 5, 6, 2));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
@@ -107,7 +112,7 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_검색할_수_있다() throws Exception {
-        given(postService.findAll("스프링", 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+        given(postService.findAll("스프링", 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링"))
                 .andExpect(status().isOk());
@@ -328,7 +333,7 @@ class PostControllerTest {
     @WithAnonymousUser
     void 로그인_없이_조회는_가능하다() throws Exception {
         given(postService.findById(1L)).willReturn(response);
-        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(response), 0, 10, 1, 1));
+        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/posts")).andExpect(status().isOk());

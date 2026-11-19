@@ -11,6 +11,7 @@ import org.board.post.domain.Post;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
@@ -82,7 +83,7 @@ class PostServiceTest {
         assertThat(first.content().get(0).author()).isEqualTo("작성자");
         assertThat(first.totalElements()).isEqualTo(12);
         assertThat(first.totalPages()).isEqualTo(2);
-        assertThat(second.content()).extracting(PostResponse::title).containsExactly("제목2", "제목1");
+        assertThat(second.content()).extracting(PostSummaryResponse::title).containsExactly("제목2", "제목1");
     }
 
     @Test
@@ -94,7 +95,7 @@ class PostServiceTest {
 
         PostPageResponse result = postService.findAll("스프링", 0, 10);
 
-        assertThat(result.content()).extracting(PostResponse::title)
+        assertThat(result.content()).extracting(PostSummaryResponse::title)
                 .containsExactly("스프링 시큐리티", "자바 기초", "스프링 입문");
         assertThat(result.totalElements()).isEqualTo(3);
         assertThat(result.content().get(0).author()).isEqualTo("작성자");
@@ -121,7 +122,7 @@ class PostServiceTest {
         assertThat(first.content()).hasSize(10);
         assertThat(first.totalElements()).isEqualTo(12);
         assertThat(first.totalPages()).isEqualTo(2);
-        assertThat(second.content()).extracting(PostResponse::title).containsExactly("스프링2", "스프링1");
+        assertThat(second.content()).extracting(PostSummaryResponse::title).containsExactly("스프링2", "스프링1");
     }
 
     @Test
@@ -151,9 +152,9 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("100 보장", "본문"));
         postService.create(EMAIL, new PostCreateRequest("axb 규칙", "본문"));
 
-        assertThat(postService.findAll("100%", 0, 10).content()).extracting(PostResponse::title)
+        assertThat(postService.findAll("100%", 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("100% 보장");
-        assertThat(postService.findAll("a_b", 0, 10).content()).extracting(PostResponse::title)
+        assertThat(postService.findAll("a_b", 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("a_b 규칙");
         assertThat(postService.findAll("%", 0, 10).totalElements()).isEqualTo(1);
     }
@@ -172,9 +173,9 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("wow 대박", "본문"));
         postService.create(EMAIL, new PostCreateRequest("제목", "본문에 a!% 기호"));
 
-        assertThat(postService.findAll("wow!", 0, 10).content()).extracting(PostResponse::title)
+        assertThat(postService.findAll("wow!", 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("wow! 대박");
-        assertThat(postService.findAll("a!%", 0, 10).content()).extracting(PostResponse::title)
+        assertThat(postService.findAll("a!%", 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("제목");
     }
 
@@ -268,7 +269,7 @@ class PostServiceTest {
         assertThat(first.content()).allMatch(p -> p.author().equals("작성자"));
         assertThat(first.totalElements()).isEqualTo(12);
         assertThat(first.totalPages()).isEqualTo(2);
-        assertThat(second.content()).extracting(PostResponse::title).containsExactly("내글2", "내글1");
+        assertThat(second.content()).extracting(PostSummaryResponse::title).containsExactly("내글2", "내글1");
     }
 
     @Test
@@ -334,12 +335,12 @@ class PostServiceTest {
         postService.like(OTHER_EMAIL, liked.id());
 
         assertThat(postService.findAll(null, 0, 10).content())
-                .extracting(PostResponse::title, PostResponse::likeCount)
+                .extracting(PostSummaryResponse::title, PostSummaryResponse::likeCount)
                 .containsExactly(tuple("그냥 글", 0L), tuple("좋아요 받은 글", 2L));
         assertThat(postService.findAll("좋아요", 0, 10).content())
-                .extracting(PostResponse::likeCount).containsExactly(2L);
+                .extracting(PostSummaryResponse::likeCount).containsExactly(2L);
         assertThat(postService.findMine(EMAIL, 0, 10).content())
-                .extracting(PostResponse::likeCount).containsExactly(0L, 2L);
+                .extracting(PostSummaryResponse::likeCount).containsExactly(0L, 2L);
         assertThat(postService.update(EMAIL, liked.id(), new PostUpdateRequest("수정", "본문")).likeCount())
                 .isEqualTo(2);
     }
