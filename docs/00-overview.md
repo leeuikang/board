@@ -18,7 +18,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [10. 리뷰 후속 보완](10-review-followups.md)
 - [ ] [11. 운영 DB 전환](11-production-db.md)
 
-단계마다 `test-runner`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
+단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
 ## 패키지 구조
 
