@@ -7,7 +7,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import org.board.global.domain.BaseTimeEntity;
 import org.board.member.domain.Member;
@@ -22,8 +21,7 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false, length = 100)
     private String title;
 
-    @Lob
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "text") // PostgreSQL에서 @Lob은 oid가 되어 lower()·like가 깨지므로 text로 고정
     private String content;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
