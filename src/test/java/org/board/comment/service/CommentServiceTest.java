@@ -1,12 +1,11 @@
 package org.board.comment.service;
 
 import org.board.comment.dto.CommentCreateRequest;
-import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
-import org.board.comment.dto.MyCommentPageResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.global.config.JpaAuditingConfig;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
@@ -76,7 +75,7 @@ class CommentServiceTest {
             commentService.create(EMAIL, postId, new CommentCreateRequest("댓글" + i));
         }
 
-        CommentPageResponse second = commentService.findAllByPost(postId, 1, 2);
+        PageResponse<CommentResponse> second = commentService.findAllByPost(postId, 1, 2);
 
         assertThat(second.content()).extracting(CommentResponse::content).containsExactly("댓글3", "댓글4");
         assertThat(second.page()).isEqualTo(1);
@@ -153,8 +152,8 @@ class CommentServiceTest {
             commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글" + i));
         }
 
-        MyCommentPageResponse first = commentService.findMine(EMAIL, 0, 10);
-        MyCommentPageResponse second = commentService.findMine(EMAIL, 1, 10);
+        PageResponse<MyCommentResponse> first = commentService.findMine(EMAIL, 0, 10);
+        PageResponse<MyCommentResponse> second = commentService.findMine(EMAIL, 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.content().get(0).content()).isEqualTo("내댓글12");

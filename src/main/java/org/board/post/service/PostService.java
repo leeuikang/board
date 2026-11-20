@@ -1,5 +1,6 @@
 package org.board.post.service;
 
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
@@ -7,7 +8,6 @@ import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.dto.PostCreateRequest;
-import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
@@ -46,7 +46,7 @@ public class PostService {
         return PostResponse.from(post, 0);
     }
 
-    public PostPageResponse findAll(String keyword, int page, int size) {
+    public PageResponse<PostSummaryResponse> findAll(String keyword, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         Page<Post> posts = (keyword == null || keyword.isBlank())
                 ? postRepository.findAll(pageable)
@@ -54,18 +54,18 @@ public class PostService {
         return toPageResponse(posts);
     }
 
-    public PostPageResponse findMine(String email, int page, int size) {
+    public PageResponse<PostSummaryResponse> findMine(String email, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return toPageResponse(postRepository.findByMemberEmail(email, pageable));
     }
 
     /** 글마다 좋아요 수를 따로 세지 않도록 현재 페이지의 글을 한 번에 집계한다. */
-    private PostPageResponse toPageResponse(Page<Post> posts) {
+    private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts) {
         List<Long> ids = posts.getContent().stream().map(Post::getId).toList();
         Map<Long, Long> likeCounts = ids.isEmpty() ? Map.of()
                 : postLikeRepository.countByPostIds(ids).stream()
                         .collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
-        return PostPageResponse.from(posts.map(p -> PostSummaryResponse.from(p, likeCounts.getOrDefault(p.getId(), 0L))));
+        return PageResponse.from(posts.map(p -> PostSummaryResponse.from(p, likeCounts.getOrDefault(p.getId(), 0L))));
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */

@@ -2,9 +2,10 @@ package org.board.member.controller;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import org.board.comment.dto.MyCommentPageResponse;
+import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.service.CommentService;
-import org.board.post.dto.PostPageResponse;
+import org.board.global.dto.PageResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.service.PostService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +27,7 @@ public class MyActivityController {
     }
 
     @GetMapping("/posts")
-    public PostPageResponse myPosts(
+    public PageResponse<PostSummaryResponse> myPosts(
             Principal principal,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
@@ -36,7 +37,7 @@ public class MyActivityController {
     }
 
     @GetMapping("/comments")
-    public MyCommentPageResponse myComments(
+    public PageResponse<MyCommentResponse> myComments(
             Principal principal,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,

@@ -2,10 +2,10 @@ package org.board.post.controller;
 
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.post.dto.PostCreateRequest;
-import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
@@ -68,7 +68,7 @@ class PostControllerTest {
 
     @Test
     void 목록은_200과_본문_없는_페이지를_반환한다() throws Exception {
-        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts"))
                 .andExpect(status().isOk())
@@ -83,7 +83,7 @@ class PostControllerTest {
 
     @Test
     void 키워드로_검색하면_200과_페이지를_반환한다() throws Exception {
-        given(postService.findAll("스프링", 1, 5)).willReturn(new PostPageResponse(List.of(summary), 1, 5, 6, 2));
+        given(postService.findAll("스프링", 1, 5)).willReturn(new PageResponse<>(List.of(summary), 1, 5, 6, 2));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
@@ -95,7 +95,7 @@ class PostControllerTest {
     @Test
     void 키워드가_50자까지는_허용한다() throws Exception {
         String keyword = "가".repeat(50);
-        given(postService.findAll(keyword, 0, 10)).willReturn(new PostPageResponse(List.of(), 0, 10, 0, 0));
+        given(postService.findAll(keyword, 0, 10)).willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
 
         mockMvc.perform(get("/api/posts").param("keyword", keyword))
                 .andExpect(status().isOk());
@@ -112,7 +112,7 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_검색할_수_있다() throws Exception {
-        given(postService.findAll("스프링", 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll("스프링", 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링"))
                 .andExpect(status().isOk());
@@ -333,7 +333,7 @@ class PostControllerTest {
     @WithAnonymousUser
     void 로그인_없이_조회는_가능하다() throws Exception {
         given(postService.findById(1L)).willReturn(response);
-        given(postService.findAll(null, 0, 10)).willReturn(new PostPageResponse(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/posts")).andExpect(status().isOk());

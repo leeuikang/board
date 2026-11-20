@@ -4,9 +4,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.board.global.dto.PageResponse;
 import org.board.post.dto.PostCreateRequest;
-import org.board.post.dto.PostPageResponse;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.service.PostService;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,7 @@ public class PostController {
     }
 
     @GetMapping
-    public PostPageResponse findAll(
+    public PageResponse<PostSummaryResponse> findAll(
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,

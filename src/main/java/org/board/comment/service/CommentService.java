@@ -2,12 +2,11 @@ package org.board.comment.service;
 
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentCreateRequest;
-import org.board.comment.dto.CommentPageResponse;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentUpdateRequest;
-import org.board.comment.dto.MyCommentPageResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.repository.CommentRepository;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
@@ -47,17 +46,17 @@ public class CommentService {
     }
 
     /** 오래된 순. */
-    public CommentPageResponse findAllByPost(Long postId, int page, int size) {
+    public PageResponse<CommentResponse> findAllByPost(Long postId, int page, int size) {
         if (!postRepository.existsById(postId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
-        return CommentPageResponse.from(commentRepository.findByPostId(postId, pageable).map(CommentResponse::from));
+        return PageResponse.from(commentRepository.findByPostId(postId, pageable).map(CommentResponse::from));
     }
 
-    public MyCommentPageResponse findMine(String email, int page, int size) {
+    public PageResponse<MyCommentResponse> findMine(String email, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        return MyCommentPageResponse.from(
+        return PageResponse.from(
                 commentRepository.findByMemberEmail(email, pageable).map(MyCommentResponse::from));
     }
 

@@ -27,7 +27,7 @@ org/board
 ├── post/     controller · service · repository · domain · dto
 ├── comment/  controller · service · repository · domain · dto
 ├── member/   controller · service · repository · domain · dto
-└── global/   config · domain · exception
+└── global/   config · domain · dto · exception
 ```
 
 ## 기술 결정
