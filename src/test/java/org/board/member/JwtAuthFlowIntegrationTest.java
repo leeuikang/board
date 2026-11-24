@@ -20,6 +20,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,7 +60,9 @@ class JwtAuthFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.member.email").value(email))
-                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                // 세션 쿠키는 없고 리프레시 토큰 쿠키만 내려간다(docs/12)
+                .andExpect(header().stringValues(HttpHeaders.SET_COOKIE,
+                        everyItem(startsWith("refresh_token="))))
                 .andReturn().getResponse().getContentAsString();
         return body.replaceAll(".*\"accessToken\":\"([^\"]+)\".*", "$1");
     }

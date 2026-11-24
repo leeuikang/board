@@ -9,6 +9,7 @@ import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.repository.MemberRepository;
+import org.board.member.repository.RefreshTokenRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -30,15 +32,20 @@ public class MemberService {
     private final PostLikeRepository postLikeRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final SecurityEventLogger securityEventLogger;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, PasswordEncoder passwordEncoder,
-                         LoginAttemptService loginAttemptService) {
+                         LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
+                         SecurityEventLogger securityEventLogger) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.securityEventLogger = securityEventLogger;
     }
 
     @Transactional
@@ -76,6 +83,9 @@ public class MemberService {
         Member member = getMemberForUpdate(email);
         checkCurrentPassword(member, request.currentPassword());
         member.changePassword(passwordEncoder.encode(request.newPassword()));
+        // 회원을 잠근 뒤 토큰을 폐기한다(회원 → 토큰 순서, 재발급과 같음). 세션 모드는 토큰이 없어 바뀌는 행이 없다.
+        refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
+        securityEventLogger.passwordChanged(member.getId());
     }
 
     /**
@@ -91,6 +101,8 @@ public class MemberService {
         }
         postLikeRepository.deleteByMemberId(member.getId());
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
+        refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
+        securityEventLogger.withdrawn(member.getId());
     }
 
     private Member getMember(String email) {

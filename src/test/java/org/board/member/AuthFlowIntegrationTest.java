@@ -190,4 +190,10 @@ class AuthFlowIntegrationTest {
                                 """))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void 세션_모드에는_토큰_재발급이_없다() throws Exception {
+        mockMvc.perform(post("/api/auth/refresh"))
+                .andExpect(status().isNotFound());
+    }
 }

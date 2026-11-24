@@ -1,0 +1,66 @@
+package org.board.member.service;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+/**
+ * 보안 이벤트를 별도 로거({@code board.security})로 남긴다(docs/12).
+ * 회원은 id로 남기고, 가입되지 않은 이메일만 마스킹해 남긴다. 비밀번호·토큰·세션 id는 받지도 않는다.
+ */
+@Component
+public class SecurityEventLogger {
+
+    private static final Logger log = LoggerFactory.getLogger("board.security");
+
+    public void loginSucceeded(Long memberId) {
+        log.info("event=LOGIN_SUCCESS memberId={} ip={}", memberId, clientIp());
+    }
+
+    /** memberId는 가입되지 않은 이메일이면 null이다. */
+    public void loginFailed(Long memberId, String email) {
+        log.warn("event=LOGIN_FAILURE {} ip={}", subject(memberId, email), clientIp());
+    }
+
+    public void loginBlocked(Long memberId, String email) {
+        log.warn("event=LOGIN_BLOCKED {} ip={}", subject(memberId, email), clientIp());
+    }
+
+    public void passwordChanged(Long memberId) {
+        log.info("event=PASSWORD_CHANGED memberId={} ip={}", memberId, clientIp());
+    }
+
+    public void withdrawn(Long memberId) {
+        log.info("event=WITHDRAWN memberId={} ip={}", memberId, clientIp());
+    }
+
+    public void refreshTokenReused(Long memberId) {
+        log.warn("event=REFRESH_TOKEN_REUSE memberId={} ip={}", memberId, clientIp());
+    }
+
+    private static String subject(Long memberId, String email) {
+        return memberId != null ? "memberId=" + memberId : "email=" + maskEmail(email);
+    }
+
+    /** {@code abc@example.com} → {@code a***@example.com}. 로그 줄을 꾸며 넣지 못하게 도메인의 특수 문자는 ?로 바꾼다. */
+    static String maskEmail(String email) {
+        int at = email.lastIndexOf('@');
+        if (at <= 0) {
+            return "***";
+        }
+        char first = email.charAt(0);
+        String head = Character.isLetterOrDigit(first) ? String.valueOf(first) : "*";
+        return head + "***@" + email.substring(at + 1).replaceAll("[^A-Za-z0-9.-]", "?");
+    }
+
+    private static String clientIp() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            HttpServletRequest request = attributes.getRequest();
+            return request.getRemoteAddr(); // prod는 프록시가 보낸 X-Forwarded-For로 바뀐 값(forward-headers-strategy)
+        }
+        return "-";
+    }
+}
