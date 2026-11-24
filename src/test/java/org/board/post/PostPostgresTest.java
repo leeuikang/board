@@ -8,11 +8,12 @@ import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 실제 PostgreSQL에서만 확인할 수 있는 것: Flyway 스키마와 엔티티 일치(ddl-auto=validate),
  * ON DELETE CASCADE, text 컬럼 검색. Docker가 없으면 건너뛴다.
+ * 테스트끼리 DB를 같이 쓰므로 전체 개수가 아니라 각 테스트가 만든 데이터만 확인한다.
  */
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
@@ -43,9 +45,19 @@ class PostPostgresTest {
     @Autowired
     PostLikeRepository postLikeRepository;
 
+    @Autowired
+    PostService postService;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
     private Post savePost(String email, String title, String content) {
         Member member = memberRepository.save(new Member(email, "pw", "회원"));
         return postRepository.save(new Post(title, content, member));
+    }
+
+    private long searchCount(String keyword) {
+        return postService.findAll(keyword, 0, 10).totalElements();
     }
 
     @Test
@@ -57,8 +69,10 @@ class PostPostgresTest {
 
         postRepository.deleteById(post.getId());
 
-        assertThat(commentRepository.count()).isZero();
-        assertThat(postLikeRepository.count()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from comment where post_id = ?",
+                Long.class, post.getId())).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from post_like where post_id = ?",
+                Long.class, post.getId())).isZero();
     }
 
     @Test
@@ -66,16 +80,21 @@ class PostPostgresTest {
         String longTail = "가".repeat(5000) + " NeedleWord";
         savePost("search1@example.com", "제목", longTail);
 
-        assertThat(postRepository.search("needleword", PageRequest.of(0, 10)).getTotalElements()).isEqualTo(1);
-        assertThat(postRepository.search("TITLE-없음", PageRequest.of(0, 10)).getTotalElements()).isZero();
+        assertThat(searchCount("needleword")).isEqualTo(1);
+        assertThat(searchCount("NEEDLEWORD")).isEqualTo(1);
     }
 
     @Test
-    void 검색어의_와일드카드는_이스케이프된_문자로만_일치한다() {
+    void 검색어의_와일드카드와_이스케이프_문자는_글자_그대로_찾는다() {
         savePost("search2@example.com", "퍼센트", "할인 100% 행사");
         savePost("search2b@example.com", "일반", "할인 100원 행사");
+        savePost("search3@example.com", "밑줄", "snake_case");
+        savePost("search3b@example.com", "밑줄 아님", "snakeXcase");
+        savePost("search4@example.com", "느낌표", "wow!yes");
 
-        // 서비스가 '%'를 '!%'로 이스케이프해서 넘긴다
-        assertThat(postRepository.search("100!%", PageRequest.of(0, 10)).getTotalElements()).isEqualTo(1);
+        // 서비스가 이스케이프해서 넘기므로 %, _, ! 모두 그 글자로만 일치한다
+        assertThat(searchCount("100%")).isEqualTo(1);
+        assertThat(searchCount("snake_case")).isEqualTo(1);
+        assertThat(searchCount("wow!yes")).isEqualTo(1);
     }
 }

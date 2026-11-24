@@ -11,7 +11,7 @@ services:
       POSTGRES_USER: board
       POSTGRES_PASSWORD: board
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # this machine only: the credentials above are weak
     volumes:
       - board-db:/var/lib/postgresql/data # keeps data across container restarts
 
