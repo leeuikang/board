@@ -17,6 +17,10 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [09. 보안 보완](09-security-hardening.md)
 - [x] [10. 리뷰 후속 보완](10-review-followups.md)
 - [ ] [11. 운영 DB 전환](11-production-db.md)
+- [x] [12. 운영 보안 보완](12-production-security.md)
+- [ ] [13. 관리자 권한 + 신고](13-admin-report.md)
+- [ ] [14. 조회수 + 정렬](14-view-count-sort.md)
+- [ ] [15. 대댓글](15-comment-reply.md)
 
 단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
@@ -33,6 +37,7 @@ org/board
 ## 기술 결정
 
 JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내장 DB로 시작합니다. H2는 앱을 재시작하면 데이터가 초기화됩니다.
+11부터 운영은 PostgreSQL(`prod` 프로필, 스키마는 Flyway)이고, 로컬 실행과 대부분의 테스트는 H2 그대로입니다.
 
 | 의존성 | 용도 | 추가 시점 |
 | --- | --- | --- |
@@ -44,6 +49,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | spring-boot-starter-security | 로그인·권한 | 추가함 (04) |
 | spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
 | 운영 DB 드라이버, Flyway, (테스트) Testcontainers | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 11 (DB·테스트 전략에 따라) |
+| spring-boot-starter-actuator | 상태 확인(`/actuator/health`만 공개) | 추가함 (12) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 
@@ -53,6 +59,7 @@ H2는 외래키를 확인할 때 부모 행을 잠그지 않습니다. 그래서
 
 - **글 단위 잠금:** 글과 그 글에 딸린 데이터를 바꾸는 요청(글 수정·삭제, 댓글 작성·수정·삭제, 좋아요·취소)은 `PostRepository.findByIdForUpdate`(`SELECT ... FOR UPDATE`)로 글을 잠그고 시작합니다. 같은 글에 대한 쓰기는 차례로 처리되고, 조회는 잠금과 무관합니다.
 - **회원 → 글 잠금 순서:** 회원을 가리키는 행을 만드는 쓰기(글 작성, 댓글 작성, 좋아요·취소)와 탈퇴는 `MemberRepository.findByEmailForUpdate`로 회원을 먼저 잠근 뒤 글을 잠급니다(10). 탈퇴와 겹친 요청은 401이 되어 탈퇴한 회원의 데이터가 남지 않고, 운영 DB에서 FK 확인 잠금과 순서가 엇갈려 교착하지도 않습니다. 반대 순서(글 → 회원)로 잠그는 경로는 없습니다.
+- **회원 → 리프레시 토큰 잠금 순서(12):** 리프레시 토큰 재발급은 회원을 먼저 잠근 뒤 토큰을 갱신·추가하고, 비밀번호 변경·탈퇴도 회원을 잠근 뒤 토큰을 폐기합니다. 로그아웃은 회원을 잠그지 않고 토큰 행만 갱신합니다.
 - **연쇄 삭제:** 글을 지우면 댓글·좋아요는 FK의 `ON DELETE CASCADE`(`@OnDelete`)로 DB가 함께 지웁니다.
 - **늦게 온 요청:** 이미 삭제된 대상에 늦게 도착한 요청은 404입니다(01 참고).
 - `spring.jpa.open-in-view`는 끕니다. DTO 변환은 서비스 트랜잭션 안에서 끝냅니다.

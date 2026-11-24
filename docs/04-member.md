@@ -21,10 +21,10 @@ JWT로도 갈아끼울 수 있습니다. `application.properties`의 `board.auth
 
 | 항목 | session | jwt |
 | --- | --- | --- |
-| 로그인 응답 | 회원 정보 | `{accessToken, tokenType: "Bearer", member}` |
+| 로그인 응답 | 회원 정보 | `{accessToken, tokenType: "Bearer", member}` (12 이후 리프레시 토큰을 `refresh_token` 쿠키로 함께 줌) |
 | 인증 방법 | `JSESSIONID` 쿠키 | `Authorization: Bearer <토큰>` |
-| 로그아웃 | 세션 무효화 후 204 | 204만 반환(클라이언트가 토큰 폐기) |
-| 설정 | — | `board.jwt.secret`(HS256, 32바이트 이상, **기본값 없음** — `BOARD_JWT_SECRET` 환경변수 등으로 반드시 지정, 없으면 시작 실패), `board.jwt.expiration`(기본 1h), 리프레시 토큰 없음 |
+| 로그아웃 | 세션 무효화 후 204 | 204만 반환(클라이언트가 토큰 폐기). 12 이후 리프레시 토큰 폐기 + 쿠키 삭제 |
+| 설정 | — | `board.jwt.secret`(HS256, 32바이트 이상, **기본값 없음** — `BOARD_JWT_SECRET` 환경변수 등으로 반드시 지정, 없으면 시작 실패), `board.jwt.expiration`(기본 1h, 12에서 15m), 리프레시 토큰 없음(12에서 추가, `POST /api/auth/refresh`) |
 
 ## 완료 기준
 

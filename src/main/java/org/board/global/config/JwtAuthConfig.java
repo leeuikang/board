@@ -1,13 +1,21 @@
 package org.board.global.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import jakarta.servlet.http.Cookie;
 import org.board.member.controller.JwtLoginHandler;
 import org.board.member.controller.LoginHandler;
+import org.board.member.controller.RefreshTokenCookies;
+import org.board.member.repository.MemberRepository;
+import org.board.member.repository.RefreshTokenRepository;
 import org.board.member.service.JwtTokenService;
+import org.board.member.service.RefreshTokenService;
+import org.board.member.service.SecurityEventLogger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -15,6 +23,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.web.util.WebUtils;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -23,6 +32,7 @@ import java.time.Duration;
 
 @Configuration
 @ConditionalOnProperty(name = "board.auth.mode", havingValue = "jwt")
+@EnableScheduling // 만료된 리프레시 토큰 정리(RefreshTokenService.deleteExpired)
 public class JwtAuthConfig {
 
     private final SecretKey key;
@@ -49,7 +59,8 @@ public class JwtAuthConfig {
     }
 
     @Bean
-    AuthModeConfigurer jwtAuthMode(NimbusJwtDecoder jwtDecoder) {
+    AuthModeConfigurer jwtAuthMode(NimbusJwtDecoder jwtDecoder, RefreshTokenService refreshTokenService,
+                                   RefreshTokenCookies refreshTokenCookies) {
         // 서명·만료는 디코더가, 회원 존재와 비밀번호 변경·재가입 이후 발급 여부는 CredentialsCheckFilter가 본다.
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
         // 만료된 토큰을 계속 보내는 클라이언트도 다시 로그인하고 글을 볼 수 있도록 공개 요청에서는 토큰을 무시
@@ -57,6 +68,14 @@ public class JwtAuthConfig {
                 SecurityConfig.PUBLIC_ENDPOINTS.matches(request) ? null : defaultResolver.resolve(request);
         return (http, entryPoint) -> http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 액세스 토큰 없이도 쿠키의 리프레시 토큰을 폐기하고 쿠키를 지운다(docs/12)
+                .logout(logout -> logout.addLogoutHandler((request, response, authentication) -> {
+                    Cookie cookie = WebUtils.getCookie(request, RefreshTokenCookies.NAME);
+                    if (cookie != null && !cookie.getValue().isEmpty()) {
+                        refreshTokenService.revoke(cookie.getValue());
+                    }
+                    response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookies.clear());
+                }))
                 .oauth2ResourceServer(o -> o
                         .bearerTokenResolver(resolver)
                         .authenticationEntryPoint(entryPoint) // 잘못된·만료된 토큰도 같은 401 JSON으로
@@ -69,7 +88,24 @@ public class JwtAuthConfig {
     }
 
     @Bean
-    LoginHandler jwtLoginHandler(JwtTokenService jwtTokenService) {
-        return new JwtLoginHandler(jwtTokenService);
+    RefreshTokenService refreshTokenService(RefreshTokenRepository refreshTokenRepository,
+                                            MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
+                                            @Value("${board.jwt.refresh-expiration}") Duration expiration,
+                                            @Value("${board.jwt.refresh-reuse-grace}") Duration reuseGrace) {
+        return new RefreshTokenService(refreshTokenRepository, memberRepository, securityEventLogger, expiration,
+                reuseGrace);
+    }
+
+    /** Secure는 세션 쿠키와 같은 설정을 따른다(prod만 켜짐). */
+    @Bean
+    RefreshTokenCookies refreshTokenCookies(RefreshTokenService refreshTokenService,
+                                            @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
+        return new RefreshTokenCookies(refreshTokenService.getExpiration(), secure);
+    }
+
+    @Bean
+    LoginHandler jwtLoginHandler(JwtTokenService jwtTokenService, RefreshTokenService refreshTokenService,
+                                 RefreshTokenCookies refreshTokenCookies) {
+        return new JwtLoginHandler(jwtTokenService, refreshTokenService, refreshTokenCookies);
     }
 }

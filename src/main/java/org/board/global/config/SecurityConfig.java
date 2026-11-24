@@ -4,6 +4,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.ErrorResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -22,9 +23,13 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * 세션·JWT 공통 설정. 방식별 설정은 {@code board.auth.mode}에 따라
@@ -38,14 +43,22 @@ public class SecurityConfig {
     static final RequestMatcher PUBLIC_ENDPOINTS = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/members"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"),
+            // 액세스 토큰이 만료된 뒤에 부르므로 공개. 리프레시 토큰 쿠키로 확인한다(JWT 모드에만 있음, docs/12)
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/refresh"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"));
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"));
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
-                                            AuthModeConfigurer authMode, LoginStateChecker loginStateChecker) {
+                                            AuthModeConfigurer authMode, LoginStateChecker loginStateChecker,
+                                            @Value("${board.cors.allowed-origins:}") List<String> allowedOrigins) {
         AuthenticationEntryPoint entryPoint =
                 (req, res, ex) -> writeError(objectMapper, res, ErrorCode.UNAUTHORIZED);
+        List<String> origins = allowedOrigins.stream().map(String::trim).filter(o -> !o.isEmpty()).toList();
+        if (!origins.isEmpty()) { // 비어 있으면 CORS를 켜지 않는다(같은 출처만)
+            http.cors(cors -> cors.configurationSource(corsConfigurationSource(origins)));
+        }
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
@@ -63,6 +76,24 @@ public class SecurityConfig {
                 .addFilterBefore(new CredentialsCheckFilter(loginStateChecker), AuthorizationFilter.class);
         authMode.configure(http, entryPoint);
         return http.build();
+    }
+
+    /**
+     * 허용한 출처만 연다(docs/12). 세션 쿠키·리프레시 토큰 쿠키를 실어야 하므로 allowCredentials이고,
+     * 그래서 허용한 출처는 로그인한 사용자 이름으로 요청할 수 있다. 실수로 모두 열지 않도록 {@code *}는 시작 시점에 거부한다.
+     */
+    static CorsConfigurationSource corsConfigurationSource(List<String> allowedOrigins) {
+        if (allowedOrigins.contains("*")) {
+            throw new IllegalStateException("board.cors.allowed-origins에 *는 쓸 수 없습니다. 허용할 출처를 직접 적어 주세요.");
+        }
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        config.setAllowedHeaders(List.of("Content-Type", "Authorization"));
+        config.setAllowCredentials(true);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 
     @Bean

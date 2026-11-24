@@ -155,6 +155,10 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 String me = mockMvc.perform(get("/api/members/me").session(leaver))
                         .andReturn().getResponse().getContentAsString();
                 long leaverId = Long.parseLong(me.replaceAll(".*\"id\":([0-9]+).*", "$1"));
+                // 기기마다 세션이 따로 있다. 한 MockHttpSession을 여러 스레드가 함께 쓰면, 한 요청이 세션을 무효화하는 동안
+                // 다른 요청의 MockMvc가 그 세션을 읽다가 IllegalStateException이 난다(실제 서버에서는 생기지 않는 테스트 쪽 오류).
+                MockHttpSession renameDevice = login(email);
+                MockHttpSession passwordDevice = login(email);
                 CountDownLatch start = new CountDownLatch(1);
                 Future<Integer> withdrawal = executor.submit(() -> {
                     start.await();
@@ -167,7 +171,7 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 });
                 Future<Integer> rename = executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(patch("/api/members/me").session(leaver)
+                    return mockMvc.perform(patch("/api/members/me").session(renameDevice)
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("""
                                             {"nickname": "새닉"}
@@ -176,7 +180,7 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 });
                 Future<Integer> passwordChange = executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(put("/api/members/me/password").session(leaver)
+                    return mockMvc.perform(put("/api/members/me/password").session(passwordDevice)
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("""
                                             {"currentPassword": "password1", "newPassword": "newpassword2"}

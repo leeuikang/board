@@ -22,4 +22,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Member m where m.email = :email")
     Optional<Member> findByEmailForUpdate(@Param("email") String email);
+
+    /** 리프레시 토큰 재발급용. 토큰은 회원 id를 가리키므로 id로 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.id = :id")
+    Optional<Member> findByIdForUpdate(@Param("id") Long id);
 }
