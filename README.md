@@ -2,12 +2,12 @@
 
 Spring Boot 게시판 프로젝트.
 
-게시글·댓글·회원 기능을 갖춘 JSON REST API입니다. DB는 H2 내장 DB라 앱을 재시작하면 데이터가 초기화됩니다.
+게시글·댓글·회원 기능을 갖춘 JSON REST API입니다. 로컬 실행은 H2 내장 DB라 앱을 재시작하면 데이터가 초기화되고, 운영은 PostgreSQL(`prod` 프로필)을 씁니다.
 단계별 상세 명세는 [`docs/`](docs/00-overview.md)에 있습니다.
 
 ## 진행 상황
 
-7 / 9 단계 완료
+11 / 15 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -18,8 +18,14 @@ Spring Boot 게시판 프로젝트.
 | 05 | [게시글 검색](docs/05-post-search.md) | ✅ 완료 |
 | 06 | [내 글·댓글 목록](docs/06-my-activity.md) | ✅ 완료 |
 | 07 | [좋아요](docs/07-like.md) | ✅ 완료 |
-| 08 | [회원 정보 수정·탈퇴](docs/08-member-update.md) | ⬜ 예정 |
-| 09 | [보안 보완](docs/09-security-hardening.md) | ⬜ 예정 |
+| 08 | [회원 정보 수정·탈퇴](docs/08-member-update.md) | ✅ 완료 |
+| 09 | [보안 보완](docs/09-security-hardening.md) | ✅ 완료 |
+| 10 | [리뷰 후속 보완](docs/10-review-followups.md) | ✅ 완료 |
+| 11 | [운영 DB 전환 (PostgreSQL)](docs/11-production-db.md) | 🟨 구현 완료, 실제 DB 확인 필요 (Docker) |
+| 12 | [운영 보안 보완 (CORS·리프레시 토큰·보안 로그)](docs/12-production-security.md) | ✅ 완료 |
+| 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ⬜ 예정 |
+| 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ⬜ 예정 |
+| 15 | [대댓글](docs/15-comment-reply.md) | ⬜ 예정 |
 
 ## 구현된 API
 
@@ -28,35 +34,54 @@ Spring Boot 게시판 프로젝트.
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |
 | 회원 가입 | POST | /api/members | 201 |
-| 로그인 | POST | /api/auth/login | 200 |
+| 로그인 | POST | /api/auth/login | 200 (같은 이메일로 3번 연속 실패하면 5분간 429) |
+| 토큰 재발급 (JWT 모드) | POST | /api/auth/refresh | 200 (리프레시 토큰 쿠키로 확인) |
 | 로그아웃 | POST | /api/auth/logout | 204 |
 | 내 정보 🔒 | GET | /api/members/me | 200 |
+| 닉네임 수정 🔒 | PATCH | /api/members/me | 200 |
+| 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
+| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 |
-| 게시글 목록·검색 | GET | /api/posts?keyword=&page=0&size=10 | 200 + 페이지 |
+| 게시글 목록·검색 | GET | /api/posts?keyword=&page=0&size=10 | 200 + 페이지 (본문 제외) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글만, 댓글·좋아요도 함께 삭제) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 댓글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 |
-| 댓글 목록 | GET | /api/posts/{postId}/comments | 200 (오래된 순) |
+| 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
 | 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글만) |
+| 상태 확인 | GET | /actuator/health | 200 `{"status":"UP"}` |
 
-목록은 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100).
+목록은 댓글 목록(오래된 순)을 빼면 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100).
 페이지 응답은 `{content, page, size, totalElements, totalPages}` 형식입니다.
 게시글 응답에는 좋아요 수(`likeCount`)가 들어갑니다.
 
-- **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·500).
+- **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·429·500).
 - **검증 규칙**:
   - 게시글: 제목 1–100자, 본문 1–5000자
   - 댓글: 1–500자
   - 검색어: 50자 이하
-  - 회원: 이메일 255자 이하, 비밀번호 8–50자, 닉네임 20자 이하
+  - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
-- **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키)입니다. `application.properties`의 `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식으로 바뀝니다. 이때 `board.jwt.secret`(32바이트 이상)을 반드시 지정해야 합니다.
+- **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
+  - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
+  - 액세스 토큰은 15분 동안 유효합니다. 리프레시 토큰(14일)은 `HttpOnly; SameSite=Strict` 쿠키로만 주고받고, `/api/auth/refresh`로 액세스 토큰을 다시 받습니다.
+
+## 설정 (운영)
+
+| 설정 | 환경변수 | 설명 |
+| --- | --- | --- |
+| `spring.profiles.active=prod` | `SPRING_PROFILES_ACTIVE` | PostgreSQL 사용, 쿠키 `Secure`, 프록시의 `X-Forwarded-*` 신뢰 |
+| `spring.datasource.*` | `BOARD_DB_URL`, `BOARD_DB_USERNAME`, `BOARD_DB_PASSWORD` | 기본값 없음. 없으면 시작 실패 |
+| `board.jwt.secret` | `BOARD_JWT_SECRET` | JWT 모드에서 필수 |
+| `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |
+
+HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴 같은 보안 이벤트는 `board.security` 로거로 남습니다.
+로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.
 
 ## Stack
 
@@ -64,6 +89,7 @@ Spring Boot 게시판 프로젝트.
 - Spring Boot 4.1
 - Gradle (wrapper 포함)
 - JUnit 5
+- H2 (로컬·테스트), PostgreSQL + Flyway (운영), Testcontainers (실제 DB 테스트, Docker 필요)
 
 ## 실행
 
