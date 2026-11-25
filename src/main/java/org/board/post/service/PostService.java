@@ -5,6 +5,7 @@ import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
+import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.dto.PostCreateRequest;
@@ -31,12 +32,14 @@ public class PostService {
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final PostLikeRepository postLikeRepository;
+    private final SecurityEventLogger securityEventLogger;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
-                       PostLikeRepository postLikeRepository) {
+                       PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
+        this.securityEventLogger = securityEventLogger;
     }
 
     @Transactional
@@ -86,10 +89,18 @@ public class PostService {
         return PostResponse.from(post, postLikeRepository.countByPostId(id));
     }
 
+    /** 작성자나 관리자가 지운다(docs/13). 관리자가 남의 글을 지우면 보안 로그에 남긴다. */
     @Transactional
     public void delete(String email, Long id) {
-        // 잠금으로 진행 중인 수정·댓글·좋아요가 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
-        postRepository.delete(getOwnedPost(email, id));
+        // 잠금으로 진행 중인 수정·댓글·좋아요·신고가 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
+        Post post = getPostForUpdate(id);
+        if (!post.isWrittenBy(email)) {
+            Member admin = memberRepository.findByEmail(email)
+                    .filter(Member::isAdmin)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+            securityEventLogger.adminDeletedPost(admin.getId(), id);
+        }
+        postRepository.delete(post);
     }
 
     /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
@@ -119,7 +130,7 @@ public class PostService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
     }
 
-    /** 수정·삭제용. 글을 잠가 같은 글에 대한 수정과 삭제가 겹치지 않게 한다. */
+    /** 수정용. 글을 잠가 같은 글에 대한 수정과 삭제가 겹치지 않게 한다. 관리자도 남의 글은 고칠 수 없다(docs/13). */
     private Post getOwnedPost(String email, Long id) {
         Post post = getPostForUpdate(id);
         if (!post.isWrittenBy(email)) {

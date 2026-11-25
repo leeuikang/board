@@ -1,0 +1,45 @@
+package org.board.report.controller;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.board.global.dto.PageResponse;
+import org.board.report.dto.ReportedPostResponse;
+import org.board.report.service.ReportService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
+
+/** 관리자 전용. 관리자인지는 서비스에서 DB의 현재 역할로 확인한다(docs/13). */
+@RestController
+@RequestMapping("/api/admin/reports")
+public class AdminReportController {
+
+    private final ReportService reportService;
+
+    public AdminReportController(ReportService reportService) {
+        this.reportService = reportService;
+    }
+
+    @GetMapping
+    public PageResponse<ReportedPostResponse> findPending(
+            Principal principal,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return reportService.findPending(principal.getName(), page, size);
+    }
+
+    @PostMapping("/posts/{postId}/dismiss")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismiss(Principal principal, @PathVariable Long postId) {
+        reportService.dismiss(principal.getName(), postId);
+    }
+}

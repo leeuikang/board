@@ -7,7 +7,9 @@ import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
+import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
+import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -26,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 @DataJpaTest
-@Import({PostService.class, JpaAuditingConfig.class})
+@Import({PostService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
 class PostServiceTest {
 
     static final String EMAIL = "writer@test.com";
@@ -218,6 +220,23 @@ class PostServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
         assertThat(postRepository.existsById(created.id())).isTrue();
+    }
+
+    @Test
+    void 관리자는_남의_글을_삭제할_수_있지만_수정은_FORBIDDEN이다() {
+        Member admin = new Member("admin@test.com", "encoded", "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+
+        assertThatThrownBy(() -> postService.update("admin@test.com", created.id(), new PostUpdateRequest("바꿈", "바꿈")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThat(postService.findById(created.id()).title()).isEqualTo("제목");
+
+        postService.delete("admin@test.com", created.id());
+
+        assertThat(postRepository.existsById(created.id())).isFalse();
     }
 
     @Test

@@ -8,6 +8,7 @@ import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
+import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.post.repository.PostLikeRepository;
@@ -103,6 +104,27 @@ public class MemberService {
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());
+    }
+
+    /**
+     * 관리자가 다른 회원의 역할을 바꾼다(docs/13). 자기 역할은 바꿀 수 없어 관리자가 스스로 없어지지 않는다.
+     * 첫 관리자는 이 API로 만들 수 없으므로 DB에서 직접 올린다(README).
+     */
+    @Transactional
+    public void changeRole(String adminEmail, RoleChangeRequest request) {
+        Member admin = getMember(adminEmail);
+        if (!admin.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        String targetEmail = Member.normalizeEmail(request.email());
+        if (admin.getEmail().equals(targetEmail)) {
+            throw new BusinessException(ErrorCode.CANNOT_CHANGE_OWN_ROLE);
+        }
+        // 탈퇴한 회원의 이메일은 이메일 형식이 아니어서 요청 검증을 통과하지 못하므로 여기서 찾을 수 없다
+        Member target = memberRepository.findByEmailForUpdate(targetEmail)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        target.changeRole(request.role());
+        securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());
     }
 
     private Member getMember(String email) {

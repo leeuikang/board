@@ -1,0 +1,30 @@
+package org.board.report.controller;
+
+import jakarta.validation.Valid;
+import org.board.report.dto.ReportCreateRequest;
+import org.board.report.service.ReportService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
+
+@RestController
+public class ReportController {
+
+    private final ReportService reportService;
+
+    public ReportController(ReportService reportService) {
+        this.reportService = reportService;
+    }
+
+    @PostMapping("/api/posts/{postId}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void report(Principal principal, @PathVariable Long postId,
+                       @Valid @RequestBody ReportCreateRequest request) {
+        reportService.report(principal.getName(), postId, request);
+    }
+}

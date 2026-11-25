@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-11 / 15 단계 완료
+12 / 15 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Spring Boot 게시판 프로젝트.
 | 10 | [리뷰 후속 보완](docs/10-review-followups.md) | ✅ 완료 |
 | 11 | [운영 DB 전환 (PostgreSQL)](docs/11-production-db.md) | 🟨 구현 완료, 실제 DB 확인 필요 (Docker) |
 | 12 | [운영 보안 보완 (CORS·리프레시 토큰·보안 로그)](docs/12-production-security.md) | ✅ 완료 |
-| 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ⬜ 예정 |
+| 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ✅ 완료 |
 | 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ⬜ 예정 |
 | 15 | [대댓글](docs/15-comment-reply.md) | ⬜ 예정 |
 
@@ -47,13 +47,17 @@ Spring Boot 게시판 프로젝트.
 | 게시글 목록·검색 | GET | /api/posts?keyword=&page=0&size=10 | 200 + 페이지 (본문 제외) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
-| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글만, 댓글·좋아요도 함께 삭제) |
+| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고도 함께 삭제) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
+| 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409) |
 | 댓글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 |
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
-| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글만) |
+| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자) |
+| 신고 목록 (관리자) 🔒 | GET | /api/admin/reports?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 글 단위로, 최근 신고 순) |
+| 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 |
+| 역할 변경 (관리자) 🔒 | PUT | /api/admin/members/role | 204 (본문 `{"email": "...", "role": "ADMIN"}`, role은 USER·ADMIN, 자기 역할은 400) |
 | 상태 확인 | GET | /actuator/health | 200 `{"status":"UP"}` |
 
 목록은 댓글 목록(오래된 순)을 빼면 모두 최신순이고 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100).
@@ -66,7 +70,11 @@ Spring Boot 게시판 프로젝트.
   - 댓글: 1–500자
   - 검색어: 50자 이하
   - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
-- **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
+  - 신고: 사유 `SPAM`·`ABUSE`·`ILLEGAL`·`ETC` 중 하나, 설명(`detail`) 200자 이하, `ETC`면 설명 필수
+- **관리자**: 남의 글·댓글을 지우고(고칠 수는 없음) 신고를 처리합니다. 권한은 요청마다 DB의 현재 역할로 확인하므로, 역할을 바꾸면 로그인한 상태에서도 다음 요청부터 적용됩니다.
+  - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가·해제합니다.
+  - 관리자 삭제·신고 기각·역할 변경은 `board.security` 로그에 남습니다.
+- **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
   - 액세스 토큰은 15분 동안 유효합니다. 리프레시 토큰(14일)은 `HttpOnly; SameSite=Strict` 쿠키로만 주고받고, `/api/auth/refresh`로 액세스 토큰을 다시 받습니다.
