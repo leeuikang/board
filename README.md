@@ -88,7 +88,7 @@ Spring Boot 게시판 프로젝트.
 | `board.jwt.secret` | `BOARD_JWT_SECRET` | JWT 모드에서 필수 |
 | `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |
 
-HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴 같은 보안 이벤트는 `board.security` 로거로 남습니다.
+HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴, 관리자 삭제·신고 기각·역할 변경 같은 보안 이벤트는 `board.security` 로거로 남습니다.
 로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.
 
 ## Stack

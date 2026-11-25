@@ -36,7 +36,7 @@
 
 관리자의 남의 글·댓글 삭제와 신고 기각을 `board.security` 로그에 남깁니다(`event=ADMIN_DELETE_POST adminId=1 postId=10`). 사고가 났을 때 누가 지웠는지 추적하기 위해서입니다. 삭제된 글 내용은 남기지 않습니다.
 
-## 미정
+## 미정 (아래 "결정"에서 정함)
 
 **미정:** 첫 관리자를 어떻게 만들지.
 - (가) 운영자가 DB에서 직접 `update member set role = 'ADMIN' where email = ...`. 코드가 필요 없고, 방법을 README에 적어 둡니다.
