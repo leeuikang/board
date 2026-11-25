@@ -118,6 +118,16 @@ class CommentServiceTest {
     }
 
     @Test
+    void 없는_회원이_남의_댓글을_삭제하면_UNAUTHORIZED_예외가_나고_댓글은_남는다() {
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+
+        assertThatThrownBy(() -> commentService.delete("none@test.com", created.id()))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
+        assertThat(commentService.findAllByPost(postId, 0, 10).content()).hasSize(1);
+    }
+
+    @Test
     void 남의_댓글을_삭제하면_FORBIDDEN_예외가_나고_댓글은_남는다() {
         CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
 

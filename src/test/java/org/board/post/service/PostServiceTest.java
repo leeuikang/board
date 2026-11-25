@@ -217,6 +217,16 @@ class PostServiceTest {
     }
 
     @Test
+    void 없는_회원이_남의_글을_삭제하면_UNAUTHORIZED_예외가_나고_글은_남는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+
+        assertThatThrownBy(() -> postService.delete("none@test.com", created.id()))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
+        assertThat(postRepository.existsById(created.id())).isTrue();
+    }
+
+    @Test
     void 남의_글을_삭제하면_FORBIDDEN_예외가_나고_글은_남는다() {
         PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
 

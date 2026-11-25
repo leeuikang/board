@@ -77,8 +77,10 @@ public class CommentService {
         Comment comment = getCommentWithPostLocked(id);
         if (!comment.isWrittenBy(email)) {
             Member admin = memberRepository.findByEmail(email)
-                    .filter(Member::isAdmin)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+            if (!admin.isAdmin()) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
             securityEventLogger.adminDeletedComment(admin.getId(), id);
         }
         commentRepository.delete(comment);
