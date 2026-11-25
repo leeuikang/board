@@ -192,7 +192,7 @@ class AdminReportIntegrationTest {
     }
 
     @Test
-    void 승격_강등은_로그인한_세션의_다음_요청부터_바로_적용된다() throws Exception {
+    void 승격과_DB에서의_강등은_로그인한_세션의_다음_요청부터_바로_적용되고_API로는_관리자를_강등할_수_없다() throws Exception {
         MockHttpSession admin = signUpAndLogin("admin@role-it.com");
         MockHttpSession user = signUpAndLogin("user@role-it.com");
         setRoleInDb("admin@role-it.com", "ADMIN");
@@ -213,12 +213,26 @@ class AdminReportIntegrationTest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/admin/reports").session(user)).andExpect(status().isOk()); // 다시 로그인하지 않아도
 
+        // 관리자끼리는 강등할 수 없다(방금 올린 회원도, 자기 자신도)
+        mockMvc.perform(put("/api/admin/members/role").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "user@role-it.com", "role": "USER"}
+                                """))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/admin/members/role").session(user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "admin@role-it.com", "role": "USER"}
+                                """))
+                .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/admin/members/role").session(admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email": "admin@role-it.com", "role": "USER"}
                                 """))
-                .andExpect(status().isBadRequest()); // 자기 역할은 못 바꾼다
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/reports").session(user)).andExpect(status().isOk());
         mockMvc.perform(put("/api/admin/members/role").session(admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

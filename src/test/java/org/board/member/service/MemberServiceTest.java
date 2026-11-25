@@ -267,15 +267,27 @@ class MemberServiceTest {
     }
 
     @Test
-    void 관리자는_다른_회원을_승격하고_강등할_수_있다() {
+    void 관리자는_회원을_승격할_수_있다() {
         saveAdmin("admin@test.com");
         memberRepository.save(new Member("user@test.com", "encoded", "회원"));
 
         memberService.changeRole("admin@test.com", new RoleChangeRequest("USER@test.com", Role.ADMIN)); // 이메일 대소문자 무시
         assertThat(memberRepository.findByEmail("user@test.com").orElseThrow().getRole()).isEqualTo(Role.ADMIN);
+    }
 
-        memberService.changeRole("admin@test.com", new RoleChangeRequest("user@test.com", Role.USER));
-        assertThat(memberRepository.findByEmail("user@test.com").orElseThrow().getRole()).isEqualTo(Role.USER);
+    @Test
+    void 관리자는_다른_관리자도_자기_자신도_강등할_수_없다() {
+        saveAdmin("admin@test.com");
+        saveAdmin("admin2@test.com");
+
+        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("admin2@test.com", Role.USER)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("Admin@test.com", Role.USER)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        assertThat(memberRepository.findByEmail("admin@test.com").orElseThrow().isAdmin()).isTrue();
+        assertThat(memberRepository.findByEmail("admin2@test.com").orElseThrow().isAdmin()).isTrue();
     }
 
     @Test
@@ -293,13 +305,9 @@ class MemberServiceTest {
     }
 
     @Test
-    void 관리자는_자기_역할을_바꿀_수_없고_없는_회원은_MEMBER_NOT_FOUND다() {
+    void 없는_회원은_MEMBER_NOT_FOUND다() {
         saveAdmin("admin@test.com");
 
-        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("Admin@test.com", Role.USER)))
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.CANNOT_CHANGE_OWN_ROLE);
-        assertThat(memberRepository.findByEmail("admin@test.com").orElseThrow().isAdmin()).isTrue();
         assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("none@test.com", Role.ADMIN)))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.MEMBER_NOT_FOUND);

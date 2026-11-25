@@ -24,6 +24,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminMemberController.class)
@@ -75,8 +76,9 @@ class AdminMemberControllerTest {
         willThrow(new BusinessException(ErrorCode.FORBIDDEN)).given(memberService).changeRole(anyString(), any());
         changeRole(body).andExpect(status().isForbidden());
 
-        willThrow(new BusinessException(ErrorCode.CANNOT_CHANGE_OWN_ROLE)).given(memberService).changeRole(anyString(), any());
-        changeRole(body).andExpect(status().isBadRequest());
+        willThrow(new BusinessException(ErrorCode.CANNOT_DEMOTE_ADMIN)).given(memberService).changeRole(anyString(), any());
+        changeRole(body).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("관리자는 강등할 수 없습니다."));
 
         willThrow(new BusinessException(ErrorCode.MEMBER_NOT_FOUND)).given(memberService).changeRole(anyString(), any());
         changeRole(body).andExpect(status().isNotFound());
