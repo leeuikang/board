@@ -19,7 +19,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [ ] [11. 운영 DB 전환](11-production-db.md)
 - [x] [12. 운영 보안 보완](12-production-security.md)
 - [x] [13. 관리자 권한 + 신고](13-admin-report.md)
-- [ ] [14. 조회수 + 정렬](14-view-count-sort.md)
+- [x] [14. 조회수 + 정렬](14-view-count-sort.md)
 - [ ] [15. 대댓글](15-comment-reply.md)
 
 단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.

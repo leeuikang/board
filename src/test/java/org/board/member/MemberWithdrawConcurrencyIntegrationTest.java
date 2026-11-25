@@ -133,6 +133,7 @@ class MemberWithdrawConcurrencyIntegrationTest {
                 assertThat(postLikeRepository.findPostIdsByMemberId(leaverId))
                         .as("round %d likes of the withdrawn member", round).isEmpty();
                 mockMvc.perform(get("/api/members/me").session(leaver)).andExpect(status().isUnauthorized());
+                assertLikeCountsMatchLikeRows(round);
             }
         } finally {
             executor.shutdownNow();
@@ -285,10 +286,19 @@ class MemberWithdrawConcurrencyIntegrationTest {
                              + (select count(*) from comment c where c.member_id = m.id and c.created_at > m.withdrawn_at)
                         from member m where m.id = ?
                         """, Long.class, leaverId)).as("round %d rows created after withdrawal", round).isZero();
+                assertLikeCountsMatchLikeRows(round);
             }
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    /** 탈퇴·글 삭제·좋아요가 겹쳐도 글의 likeCount가 실제 좋아요 행 수와 어긋나지 않아야 한다(docs/14). */
+    private void assertLikeCountsMatchLikeRows(int round) {
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from post p
+                where p.like_count <> (select count(*) from post_like l where l.post_id = p.id)
+                """, Long.class)).as("round %d posts whose like_count differs from the like rows", round).isZero();
     }
 
     private void loginFails(String email, String password) throws Exception {

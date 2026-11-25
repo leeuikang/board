@@ -28,6 +28,14 @@ public class Post extends BaseTimeEntity {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
+    /** 상세 조회할 때마다 DB에서 한 번에 올린다(PostRepository.incrementViewCount). 엔티티로 바꾸지 않는다. */
+    @Column(nullable = false)
+    private long viewCount;
+
+    /** 좋아요·취소·탈퇴 때 글을 잠근 채로 PostRepository에서 바꾼다. 정렬용으로 좋아요 행 수와 같게 유지한다. */
+    @Column(nullable = false)
+    private long likeCount;
+
     protected Post() {
     }
 
@@ -56,6 +64,14 @@ public class Post extends BaseTimeEntity {
 
     public String getContent() {
         return content;
+    }
+
+    public long getViewCount() {
+        return viewCount;
+    }
+
+    public long getLikeCount() {
+        return likeCount;
     }
 
     public Member getMember() {

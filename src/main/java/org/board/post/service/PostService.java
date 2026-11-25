@@ -8,11 +8,11 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
+import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
-import org.board.post.repository.PostLikeCount;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.data.domain.Page;
@@ -20,10 +20,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -46,11 +42,11 @@ public class PostService {
     public PostResponse create(String email, PostCreateRequest request) {
         Member member = getMemberForUpdate(email);
         Post post = postRepository.save(new Post(request.title(), request.content(), member));
-        return PostResponse.from(post, 0);
+        return PostResponse.from(post);
     }
 
-    public PageResponse<PostSummaryResponse> findAll(String keyword, int page, int size) {
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+    public PageResponse<PostSummaryResponse> findAll(String keyword, PostSort sort, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, sort.toSort());
         Page<Post> posts = (keyword == null || keyword.isBlank())
                 ? postRepository.findAll(pageable)
                 : postRepository.search(escapeLike(keyword.strip()), pageable);
@@ -62,13 +58,8 @@ public class PostService {
         return toPageResponse(postRepository.findByMemberEmail(email, pageable));
     }
 
-    /** 글마다 좋아요 수를 따로 세지 않도록 현재 페이지의 글을 한 번에 집계한다. */
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts) {
-        List<Long> ids = posts.getContent().stream().map(Post::getId).toList();
-        Map<Long, Long> likeCounts = ids.isEmpty() ? Map.of()
-                : postLikeRepository.countByPostIds(ids).stream()
-                        .collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
-        return PageResponse.from(posts.map(p -> PostSummaryResponse.from(p, likeCounts.getOrDefault(p.getId(), 0L))));
+        return PageResponse.from(posts.map(PostSummaryResponse::from));
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */
@@ -76,9 +67,16 @@ public class PostService {
         return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
+    /**
+     * 조회수를 1 올리고 올린 값을 담아 돌려준다. 글 행을 쓰므로 글을 잠근 삭제·수정이 끝날 때까지 기다리고,
+     * 그 사이 글이 지워졌다면 갱신된 행이 없어 404다(docs/14). 회원은 잠그지 않으므로 잠금 순서와 엇갈리지 않는다.
+     */
+    @Transactional
     public PostResponse findById(Long id) {
-        Post post = getPost(id);
-        return PostResponse.from(post, postLikeRepository.countByPostId(id));
+        if (postRepository.incrementViewCount(id) == 0) {
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
+        }
+        return PostResponse.from(getPost(id));
     }
 
     @Transactional
@@ -86,7 +84,7 @@ public class PostService {
         Post post = getOwnedPost(email, id);
         post.update(request.title(), request.content());
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
-        return PostResponse.from(post, postLikeRepository.countByPostId(id));
+        return PostResponse.from(post);
     }
 
     /** 작성자나 관리자가 지운다(docs/13). 관리자가 남의 글을 지우면 보안 로그에 남긴다. */
@@ -110,6 +108,7 @@ public class PostService {
         Post post = getPostForUpdate(id);
         if (!postLikeRepository.existsByPostIdAndMemberId(id, member.getId())) {
             postLikeRepository.save(new PostLike(post, member));
+            postRepository.addLikeCount(id, 1); // 글을 잠근 채라 좋아요 수가 어긋나지 않는다
         }
     }
 
@@ -118,7 +117,9 @@ public class PostService {
     public void unlike(String email, Long id) {
         Member member = getMemberForUpdate(email);
         getPostForUpdate(id);
-        postLikeRepository.deleteByPostIdAndMemberId(id, member.getId());
+        if (postLikeRepository.deleteByPostIdAndMemberId(id, member.getId()) > 0) {
+            postRepository.addLikeCount(id, -1);
+        }
     }
 
     /**

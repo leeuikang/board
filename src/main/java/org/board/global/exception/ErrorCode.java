@@ -9,6 +9,7 @@ public enum ErrorCode {
     ALREADY_DELETED(HttpStatus.NOT_FOUND, "요청한 대상이 이미 삭제되었습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
+    INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views 중 하나여야 합니다."),
     CANNOT_REPORT_OWN_POST(HttpStatus.BAD_REQUEST, "자신의 글은 신고할 수 없습니다."),
     PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "password: 비밀번호가 너무 깁니다. (최대 72바이트)"),
     NEW_PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "newPassword: 비밀번호가 너무 깁니다. (최대 72바이트)"),

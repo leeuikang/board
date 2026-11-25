@@ -5,6 +5,7 @@ import org.board.comment.repository.CommentRepository;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
+import org.board.post.domain.PostSort;
 import org.board.post.domain.PostLike;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
@@ -57,7 +58,7 @@ class PostPostgresTest {
     }
 
     private long searchCount(String keyword) {
-        return postService.findAll(keyword, 0, 10).totalElements();
+        return postService.findAll(keyword, PostSort.LATEST, 0, 10).totalElements();
     }
 
     @Test

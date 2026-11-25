@@ -99,7 +99,10 @@ public class MemberService {
         Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 모든 경로가 이 순서를 따른다(docs/10).
         checkCurrentPassword(member, request.password());
         for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
-            postRepository.findByIdForUpdate(postId); // 그 사이 지워진 글이면 좋아요도 이미 지워졌다
+            // 그 사이 지워진 글이면 좋아요도 이미 지워졌으므로 줄일 것이 없다. 글을 잠근 채로 좋아요 수를 줄인다.
+            if (postRepository.findByIdForUpdate(postId).isPresent()) {
+                postRepository.addLikeCount(postId, -1);
+            }
         }
         postLikeRepository.deleteByMemberId(member.getId());
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.board.global.dto.PageResponse;
+import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
@@ -43,11 +44,12 @@ public class PostController {
     @GetMapping
     public PageResponse<PostSummaryResponse> findAll(
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
+            @RequestParam(defaultValue = "latest") String sort,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return postService.findAll(keyword, page, size);
+        return postService.findAll(keyword, PostSort.from(sort), page, size);
     }
 
     @GetMapping("/{id}")
