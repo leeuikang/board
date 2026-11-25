@@ -313,6 +313,20 @@ class MemberServiceTest {
                 .isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
     }
 
+    @Test
+    void 관리자는_탈퇴할_수_없다() {
+        Member admin = new Member("admin@test.com", encoder.encode("password1"), "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+
+        assertThatThrownBy(() -> memberService.withdraw("admin@test.com", new MemberWithdrawRequest("password1")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.ADMIN_CANNOT_WITHDRAW);
+        Member kept = memberRepository.findByEmail("admin@test.com").orElseThrow();
+        assertThat(kept.isWithdrawn()).isFalse();
+        assertThat(kept.isAdmin()).isTrue();
+    }
+
     private void saveAdmin(String email) {
         Member admin = new Member(email, "encoded", "관리자");
         admin.changeRole(Role.ADMIN);

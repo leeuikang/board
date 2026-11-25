@@ -24,6 +24,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 @DataJpaTest
 @Import({ReportService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
@@ -81,6 +82,19 @@ class ReportServiceTest {
             assertThat(r.getDetail()).isEqualTo("욕설이 있습니다");
             assertThat(r.getDismissedAt()).isNull();
         });
+    }
+
+    @Test
+    void 빈_설명은_null로_저장하고_설명의_앞뒤_공백은_지운다() {
+        Long blank = createPost("빈 설명");
+        Long padded = createPost("공백 설명");
+
+        reportService.report(REPORTER, blank, new ReportCreateRequest(ReportReason.SPAM, "   "));
+        reportService.report(REPORTER, padded, new ReportCreateRequest(ReportReason.ETC, "  저작권 침해 "));
+
+        assertThat(reportRepository.findAll())
+                .extracting(r -> r.getPost().getId(), r -> r.getDetail())
+                .containsExactlyInAnyOrder(tuple(blank, null), tuple(padded, "저작권 침해"));
     }
 
     @Test

@@ -62,7 +62,8 @@ public class ReportService {
         if (reportRepository.existsByPostIdAndMemberId(postId, member.getId())) {
             throw new BusinessException(ErrorCode.ALREADY_REPORTED);
         }
-        reportRepository.save(new PostReport(post, member, request.reason(), request.detail()));
+        String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().strip();
+        reportRepository.save(new PostReport(post, member, request.reason(), detail));
     }
 
     /** 처리되지 않은 신고가 있는 글을 글 단위로, 가장 최근 신고 순으로 보여준다. */

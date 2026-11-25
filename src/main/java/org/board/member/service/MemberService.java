@@ -97,6 +97,9 @@ public class MemberService {
     @Transactional
     public void withdraw(String email, MemberWithdrawRequest request) {
         Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 모든 경로가 이 순서를 따른다(docs/10).
+        if (member.isAdmin()) { // 관리자가 0명이 되지 않도록. 관리자 해제는 DB에서 한다(docs/13)
+            throw new BusinessException(ErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
         checkCurrentPassword(member, request.password());
         for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
             // 그 사이 지워진 글이면 좋아요도 이미 지워졌으므로 줄일 것이 없다. 글을 잠근 채로 좋아요 수를 줄인다.
@@ -125,6 +128,9 @@ public class MemberService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         if (target.isAdmin() && request.role() != Role.ADMIN) {
             throw new BusinessException(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        }
+        if (target.getRole() == request.role()) {
+            return; // 바뀌는 것이 없으면 보안 로그도 남기지 않는다
         }
         target.changeRole(request.role());
         securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());

@@ -40,7 +40,7 @@ Spring Boot 게시판 프로젝트.
 | 내 정보 🔒 | GET | /api/members/me | 200 |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 |
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
-| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음) |
+| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 관리자는 403) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 |
@@ -72,7 +72,7 @@ Spring Boot 게시판 프로젝트.
   - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
   - 신고: 사유 `SPAM`·`ABUSE`·`ILLEGAL`·`ETC` 중 하나, 설명(`detail`) 200자 이하, `ETC`면 설명 필수
 - **관리자**: 남의 글·댓글을 지우고(고칠 수는 없음) 신고를 처리합니다. 권한은 요청마다 DB의 현재 역할로 확인하므로, 역할을 바꾸면 로그인한 상태에서도 다음 요청부터 적용됩니다.
-  - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가합니다. 관리자끼리는 강등할 수 없으므로, 관리자를 해제할 때도 DB에서 `role = 'USER'`로 바꿉니다.
+  - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가합니다. 관리자끼리는 강등할 수 없으므로, 관리자를 해제할 때도 DB에서 `role = 'USER'`로 바꿉니다. 관리자는 탈퇴할 수 없으므로 먼저 해제합니다.
   - 관리자 삭제·신고 기각·역할 변경은 `board.security` 로그에 남습니다.
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.

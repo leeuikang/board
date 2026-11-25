@@ -18,6 +18,7 @@ public enum ErrorCode {
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     CANNOT_DEMOTE_ADMIN(HttpStatus.FORBIDDEN, "관리자는 강등할 수 없습니다."),
+    ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "관리자는 탈퇴할 수 없습니다. 먼저 관리자 권한을 해제해 주세요."),
     PASSWORD_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호를 너무 많이 틀렸습니다. 잠시 후 다시 시도해 주세요."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다.");

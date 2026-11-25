@@ -233,6 +233,13 @@ class AdminReportIntegrationTest {
                                 """))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/admin/reports").session(user)).andExpect(status().isOk());
+        // 관리자는 탈퇴할 수 없다(관리자가 0명이 되지 않도록)
+        mockMvc.perform(delete("/api/members/me").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/admin/members/role").session(admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -264,13 +271,16 @@ class AdminReportIntegrationTest {
         mockMvc.perform(delete("/api/posts/" + ownPost).session(admin)).andExpect(status().isNoContent());
         mockMvc.perform(post("/api/admin/reports/posts/" + dismissedPost + "/dismiss").session(admin))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(put("/api/admin/members/role").session(admin)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email": "user@log-admin.com", "role": "ADMIN"}
-                                """))
-                .andExpect(status().isNoContent());
+        for (int i = 0; i < 2; i++) { // 두 번째는 바뀌는 것이 없어 로그를 남기지 않는다
+            mockMvc.perform(put("/api/admin/members/role").session(admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email": "user@log-admin.com", "role": "ADMIN"}
+                                    """))
+                    .andExpect(status().isNoContent());
+        }
 
+        assertThat(output.getOut().split("event=ROLE_CHANGED", -1)).hasSize(2);
         assertThat(output)
                 .contains("event=ADMIN_DELETE_COMMENT adminId=" + adminId + " commentId=" + commentId)
                 .contains("event=ADMIN_DELETE_POST adminId=" + adminId + " postId=" + deletedPost)
