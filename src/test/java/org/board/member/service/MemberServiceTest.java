@@ -7,11 +7,13 @@ import org.board.global.config.JpaAuditingConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
+import org.board.member.domain.Role;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
+import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
@@ -255,5 +257,79 @@ class MemberServiceTest {
 
         assertThat(memberRepository.findByEmail("a@test.com").orElseThrow().getNickname()).isEqualTo("닉네임");
         assertThat(postLikeRepository.findAll()).hasSize(1);
+    }
+
+    @Test
+    void 가입한_회원은_USER다() {
+        memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
+
+        assertThat(memberRepository.findByEmail("a@test.com").orElseThrow().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void 관리자는_회원을_승격할_수_있다() {
+        saveAdmin("admin@test.com");
+        memberRepository.save(new Member("user@test.com", "encoded", "회원"));
+
+        memberService.changeRole("admin@test.com", new RoleChangeRequest("USER@test.com", Role.ADMIN)); // 이메일 대소문자 무시
+        assertThat(memberRepository.findByEmail("user@test.com").orElseThrow().getRole()).isEqualTo(Role.ADMIN);
+    }
+
+    @Test
+    void 관리자는_다른_관리자도_자기_자신도_강등할_수_없다() {
+        saveAdmin("admin@test.com");
+        saveAdmin("admin2@test.com");
+
+        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("admin2@test.com", Role.USER)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("Admin@test.com", Role.USER)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        assertThat(memberRepository.findByEmail("admin@test.com").orElseThrow().isAdmin()).isTrue();
+        assertThat(memberRepository.findByEmail("admin2@test.com").orElseThrow().isAdmin()).isTrue();
+    }
+
+    @Test
+    void 관리자가_아니면_역할을_바꿀_수_없다() {
+        memberRepository.save(new Member("user@test.com", "encoded", "회원"));
+        memberRepository.save(new Member("other@test.com", "encoded", "다른"));
+
+        assertThatThrownBy(() -> memberService.changeRole("user@test.com", new RoleChangeRequest("user@test.com", Role.ADMIN)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> memberService.changeRole("user@test.com", new RoleChangeRequest("other@test.com", Role.ADMIN)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThat(memberRepository.findByEmail("user@test.com").orElseThrow().getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    void 없는_회원은_MEMBER_NOT_FOUND다() {
+        saveAdmin("admin@test.com");
+
+        assertThatThrownBy(() -> memberService.changeRole("admin@test.com", new RoleChangeRequest("none@test.com", Role.ADMIN)))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+    }
+
+    @Test
+    void 관리자는_탈퇴할_수_없다() {
+        Member admin = new Member("admin@test.com", encoder.encode("password1"), "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+
+        assertThatThrownBy(() -> memberService.withdraw("admin@test.com", new MemberWithdrawRequest("password1")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.ADMIN_CANNOT_WITHDRAW);
+        Member kept = memberRepository.findByEmail("admin@test.com").orElseThrow();
+        assertThat(kept.isWithdrawn()).isFalse();
+        assertThat(kept.isAdmin()).isTrue();
+    }
+
+    private void saveAdmin(String email) {
+        Member admin = new Member(email, "encoded", "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
     }
 }

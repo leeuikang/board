@@ -10,16 +10,18 @@ public record PostSummaryResponse(
         String title,
         String author,
         long likeCount,
+        long viewCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
-    public static PostSummaryResponse from(Post post, long likeCount) {
+    public static PostSummaryResponse from(Post post) {
         return new PostSummaryResponse(
                 post.getId(),
                 post.getTitle(),
                 post.getMember().getNickname(),
-                likeCount,
+                post.getLikeCount(),
+                post.getViewCount(),
                 post.getCreatedAt(),
                 post.getUpdatedAt()
         );

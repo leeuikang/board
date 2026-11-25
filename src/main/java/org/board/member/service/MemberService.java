@@ -3,11 +3,13 @@ package org.board.member.service;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
+import org.board.member.domain.Role;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
+import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.post.repository.PostLikeRepository;
@@ -95,14 +97,43 @@ public class MemberService {
     @Transactional
     public void withdraw(String email, MemberWithdrawRequest request) {
         Member member = getMemberForUpdate(email); // 회원을 먼저, 글은 그다음에 잠근다. 모든 경로가 이 순서를 따른다(docs/10).
+        if (member.isAdmin()) { // 관리자가 0명이 되지 않도록. 관리자 해제는 DB에서 한다(docs/13)
+            throw new BusinessException(ErrorCode.ADMIN_CANNOT_WITHDRAW);
+        }
         checkCurrentPassword(member, request.password());
         for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
-            postRepository.findByIdForUpdate(postId); // 그 사이 지워진 글이면 좋아요도 이미 지워졌다
+            // 그 사이 지워진 글이면 좋아요도 이미 지워졌으므로 줄일 것이 없다. 글을 잠근 채로 좋아요 수를 줄인다.
+            if (postRepository.findByIdForUpdate(postId).isPresent()) {
+                postRepository.addLikeCount(postId, -1);
+            }
         }
         postLikeRepository.deleteByMemberId(member.getId());
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());
+    }
+
+    /**
+     * 관리자가 회원의 역할을 바꾼다(docs/13). 관리자는 강등할 수 없다(자기 자신 포함). 관리자끼리 서로 내리지 못하고
+     * 관리자가 0명이 되지도 않는다. 첫 관리자를 만들거나 관리자를 내리는 것은 DB에서 직접 한다(README).
+     */
+    @Transactional
+    public void changeRole(String adminEmail, RoleChangeRequest request) {
+        Member admin = getMember(adminEmail);
+        if (!admin.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        // 탈퇴한 회원의 이메일은 이메일 형식이 아니어서 요청 검증을 통과하지 못하므로 여기서 찾을 수 없다
+        Member target = memberRepository.findByEmailForUpdate(Member.normalizeEmail(request.email()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (target.isAdmin() && request.role() != Role.ADMIN) {
+            throw new BusinessException(ErrorCode.CANNOT_DEMOTE_ADMIN);
+        }
+        if (target.getRole() == request.role()) {
+            return; // 바뀌는 것이 없으면 보안 로그도 남기지 않는다
+        }
+        target.changeRole(request.role());
+        securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());
     }
 
     private Member getMember(String email) {

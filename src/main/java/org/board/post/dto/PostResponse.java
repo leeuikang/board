@@ -10,17 +10,19 @@ public record PostResponse(
         String content,
         String author,
         long likeCount,
+        long viewCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
-    public static PostResponse from(Post post, long likeCount) {
+    public static PostResponse from(Post post) {
         return new PostResponse(
                 post.getId(),
                 post.getTitle(),
                 post.getContent(),
                 post.getMember().getNickname(),
-                likeCount,
+                post.getLikeCount(),
+                post.getViewCount(),
                 post.getCreatedAt(),
                 post.getUpdatedAt()
         );

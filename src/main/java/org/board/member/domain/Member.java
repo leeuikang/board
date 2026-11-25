@@ -2,6 +2,8 @@ package org.board.member.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,6 +37,11 @@ public class Member extends BaseTimeEntity {
     private Instant credentialsChangedAt; // 세션·토큰 시각(Instant)과 시간대 변환 없이 비교한다
 
     private LocalDateTime withdrawnAt;
+
+    /** 권한은 요청마다 이 값으로 확인한다. 바꾸면 로그인한 상태에서도 다음 요청부터 적용된다(docs/13). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Role role = Role.USER;
 
     protected Member() {
     }
@@ -73,6 +80,18 @@ public class Member extends BaseTimeEntity {
 
     public boolean isWithdrawn() {
         return withdrawnAt != null;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public boolean isAdmin() {
+        return role == Role.ADMIN;
+    }
+
+    public void changeRole(Role role) {
+        this.role = role;
     }
 
     public void updateNickname(String nickname) {

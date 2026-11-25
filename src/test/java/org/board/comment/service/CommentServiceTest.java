@@ -9,7 +9,9 @@ import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
+import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
+import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
-@Import({CommentService.class, JpaAuditingConfig.class})
+@Import({CommentService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
 class CommentServiceTest {
 
     static final String EMAIL = "writer@test.com";
@@ -123,6 +125,24 @@ class CommentServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
         assertThat(commentService.findAllByPost(postId, 0, 10).content()).hasSize(1);
+    }
+
+    @Test
+    void 관리자는_남의_댓글을_삭제할_수_있지만_수정은_FORBIDDEN이다() {
+        Member admin = new Member("admin@test.com", "encoded", "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+
+        assertThatThrownBy(() -> commentService.update("admin@test.com", created.id(), new CommentUpdateRequest("바꿈")))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThat(commentService.findAllByPost(postId, 0, 10).content())
+                .extracting(CommentResponse::content).containsExactly("댓글");
+
+        commentService.delete("admin@test.com", created.id());
+
+        assertThat(commentService.findAllByPost(postId, 0, 10).content()).isEmpty();
     }
 
     @Test

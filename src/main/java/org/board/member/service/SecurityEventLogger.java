@@ -1,6 +1,7 @@
 package org.board.member.service;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.board.member.domain.Role;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,23 @@ public class SecurityEventLogger {
 
     public void refreshTokenReused(Long memberId) {
         log.warn("event=REFRESH_TOKEN_REUSE memberId={} ip={}", memberId, clientIp());
+    }
+
+    /** 관리자가 남의 글을 지움(docs/13). 지운 글의 내용은 남기지 않는다. */
+    public void adminDeletedPost(Long adminId, Long postId) {
+        log.info("event=ADMIN_DELETE_POST adminId={} postId={} ip={}", adminId, postId, clientIp());
+    }
+
+    public void adminDeletedComment(Long adminId, Long commentId) {
+        log.info("event=ADMIN_DELETE_COMMENT adminId={} commentId={} ip={}", adminId, commentId, clientIp());
+    }
+
+    public void reportsDismissed(Long adminId, Long postId, int count) {
+        log.info("event=REPORTS_DISMISSED adminId={} postId={} count={} ip={}", adminId, postId, count, clientIp());
+    }
+
+    public void roleChanged(Long adminId, Long memberId, Role role) {
+        log.info("event=ROLE_CHANGED adminId={} memberId={} role={} ip={}", adminId, memberId, role, clientIp());
     }
 
     private static String subject(Long memberId, String email) {

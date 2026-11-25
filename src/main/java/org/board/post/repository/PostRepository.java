@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,6 +29,19 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :id")
     Optional<Post> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * 조회수를 DB에서 한 번에 올린다(읽고-더하고-쓰지 않아 동시 조회도 빠지지 않는다). 일괄 갱신이라 updatedAt은 바뀌지 않는다.
+     * 글 행에 쓰기 잠금을 걸어, 글을 잠근 삭제·수정이 끝날 때까지 기다린다. 갱신된 행이 0이면 글이 없는 것이다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true) // 이어서 읽는 글이 갱신된 값이어야 한다
+    @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :id")
+    int incrementViewCount(@Param("id") Long id);
+
+    /** 좋아요·취소·탈퇴 때 글을 잠근 채로 부른다. 영속성 컨텍스트는 비우지 않는다(호출한 쪽이 이어서 쓴다). */
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.likeCount = p.likeCount + :delta where p.id = :id")
+    void addLikeCount(@Param("id") Long id, @Param("delta") long delta);
 
     /**
      * 제목 또는 본문에 keyword가 포함된 글. 대소문자 무시, 와일드카드는 '!'로 이스케이프해서 넘긴다.
