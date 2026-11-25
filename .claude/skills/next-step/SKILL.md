@@ -30,5 +30,6 @@ Work through exactly ONE step from `docs/`. Never start the following step in th
 
 ## 5. Close out
 - Check off satisfied items in the step doc's "완료 기준" and the step in `00-overview.md`. Leave unmet items unchecked and say why.
+- Update docs: record decisions in the step doc, update README (progress, API table, rules), and add `(NN 이후)` notes to earlier step docs whose behavior changed. Then run the `doc-sync-checker` agent and fix the gaps it reports.
 - Show the user a summary (files changed, tests added, open questions).
 - Never run `git commit` — the user commits. Only suggest the files to stage and a commit message following recent history (e.g. `-feat : 01 공통 예외 처리`).
