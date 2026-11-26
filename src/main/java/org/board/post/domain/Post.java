@@ -36,6 +36,10 @@ public class Post extends BaseTimeEntity {
     @Column(nullable = false)
     private long likeCount;
 
+    /** 댓글·답글 작성·삭제 때 글을 잠근 채로 PostRepository에서 바꾼다. 삭제 표시된 댓글은 세지 않는다(docs/16). */
+    @Column(nullable = false)
+    private long commentCount;
+
     protected Post() {
     }
 
@@ -72,6 +76,10 @@ public class Post extends BaseTimeEntity {
 
     public long getLikeCount() {
         return likeCount;
+    }
+
+    public long getCommentCount() {
+        return commentCount;
     }
 
     public Member getMember() {

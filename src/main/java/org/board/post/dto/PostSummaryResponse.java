@@ -10,6 +10,7 @@ public record PostSummaryResponse(
         String title,
         String author,
         long likeCount,
+        long commentCount,
         long viewCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
@@ -21,6 +22,7 @@ public record PostSummaryResponse(
                 post.getTitle(),
                 post.getMember().getNickname(),
                 post.getLikeCount(),
+                post.getCommentCount(),
                 post.getViewCount(),
                 post.getCreatedAt(),
                 post.getUpdatedAt()

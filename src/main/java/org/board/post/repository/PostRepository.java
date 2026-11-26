@@ -44,6 +44,14 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     void addLikeCount(@Param("id") Long id, @Param("delta") long delta);
 
     /**
+     * 댓글·답글 작성·삭제 때 글을 잠근 채로 부른다. 영속성 컨텍스트는 비우지 않으므로, 이미 읽은 Post는 옛 댓글 수를 갖는다.
+     * 같은 트랜잭션에서 그 Post를 고치면 옛 값으로 덮어쓰므로, 그럴 일이 생기면 먼저 다시 읽는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Post p set p.commentCount = p.commentCount + :delta where p.id = :id")
+    void addCommentCount(@Param("id") Long id, @Param("delta") long delta);
+
+    /**
      * 제목 또는 본문에 keyword가 포함된 글. 대소문자 무시, 와일드카드는 '!'로 이스케이프해서 넘긴다.
      * 본문은 text 컬럼이다. H2에서 text는 CLOB이라 lower()에 바로 넣을 수 없어 문자열로 cast한다.
      */

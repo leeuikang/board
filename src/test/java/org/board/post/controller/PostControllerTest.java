@@ -48,9 +48,9 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, "제목", "본문", "작성자", 3, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, "제목", "본문", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
     private final PostSummaryResponse summary = new PostSummaryResponse(
-            1L, "제목", "작성자", 3, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, "제목", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -111,7 +111,7 @@ class PostControllerTest {
     void 모르는_sort_값은_400을_반환한다() throws Exception {
         mockMvc.perform(get("/api/posts").param("sort", "popular"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("sort: latest, likes, views 중 하나여야 합니다."));
+                .andExpect(jsonPath("$.message").value("sort: latest, likes, views, comments 중 하나여야 합니다."));
         mockMvc.perform(get("/api/posts").param("sort", "LIKES")).andExpect(status().isBadRequest());
     }
 
