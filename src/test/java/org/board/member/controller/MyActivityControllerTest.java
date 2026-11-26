@@ -62,7 +62,7 @@ class MyActivityControllerTest {
     @Test
     void 내_댓글_목록은_200과_게시글_제목을_포함한_페이지를_반환한다() throws Exception {
         MyCommentResponse comment = new MyCommentResponse(
-                7L, 3L, "글 제목", "댓글", LocalDateTime.now(), LocalDateTime.now());
+                7L, 3L, null, "글 제목", "댓글", LocalDateTime.now(), LocalDateTime.now());
         given(commentService.findMine("user@test.com", 0, 10))
                 .willReturn(new PageResponse<>(List.of(comment), 0, 10, 1, 1));
 

@@ -94,8 +94,10 @@ public class PostService {
         Post post = getPostForUpdate(id);
         if (!post.isWrittenBy(email)) {
             Member admin = memberRepository.findByEmail(email)
-                    .filter(Member::isAdmin)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+            if (!admin.isAdmin()) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
             securityEventLogger.adminDeletedPost(admin.getId(), id);
         }
         postRepository.delete(post);

@@ -3,9 +3,11 @@ package org.board.comment.service;
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
+import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.repository.CommentRepository;
+import org.board.comment.repository.CommentRepository.ReplyCount;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -14,14 +16,23 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 @Service
 @Transactional(readOnly = true)
 public class CommentService {
+
+    /** 목록의 최상위 댓글마다 담는 답글 수. 나머지는 /api/comments/{id}/replies로 받는다. */
+    private static final int PREVIEW_REPLIES = 3;
 
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
@@ -44,23 +55,50 @@ public class CommentService {
         // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
         Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        Comment comment = commentRepository.save(new Comment(post, request.content(), member));
+        Comment parent = findParent(post, request.parentId());
+        Comment comment = commentRepository.save(new Comment(post, request.content(), member, parent));
         return CommentResponse.from(comment);
     }
 
-    /** 오래된 순. */
-    public PageResponse<CommentResponse> findAllByPost(Long postId, int page, int size) {
+    /** 최상위 댓글을 오래된 순으로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다. */
+    public PageResponse<CommentThreadResponse> findAllByPost(Long postId, int page, int size) {
         if (!postRepository.existsById(postId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
-        return PageResponse.from(commentRepository.findByPostId(postId, pageable).map(CommentResponse::from));
+        Page<Comment> tops = commentRepository.findByPostIdAndParentIsNull(postId, pageable);
+        List<Long> ids = tops.map(Comment::getId).getContent();
+        Map<Long, Long> counts = new HashMap<>();
+        Map<Long, List<CommentResponse>> repliesByParent = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (ReplyCount count : commentRepository.countRepliesByParentIds(ids)) {
+                counts.put(count.getParentId(), count.getCount());
+            }
+            List<Long> previewIds = commentRepository.findFirstReplyIdsByParentIds(ids, PREVIEW_REPLIES);
+            if (!previewIds.isEmpty()) {
+                for (Comment reply : commentRepository.findAllWithMemberByIdIn(previewIds)) {
+                    repliesByParent.computeIfAbsent(reply.getParent().getId(), k -> new ArrayList<>())
+                            .add(CommentResponse.from(reply));
+                }
+            }
+        }
+        return PageResponse.from(tops.map(c -> CommentThreadResponse.from(c,
+                counts.getOrDefault(c.getId(), 0L), repliesByParent.getOrDefault(c.getId(), List.of()))));
+    }
+
+    /** 한 댓글의 답글 전체를 오래된 순으로. */
+    public PageResponse<CommentResponse> findReplies(Long commentId, int page, int size) {
+        if (!commentRepository.existsById(commentId)) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
+        return PageResponse.from(commentRepository.findByParentId(commentId, pageable).map(CommentResponse::from));
     }
 
     public PageResponse<MyCommentResponse> findMine(String email, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return PageResponse.from(
-                commentRepository.findByMemberEmail(email, pageable).map(MyCommentResponse::from));
+                commentRepository.findByMemberEmailAndDeletedAtIsNull(email, pageable).map(MyCommentResponse::from));
     }
 
     @Transactional
@@ -77,11 +115,17 @@ public class CommentService {
         Comment comment = getCommentWithPostLocked(id);
         if (!comment.isWrittenBy(email)) {
             Member admin = memberRepository.findByEmail(email)
-                    .filter(Member::isAdmin)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+            if (!admin.isAdmin()) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
             securityEventLogger.adminDeletedComment(admin.getId(), id);
         }
-        commentRepository.delete(comment);
+        if (comment.getParent() == null && commentRepository.existsByParentId(id)) {
+            comment.markDeleted(); // 답글이 있으면 행은 남기고 표시만 한다(docs/15)
+        } else {
+            commentRepository.delete(comment);
+        }
     }
 
     /** 수정용. 관리자도 남의 댓글은 고칠 수 없다(docs/13). */
@@ -98,11 +142,38 @@ public class CommentService {
      * 잠금을 기다리는 동안 글이 삭제됐다면 댓글도 함께 삭제된 것이다.
      */
     private Comment getCommentWithPostLocked(Long id) {
+        // 글을 잠근 뒤에 댓글을 읽는다. 기다리는 동안 다른 요청이 바꾼 댓글(삭제 표시, 삭제)을 최신 상태로 본다.
+        Long postId = commentRepository.findPostIdById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        if (postRepository.findByIdForUpdate(postId).isEmpty()) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
         Comment comment = getComment(id);
-        if (postRepository.findByIdForUpdate(comment.getPost().getId()).isEmpty()) {
+        if (comment.isDeleted()) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
         return comment;
+    }
+
+    /**
+     * 답글의 부모. 같은 글의 댓글이어야 한다. 답글에 단 답글은 그 답글의 부모(최상위 댓글)에 붙는다.
+     * 글을 잠근 뒤에 읽으므로 부모의 삭제와 겹쳐도 차례로 처리된다.
+     */
+    private Comment findParent(Post post, Long parentId) {
+        if (parentId == null) {
+            return null;
+        }
+        Comment parent = getComment(parentId);
+        if (!parent.getPost().getId().equals(post.getId())) {
+            throw new BusinessException(ErrorCode.INVALID_PARENT_COMMENT);
+        }
+        if (parent.getParent() != null) {
+            parent = parent.getParent();
+        }
+        if (parent.isDeleted()) {
+            throw new BusinessException(ErrorCode.INVALID_PARENT_COMMENT);
+        }
+        return parent;
     }
 
     private Comment getComment(Long id) {

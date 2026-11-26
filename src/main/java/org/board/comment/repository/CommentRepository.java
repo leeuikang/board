@@ -5,12 +5,46 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.Optional;
 
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
+    /** 최상위 댓글만. */
     @EntityGraph(attributePaths = "member")
-    Page<Comment> findByPostId(Long postId, Pageable pageable);
+    Page<Comment> findByPostIdAndParentIsNull(Long postId, Pageable pageable);
 
+    @EntityGraph(attributePaths = "member")
+    Page<Comment> findByParentId(Long parentId, Pageable pageable);
+
+    /** 삭제 표시된 댓글은 내 댓글이 아니다. */
     @EntityGraph(attributePaths = "post")
-    Page<Comment> findByMemberEmail(String email, Pageable pageable);
+    Page<Comment> findByMemberEmailAndDeletedAtIsNull(String email, Pageable pageable);
+
+    boolean existsByParentId(Long parentId);
+
+    /** 글을 먼저 잠그려고, 댓글 자체는 읽지 않고 글 id만 얻는다. */
+    @Query("select c.post.id from Comment c where c.id = :id")
+    Optional<Long> findPostIdById(@Param("id") Long id);
+
+    interface ReplyCount {
+        Long getParentId();
+
+        long getCount();
+    }
+
+    @Query("select c.parent.id as parentId, count(c) as count from Comment c "
+            + "where c.parent.id in :parentIds group by c.parent.id")
+    List<ReplyCount> countRepliesByParentIds(@Param("parentIds") List<Long> parentIds);
+
+    /** 부모마다 오래된 순 처음 limit개 답글의 id. 부모별 순번을 매겨 답글 수와 무관하게 한 번 훑는다(H2·PostgreSQL 공통). */
+    @Query(value = "select id from (select c.id, row_number() over (partition by c.parent_id order by c.id) as rn "
+            + "from comment c where c.parent_id in (:parentIds)) t where t.rn <= :limit", nativeQuery = true)
+    List<Long> findFirstReplyIdsByParentIds(@Param("parentIds") List<Long> parentIds, @Param("limit") int limit);
+
+    @Query("select c from Comment c join fetch c.member where c.id in :ids order by c.id")
+    List<Comment> findAllWithMemberByIdIn(@Param("ids") List<Long> ids);
 }

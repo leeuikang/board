@@ -2,6 +2,7 @@ package org.board.comment.service;
 
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
+import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.global.config.JpaAuditingConfig;
@@ -50,7 +51,7 @@ class CommentServiceTest {
 
     @Test
     void 작성하면_게시글에_속한_댓글이_생기고_작성자는_회원_닉네임이다() {
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
 
         assertThat(created.id()).isNotNull();
         assertThat(created.postId()).isEqualTo(postId);
@@ -62,24 +63,24 @@ class CommentServiceTest {
     void 목록은_해당_게시글의_댓글만_오래된_순으로_반환한다() {
         Member writer = memberRepository.findByEmail(EMAIL).orElseThrow();
         Long otherPostId = postRepository.save(new Post("다른 글", "본문", writer)).getId();
-        commentService.create(EMAIL, postId, new CommentCreateRequest("첫째"));
-        commentService.create(EMAIL, otherPostId, new CommentCreateRequest("다른 글 댓글"));
-        commentService.create(EMAIL, postId, new CommentCreateRequest("둘째"));
+        commentService.create(EMAIL, postId, new CommentCreateRequest("첫째", null));
+        commentService.create(EMAIL, otherPostId, new CommentCreateRequest("다른 글 댓글", null));
+        commentService.create(EMAIL, postId, new CommentCreateRequest("둘째", null));
 
         assertThat(commentService.findAllByPost(postId, 0, 10).content())
-                .extracting(CommentResponse::content)
+                .extracting(CommentThreadResponse::content)
                 .containsExactly("첫째", "둘째");
     }
 
     @Test
     void 목록은_페이지로_나눠_오래된_순으로_반환한다() {
         for (int i = 1; i <= 5; i++) {
-            commentService.create(EMAIL, postId, new CommentCreateRequest("댓글" + i));
+            commentService.create(EMAIL, postId, new CommentCreateRequest("댓글" + i, null));
         }
 
-        PageResponse<CommentResponse> second = commentService.findAllByPost(postId, 1, 2);
+        PageResponse<CommentThreadResponse> second = commentService.findAllByPost(postId, 1, 2);
 
-        assertThat(second.content()).extracting(CommentResponse::content).containsExactly("댓글3", "댓글4");
+        assertThat(second.content()).extracting(CommentThreadResponse::content).containsExactly("댓글3", "댓글4");
         assertThat(second.page()).isEqualTo(1);
         assertThat(second.size()).isEqualTo(2);
         assertThat(second.totalElements()).isEqualTo(5);
@@ -88,7 +89,7 @@ class CommentServiceTest {
 
     @Test
     void 수정하면_본문이_바뀌고_수정시각이_갱신된다() throws InterruptedException {
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
         Thread.sleep(10); // 수정시각이 작성시각과 구분되도록
 
         CommentResponse updated = commentService.update(EMAIL, created.id(), new CommentUpdateRequest("새 댓글"));
@@ -100,7 +101,7 @@ class CommentServiceTest {
 
     @Test
     void 삭제하면_목록에서_사라진다() {
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
 
         commentService.delete(EMAIL, created.id());
 
@@ -109,17 +110,27 @@ class CommentServiceTest {
 
     @Test
     void 남의_댓글을_수정하면_FORBIDDEN_예외가_나고_내용은_그대로다() {
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
 
         assertThatThrownBy(() -> commentService.update(OTHER_EMAIL, created.id(), new CommentUpdateRequest("해킹")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(commentService.findAllByPost(postId, 0, 10).content()).extracting(CommentResponse::content).containsExactly("댓글");
+        assertThat(commentService.findAllByPost(postId, 0, 10).content()).extracting(CommentThreadResponse::content).containsExactly("댓글");
+    }
+
+    @Test
+    void 없는_회원이_남의_댓글을_삭제하면_UNAUTHORIZED_예외가_나고_댓글은_남는다() {
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
+
+        assertThatThrownBy(() -> commentService.delete("none@test.com", created.id()))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
+        assertThat(commentService.findAllByPost(postId, 0, 10).content()).hasSize(1);
     }
 
     @Test
     void 남의_댓글을_삭제하면_FORBIDDEN_예외가_나고_댓글은_남는다() {
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
 
         assertThatThrownBy(() -> commentService.delete(OTHER_EMAIL, created.id()))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
@@ -132,13 +143,13 @@ class CommentServiceTest {
         Member admin = new Member("admin@test.com", "encoded", "관리자");
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
-        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글"));
+        CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));
 
         assertThatThrownBy(() -> commentService.update("admin@test.com", created.id(), new CommentUpdateRequest("바꿈")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
         assertThat(commentService.findAllByPost(postId, 0, 10).content())
-                .extracting(CommentResponse::content).containsExactly("댓글");
+                .extracting(CommentThreadResponse::content).containsExactly("댓글");
 
         commentService.delete("admin@test.com", created.id());
 
@@ -147,7 +158,7 @@ class CommentServiceTest {
 
     @Test
     void 없는_게시글이면_POST_NOT_FOUND_예외가_난다() {
-        assertThatThrownBy(() -> commentService.create(EMAIL, 999L, new CommentCreateRequest("댓글")))
+        assertThatThrownBy(() -> commentService.create(EMAIL, 999L, new CommentCreateRequest("댓글", null)))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.POST_NOT_FOUND);
         assertThatThrownBy(() -> commentService.findAllByPost(999L, 0, 10))
@@ -168,8 +179,8 @@ class CommentServiceTest {
     @Test
     void 내_댓글_목록은_내_댓글만_최신순으로_게시글_제목과_함께_페이지를_나눈다() {
         for (int i = 1; i <= 12; i++) {
-            commentService.create(EMAIL, postId, new CommentCreateRequest("내댓글" + i));
-            commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글" + i));
+            commentService.create(EMAIL, postId, new CommentCreateRequest("내댓글" + i, null));
+            commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글" + i, null));
         }
 
         PageResponse<MyCommentResponse> first = commentService.findMine(EMAIL, 0, 10);
@@ -185,7 +196,7 @@ class CommentServiceTest {
 
     @Test
     void 쓴_댓글이_없으면_내_댓글_목록이_비어_있다() {
-        commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글"));
+        commentService.create(OTHER_EMAIL, postId, new CommentCreateRequest("남의댓글", null));
 
         assertThat(commentService.findMine(EMAIL, 0, 10).content()).isEmpty();
     }

@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-13 / 15 단계 완료
+14 / 15 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Spring Boot 게시판 프로젝트.
 | 12 | [운영 보안 보완 (CORS·리프레시 토큰·보안 로그)](docs/12-production-security.md) | ✅ 완료 |
 | 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ✅ 완료 |
 | 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ✅ 완료 |
-| 15 | [대댓글](docs/15-comment-reply.md) | ⬜ 예정 |
+| 15 | [대댓글](docs/15-comment-reply.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 
 ## 구현된 API
 
@@ -42,7 +42,7 @@ Spring Boot 게시판 프로젝트.
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
 | 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 관리자는 403) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
-| 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함) |
+| 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 |
 | 게시글 목록·검색 | GET | /api/posts?keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `sort`는 latest·likes·views, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
@@ -51,10 +51,11 @@ Spring Boot 게시판 프로젝트.
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409) |
-| 댓글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 |
-| 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (오래된 순) |
+| 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음) |
+| 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (최상위 댓글 오래된 순, 답글 수와 처음 3개 답글 포함) |
+| 답글 목록 | GET | /api/comments/{id}/replies?page=0&size=10 | 200 + 페이지 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
-| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자) |
+| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자, 답글이 있으면 "삭제된 댓글입니다."로 남음) |
 | 신고 목록 (관리자) 🔒 | GET | /api/admin/reports?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 글 단위로, 최근 신고 순) |
 | 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 |
 | 역할 변경 (관리자) 🔒 | PUT | /api/admin/members/role | 204 (본문 `{"email": "...", "role": "ADMIN"}`, 관리자는 강등할 수 없어 403) |
@@ -67,7 +68,7 @@ Spring Boot 게시판 프로젝트.
 - **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·429·500).
 - **검증 규칙**:
   - 게시글: 제목 1–100자, 본문 1–5000자
-  - 댓글: 1–500자
+  - 댓글: 1–500자 (`parentId`는 같은 글의 삭제되지 않은 댓글, 답글에 단 답글은 최상위 댓글에 붙음)
   - 검색어: 50자 이하
   - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
   - 신고: 사유 `SPAM`·`ABUSE`·`ILLEGAL`·`ETC` 중 하나, 설명(`detail`) 200자 이하, `ETC`면 설명 필수

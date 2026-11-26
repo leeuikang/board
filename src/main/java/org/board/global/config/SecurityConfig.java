@@ -47,6 +47,7 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/refresh"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"));
 
     @Bean

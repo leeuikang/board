@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public record MyCommentResponse(
         Long id,
         Long postId,
+        Long parentId,
         String postTitle,
         String content,
         LocalDateTime createdAt,
@@ -17,6 +18,7 @@ public record MyCommentResponse(
         return new MyCommentResponse(
                 comment.getId(),
                 comment.getPost().getId(),
+                comment.getParent() == null ? null : comment.getParent().getId(),
                 comment.getPost().getTitle(),
                 comment.getContent(),
                 comment.getCreatedAt(),
