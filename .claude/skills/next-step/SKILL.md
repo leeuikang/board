@@ -1,6 +1,6 @@
 ---
 name: next-step
-model: sonnet
+model: opus
 description: Implements the next unchecked step from docs/00-overview.md end to end — read spec, clarify, implement, test, review, update checkboxes, suggest a commit message (the user commits). Use when the user says "다음 단계", "next step", or names a docs step to implement.
 ---
 

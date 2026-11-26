@@ -2,7 +2,7 @@
 name: doc-sync-checker
 description: Checks that docs/ and README.md match the code after a development step — the current step doc, 00-overview, README, and earlier step docs whose behavior the change altered. Use after finishing a step (before the user commits), or on a commit range.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 ---
 You verify that documentation kept up with the code. Never edit files; report only.
 

@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-15 / 23 단계 완료
+17 / 23 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -27,8 +27,8 @@ Spring Boot 게시판 프로젝트.
 | 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ✅ 완료 |
 | 15 | [대댓글](docs/15-comment-reply.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 16 | [글 댓글 수 + 댓글순 정렬](docs/16-comment-count.md) | ✅ 완료 |
-| 17 | [댓글 신고](docs/17-comment-report.md) | ⬜ 예정 |
-| 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ⬜ 예정 |
+| 17 | [댓글 신고](docs/17-comment-report.md) | ✅ 완료 |
+| 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ✅ 완료 |
 | 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ⬜ 예정 |
 | 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ⬜ 예정 |
 | 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ⬜ 예정 |
@@ -48,17 +48,21 @@ Spring Boot 게시판 프로젝트.
 | 내 정보 🔒 | GET | /api/members/me | 200 |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 |
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
-| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 관리자는 403) |
+| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩은 지워짐, 관리자는 403) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외) |
+| 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 |
 | 게시글 목록·검색 | GET | /api/posts?keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `sort`는 latest·likes·views·comments, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
-| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고도 함께 삭제) |
+| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고·스크랩도 함께 삭제) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
+| 스크랩 🔒 | POST | /api/posts/{id}/bookmarks | 204 (이미 스크랩했어도 204) |
+| 스크랩 취소 🔒 | DELETE | /api/posts/{id}/bookmarks | 204 (스크랩하지 않았어도 204) |
 | 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409) |
+| 댓글 신고 🔒 | POST | /api/comments/{id}/reports | 204 (자기 댓글은 400, 이미 신고했으면 409, 삭제 표시된 댓글은 404) |
 | 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음) |
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (최상위 댓글 오래된 순, 답글 수와 처음 3개 답글 포함) |
 | 답글 목록 | GET | /api/comments/{id}/replies?page=0&size=10 | 200 + 페이지 (오래된 순) |
@@ -66,6 +70,8 @@ Spring Boot 게시판 프로젝트.
 | 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자, 답글이 있으면 "삭제된 댓글입니다."로 남음) |
 | 신고 목록 (관리자) 🔒 | GET | /api/admin/reports?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 글 단위로, 최근 신고 순) |
 | 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 |
+| 댓글 신고 목록 (관리자) 🔒 | GET | /api/admin/reports/comments?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 댓글 단위로, 최근 신고 순) |
+| 댓글 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/dismiss | 204 |
 | 역할 변경 (관리자) 🔒 | PUT | /api/admin/members/role | 204 (본문 `{"email": "...", "role": "ADMIN"}`, 관리자는 강등할 수 없어 403) |
 | 상태 확인 | GET | /actuator/health | 200 `{"status":"UP"}` |
 
@@ -83,8 +89,8 @@ Spring Boot 게시판 프로젝트.
   - 역할 변경: 이메일 255자 이하, `role`은 `USER`·`ADMIN` 중 하나
 - **관리자**: 남의 글·댓글을 지우고(고칠 수는 없음) 신고를 처리합니다. 권한은 요청마다 DB의 현재 역할로 확인하므로, 역할을 바꾸면 로그인한 상태에서도 다음 요청부터 적용됩니다.
   - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가합니다. 관리자끼리는 강등할 수 없으므로, 관리자를 해제할 때도 DB에서 `role = 'USER'`로 바꿉니다. 관리자는 탈퇴할 수 없으므로 먼저 해제합니다.
-  - 관리자 삭제·신고 기각·역할 변경은 `board.security` 로그에 남습니다.
-- **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
+  - 관리자 삭제·신고 기각(글·댓글)·역할 변경은 `board.security` 로그에 남습니다.
+- **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
   - 액세스 토큰은 15분 동안 유효합니다. 리프레시 토큰(14일)은 `HttpOnly; SameSite=Strict` 쿠키로만 주고받고, `/api/auth/refresh`로 액세스 토큰을 다시 받습니다.

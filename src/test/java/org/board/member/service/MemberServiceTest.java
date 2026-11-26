@@ -16,7 +16,9 @@ import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.post.domain.Post;
+import org.board.post.domain.Bookmark;
 import org.board.post.domain.PostLike;
+import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,9 @@ class MemberServiceTest {
 
     @Autowired
     PostLikeRepository postLikeRepository;
+
+    @Autowired
+    BookmarkRepository bookmarkRepository;
 
     @Autowired
     EntityManager entityManager;
@@ -227,6 +232,26 @@ class MemberServiceTest {
                 .containsExactly("other@test.com"); // 본인 좋아요 둘은 지워지고 남의 좋아요는 그대로
         assertThat(memberRepository.findByEmail("leaver@test.com")).isEmpty();
         assertThat(memberRepository.findById(leaver.getId()).orElseThrow().isWithdrawn()).isTrue();
+    }
+
+    @Test
+    void 탈퇴하면_본인_스크랩만_지워진다() {
+        Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
+        Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
+        Post othersPost = postRepository.save(new Post("남의 글", "본문", other));
+        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver));
+        bookmarkRepository.save(new Bookmark(othersPost, leaver));
+        bookmarkRepository.save(new Bookmark(leaversPost, leaver));
+        bookmarkRepository.save(new Bookmark(leaversPost, other));
+        entityManager.flush();
+        entityManager.clear();
+
+        memberService.withdraw("leaver@test.com", new MemberWithdrawRequest("password1"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(bookmarkRepository.findAll()).extracting(b -> b.getMember().getEmail())
+                .containsExactly("other@test.com"); // 본인 스크랩 둘은 지워지고 남의 스크랩은 그대로
     }
 
     @Test

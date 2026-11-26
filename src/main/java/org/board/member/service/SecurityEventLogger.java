@@ -55,6 +55,10 @@ public class SecurityEventLogger {
         log.info("event=REPORTS_DISMISSED adminId={} postId={} count={} ip={}", adminId, postId, count, clientIp());
     }
 
+    public void commentReportsDismissed(Long adminId, Long commentId, int count) {
+        log.info("event=COMMENT_REPORTS_DISMISSED adminId={} commentId={} count={} ip={}", adminId, commentId, count, clientIp());
+    }
+
     public void roleChanged(Long adminId, Long memberId, Role role) {
         log.info("event=ROLE_CHANGED adminId={} memberId={} role={} ip={}", adminId, memberId, role, clientIp());
     }
