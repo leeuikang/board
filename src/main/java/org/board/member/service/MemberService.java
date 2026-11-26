@@ -12,6 +12,7 @@ import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
+import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,18 +33,21 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
+    private final BookmarkRepository bookmarkRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final SecurityEventLogger securityEventLogger;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
-                         PostLikeRepository postLikeRepository, PasswordEncoder passwordEncoder,
+                         PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
+                         PasswordEncoder passwordEncoder,
                          LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
                          SecurityEventLogger securityEventLogger) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
+        this.bookmarkRepository = bookmarkRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -91,7 +95,7 @@ public class MemberService {
     }
 
     /**
-     * 탈퇴: 본인의 좋아요는 지우고, 글·댓글은 남긴 채 작성자를 "탈퇴한 회원"으로 바꾼다.
+     * 탈퇴: 본인의 좋아요·스크랩은 지우고, 글·댓글은 남긴 채 작성자를 "탈퇴한 회원"으로 바꾼다.
      * 좋아요를 지우기 전에 해당 글을 잠가(00의 "동시 요청 처리") 같은 글의 삭제·다른 요청과 겹쳐도 안전하게 한다.
      */
     @Transactional
@@ -108,6 +112,8 @@ public class MemberService {
             }
         }
         postLikeRepository.deleteByMemberId(member.getId());
+        // 스크랩은 수를 두지 않으므로 글을 잠글 필요가 없다. 회원을 잠갔으므로 새 스크랩도 생기지 않는다(docs/18).
+        bookmarkRepository.deleteByMemberId(member.getId());
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());

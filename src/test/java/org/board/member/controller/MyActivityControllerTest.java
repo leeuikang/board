@@ -6,6 +6,7 @@ import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.dto.PageResponse;
 import org.board.post.dto.PostSummaryResponse;
+import org.board.post.service.BookmarkService;
 import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +38,9 @@ class MyActivityControllerTest {
 
     @MockitoBean
     CommentService commentService;
+
+    @MockitoBean
+    BookmarkService bookmarkService;
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
