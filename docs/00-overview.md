@@ -24,7 +24,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [16. 글 댓글 수 + 댓글순 정렬](16-comment-count.md)
 - [x] [17. 댓글 신고](17-comment-report.md)
 - [x] [18. 스크랩 (북마크)](18-bookmark.md)
-- [ ] [19. API 문서 (OpenAPI)](19-api-docs.md)
+- [x] [19. API 문서 (OpenAPI)](19-api-docs.md)
 - [ ] [20. 글·댓글 작성 속도 제한](20-write-rate-limit.md)
 - [ ] [21. 회원 정지 (관리자)](21-member-suspension.md)
 - [ ] [22. 알림](22-notification.md)
@@ -60,7 +60,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
 | 운영 DB 드라이버, Flyway, (테스트) Testcontainers | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 11 (DB·테스트 전략에 따라) |
 | spring-boot-starter-actuator | 상태 확인(`/actuator/health`만 공개) | 추가함 (12) |
-| springdoc-openapi-starter-webmvc-ui | API 문서(Swagger UI) | 19 (Boot 4.1 호환 버전 확인 후) |
+| springdoc-openapi-starter-webmvc-ui | API 문서(Swagger UI, `prod`에서는 끔) | 추가함 (19, 3.2.0) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 
