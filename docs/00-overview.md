@@ -21,6 +21,14 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [13. 관리자 권한 + 신고](13-admin-report.md)
 - [x] [14. 조회수 + 정렬](14-view-count-sort.md)
 - [x] [15. 대댓글](15-comment-reply.md)
+- [ ] [16. 글 댓글 수 + 댓글순 정렬](16-comment-count.md)
+- [ ] [17. 댓글 신고](17-comment-report.md)
+- [ ] [18. 스크랩 (북마크)](18-bookmark.md)
+- [ ] [19. API 문서 (OpenAPI)](19-api-docs.md)
+- [ ] [20. 글·댓글 작성 속도 제한](20-write-rate-limit.md)
+- [ ] [21. 회원 정지 (관리자)](21-member-suspension.md)
+- [ ] [22. 알림](22-notification.md)
+- [ ] [23. 게시판 분리 (카테고리)](23-board-category.md)
 
 단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
@@ -32,6 +40,7 @@ org/board
 ├── comment/  controller · service · repository · domain · dto
 ├── member/   controller · service · repository · domain · dto
 ├── report/   controller · service · repository · domain · dto (13)
+├── notification/ controller · service · repository · domain · dto (22)
 └── global/   config · domain · dto · exception
 ```
 
@@ -51,6 +60,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
 | 운영 DB 드라이버, Flyway, (테스트) Testcontainers | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 11 (DB·테스트 전략에 따라) |
 | spring-boot-starter-actuator | 상태 확인(`/actuator/health`만 공개) | 추가함 (12) |
+| springdoc-openapi-starter-webmvc-ui | API 문서(Swagger UI) | 19 (Boot 4.1 호환 버전 확인 후) |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 

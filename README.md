@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-14 / 15 단계 완료
+14 / 23 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -26,6 +26,14 @@ Spring Boot 게시판 프로젝트.
 | 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ✅ 완료 |
 | 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ✅ 완료 |
 | 15 | [대댓글](docs/15-comment-reply.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 16 | [글 댓글 수 + 댓글순 정렬](docs/16-comment-count.md) | ⬜ 예정 |
+| 17 | [댓글 신고](docs/17-comment-report.md) | ⬜ 예정 |
+| 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ⬜ 예정 |
+| 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ⬜ 예정 |
+| 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ⬜ 예정 |
+| 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ⬜ 예정 |
+| 22 | [알림](docs/22-notification.md) | ⬜ 예정 |
+| 23 | [게시판 분리 (카테고리)](docs/23-board-category.md) | ⬜ 예정 |
 
 ## 구현된 API
 
