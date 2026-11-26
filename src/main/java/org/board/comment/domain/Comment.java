@@ -14,6 +14,8 @@ import org.board.post.domain.Post;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import java.time.LocalDateTime;
+
 @Entity
 public class Comment extends BaseTimeEntity {
 
@@ -33,6 +35,13 @@ public class Comment extends BaseTimeEntity {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private Comment parent; // 최상위 댓글은 null. 답글은 한 단계까지만 둔다
+
+    private LocalDateTime deletedAt; // 답글이 달린 댓글을 지운 표시
+
     protected Comment() {
     }
 
@@ -42,12 +51,25 @@ public class Comment extends BaseTimeEntity {
         this.member = member;
     }
 
+    public Comment(Post post, String content, Member member, Comment parent) {
+        this(post, content, member);
+        this.parent = parent;
+    }
+
     public boolean isWrittenBy(String email) {
         return member.getEmail().equals(email);
     }
 
     public void update(String content) {
         this.content = content;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void markDeleted() {
+        this.deletedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -64,5 +86,9 @@ public class Comment extends BaseTimeEntity {
 
     public Member getMember() {
         return member;
+    }
+
+    public Comment getParent() {
+        return parent;
     }
 }

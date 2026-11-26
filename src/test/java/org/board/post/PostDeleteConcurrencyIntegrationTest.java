@@ -184,4 +184,47 @@ class PostDeleteConcurrencyIntegrationTest {
             executor.shutdownNow();
         }
     }
+
+    @Test
+    void 부모_댓글_삭제와_동시에_답글을_달아도_500이_아니고_부모_없는_답글이_남지_않는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@reply-race.com");
+        MockHttpSession replier = signUpAndLogin("replier@reply-race.com");
+        long postId = createPost(writer);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < ROUNDS; round++) {
+                long parentId = createComment(writer, postId);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> reply = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/posts/" + postId + "/comments").session(replier)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("""
+                                            {"content": "답글", "parentId": %d}
+                                            """.formatted(parentId)))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> deletion = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(delete("/api/comments/" + parentId).session(writer))
+                            .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+
+                assertThat(deletion.get(10, TimeUnit.SECONDS)).as("round %d delete", round).isEqualTo(204);
+                int replyStatus = reply.get(10, TimeUnit.SECONDS);
+                var parent = commentRepository.findById(parentId);
+                if (replyStatus == 201) {
+                    // 답글이 먼저: 부모는 지워지지 않고 삭제 표시로 남는다
+                    assertThat(parent).as("round %d parent", round).hasValueSatisfying(p -> assertThat(p.isDeleted()).isTrue());
+                } else {
+                    // 삭제가 먼저: 부모가 없어 404이고 답글도 남지 않는다
+                    assertThat(replyStatus).as("round %d reply", round).isEqualTo(404);
+                    assertThat(parent).as("round %d parent", round).isEmpty();
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 }

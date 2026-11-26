@@ -77,6 +77,21 @@ class PostPostgresTest {
     }
 
     @Test
+    void 글을_지우면_답글이_달린_삭제_표시된_댓글도_함께_지워진다() {
+        Post post = savePost("reply-cascade@example.com", "제목", "본문");
+        Member member = post.getMember();
+        Comment parent = commentRepository.save(new Comment(post, "부모", member));
+        commentRepository.save(new Comment(post, "답글", member, parent));
+        parent.markDeleted();
+        commentRepository.flush();
+
+        postRepository.deleteById(post.getId());
+
+        assertThat(jdbcTemplate.queryForObject("select count(*) from comment where post_id = ?",
+                Long.class, post.getId())).isZero();
+    }
+
+    @Test
     void 검색은_대소문자를_무시하고_본문_뒷부분도_찾는다() {
         String longTail = "가".repeat(5000) + " NeedleWord";
         savePost("search1@example.com", "제목", longTail);

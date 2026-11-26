@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
+import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
 import org.board.global.dto.PageResponse;
@@ -38,13 +39,23 @@ public class CommentController {
     }
 
     @GetMapping("/api/posts/{postId}/comments")
-    public PageResponse<CommentResponse> findAllByPost(
+    public PageResponse<CommentThreadResponse> findAllByPost(
             @PathVariable Long postId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
         return commentService.findAllByPost(postId, page, size);
+    }
+
+    @GetMapping("/api/comments/{id}/replies")
+    public PageResponse<CommentResponse> findReplies(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return commentService.findReplies(id, page, size);
     }
 
     @PutMapping("/api/comments/{id}")

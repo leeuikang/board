@@ -2,6 +2,7 @@ package org.board.comment.controller;
 
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
+import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
@@ -46,8 +47,10 @@ class CommentControllerTest {
     CommentService commentService;
 
     private final CommentResponse response = new CommentResponse(
-            1L, 10L, "댓글", "작성자", LocalDateTime.now(), LocalDateTime.now());
-    private final PageResponse<CommentResponse> page = new PageResponse<>(List.of(response), 0, 10, 1, 1);
+            1L, 10L, null, "댓글", "작성자", false, LocalDateTime.now(), LocalDateTime.now());
+    private final CommentThreadResponse thread = new CommentThreadResponse(
+            1L, 10L, null, "댓글", "작성자", false, LocalDateTime.now(), LocalDateTime.now(), 1, List.of(response));
+    private final PageResponse<CommentThreadResponse> page = new PageResponse<>(List.of(thread), 0, 10, 1, 1);
 
     @Test
     void 작성하면_201과_댓글을_반환한다() throws Exception {
@@ -271,5 +274,74 @@ class CommentControllerTest {
 
         mockMvc.perform(delete("/api/comments/1"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 답글_작성은_parentId를_넘기고_201과_parentId를_반환한다() throws Exception {
+        CommentResponse reply = new CommentResponse(
+                2L, 10L, 1L, "답글", "작성자", false, LocalDateTime.now(), LocalDateTime.now());
+        given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class))).willReturn(reply);
+
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "답글", "parentId": 1}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.parentId").value(1));
+        verify(commentService).create("user@test.com", 10L, new CommentCreateRequest("답글", 1L));
+    }
+
+    @Test
+    void 잘못된_부모면_400이고_없는_부모면_404다() throws Exception {
+        given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class)))
+                .willThrow(new BusinessException(ErrorCode.INVALID_PARENT_COMMENT))
+                .willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        String body = """
+                {"content": "답글", "parentId": 1}
+                """;
+
+        mockMvc.perform(post("/api/posts/10/comments").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/posts/10/comments").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 목록은_답글_수와_답글을_함께_반환한다() throws Exception {
+        CommentResponse reply = new CommentResponse(
+                2L, 10L, 1L, "답글", "작성자", false, LocalDateTime.now(), LocalDateTime.now());
+        CommentThreadResponse withReplies = new CommentThreadResponse(
+                1L, 10L, null, "댓글", "작성자", false, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
+        given(commentService.findAllByPost(10L, 0, 10))
+                .willReturn(new PageResponse<>(List.of(withReplies), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/posts/10/comments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].replyCount").value(5))
+                .andExpect(jsonPath("$.content[0].replies[0].id").value(2))
+                .andExpect(jsonPath("$.content[0].replies[0].parentId").value(1));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 답글_목록은_로그인_없이_조회할_수_있고_기본_page_0_size_10이다() throws Exception {
+        CommentResponse reply = new CommentResponse(
+                2L, 10L, 1L, "답글", "작성자", false, LocalDateTime.now(), LocalDateTime.now());
+        given(commentService.findReplies(1L, 0, 10)).willReturn(new PageResponse<>(List.of(reply), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/comments/1/replies"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(2))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void 답글_목록은_범위를_벗어난_page와_size면_400이고_없는_댓글이면_404다() throws Exception {
+        mockMvc.perform(get("/api/comments/1/replies").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/comments/1/replies").param("page", "-1")).andExpect(status().isBadRequest());
+
+        given(commentService.findReplies(999L, 0, 10)).willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        mockMvc.perform(get("/api/comments/999/replies")).andExpect(status().isNotFound());
     }
 }

@@ -1,0 +1,27 @@
+package org.board.comment.dto;
+
+import org.board.comment.domain.Comment;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** 댓글 목록의 최상위 댓글. 답글은 처음 몇 개만 담고, 나머지는 /api/comments/{id}/replies로 받는다. */
+public record CommentThreadResponse(
+        Long id,
+        Long postId,
+        Long parentId,
+        String content,
+        String author,
+        boolean deleted,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt,
+        long replyCount,
+        List<CommentResponse> replies
+) {
+
+    public static CommentThreadResponse from(Comment comment, long replyCount, List<CommentResponse> replies) {
+        CommentResponse base = CommentResponse.from(comment);
+        return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
+                base.deleted(), base.createdAt(), base.updatedAt(), replyCount, replies);
+    }
+}
