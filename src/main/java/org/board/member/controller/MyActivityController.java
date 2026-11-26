@@ -1,5 +1,7 @@
 package org.board.member.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.board.comment.dto.MyCommentResponse;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 
+@Tag(name = "내 활동")
 @RestController
 @RequestMapping("/api/members/me")
 public class MyActivityController {
@@ -31,6 +34,7 @@ public class MyActivityController {
         this.bookmarkService = bookmarkService;
     }
 
+    @Operation(summary = "내 글 목록")
     @GetMapping("/posts")
     public PageResponse<PostSummaryResponse> myPosts(
             Principal principal,
@@ -41,6 +45,7 @@ public class MyActivityController {
         return postService.findMine(principal.getName(), page, size);
     }
 
+    @Operation(summary = "내 댓글 목록")
     @GetMapping("/comments")
     public PageResponse<MyCommentResponse> myComments(
             Principal principal,
@@ -51,6 +56,7 @@ public class MyActivityController {
         return commentService.findMine(principal.getName(), page, size);
     }
 
+    @Operation(summary = "내 스크랩 목록")
     @GetMapping("/bookmarks")
     public PageResponse<BookmarkedPostResponse> myBookmarks(
             Principal principal,

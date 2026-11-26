@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-17 / 23 단계 완료
+18 / 23 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Spring Boot 게시판 프로젝트.
 | 16 | [글 댓글 수 + 댓글순 정렬](docs/16-comment-count.md) | ✅ 완료 |
 | 17 | [댓글 신고](docs/17-comment-report.md) | ✅ 완료 |
 | 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ✅ 완료 |
-| 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ⬜ 예정 |
+| 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ✅ 완료 |
 | 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ⬜ 예정 |
 | 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ⬜ 예정 |
 | 22 | [알림](docs/22-notification.md) | ⬜ 예정 |
@@ -38,6 +38,8 @@ Spring Boot 게시판 프로젝트.
 ## 구현된 API
 
 🔒 표시는 로그인이 필요한 요청입니다. 로그인하지 않고 요청하면 401을 돌려줍니다.
+
+요청 본문·응답 필드는 로컬 실행 중 [Swagger UI](http://localhost:8080/swagger-ui.html)(`/swagger-ui.html`, OpenAPI JSON은 `/v3/api-docs`)에서 보고 직접 호출해 볼 수 있습니다. 로그인 없이 열리고, 운영(`prod` 프로필)에서는 꺼져 있습니다(19). 아래 표는 한눈에 보는 요약입니다.
 
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |
@@ -99,7 +101,7 @@ Spring Boot 게시판 프로젝트.
 
 | 설정 | 환경변수 | 설명 |
 | --- | --- | --- |
-| `spring.profiles.active=prod` | `SPRING_PROFILES_ACTIVE` | PostgreSQL 사용, 쿠키 `Secure`, 프록시의 `X-Forwarded-*` 신뢰 |
+| `spring.profiles.active=prod` | `SPRING_PROFILES_ACTIVE` | PostgreSQL 사용, 쿠키 `Secure`, 프록시의 `X-Forwarded-*` 신뢰, API 문서(Swagger UI·`/v3/api-docs`) 끔(404) |
 | `spring.datasource.*` | `BOARD_DB_URL`, `BOARD_DB_USERNAME`, `BOARD_DB_PASSWORD` | 기본값 없음. 없으면 시작 실패 |
 | `board.jwt.secret` | `BOARD_JWT_SECRET` | JWT 모드에서 필수 |
 | `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |

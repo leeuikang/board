@@ -1,5 +1,8 @@
 package org.board.comment.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 
+@Tag(name = "댓글")
 @RestController
 public class CommentController {
 
@@ -31,6 +35,7 @@ public class CommentController {
         this.commentService = commentService;
     }
 
+    @Operation(summary = "댓글·답글 작성 (parentId가 있으면 답글)")
     @PostMapping("/api/posts/{postId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public CommentResponse create(Principal principal, @PathVariable Long postId,
@@ -38,6 +43,8 @@ public class CommentController {
         return commentService.create(principal.getName(), postId, request);
     }
 
+    @Operation(summary = "댓글 목록 (최상위 댓글 + 답글 수·처음 3개)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/api/posts/{postId}/comments")
     public PageResponse<CommentThreadResponse> findAllByPost(
             @PathVariable Long postId,
@@ -48,6 +55,8 @@ public class CommentController {
         return commentService.findAllByPost(postId, page, size);
     }
 
+    @Operation(summary = "답글 목록")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/api/comments/{id}/replies")
     public PageResponse<CommentResponse> findReplies(
             @PathVariable Long id,
@@ -58,12 +67,14 @@ public class CommentController {
         return commentService.findReplies(id, page, size);
     }
 
+    @Operation(summary = "댓글 수정 (본인만)")
     @PutMapping("/api/comments/{id}")
     public CommentResponse update(Principal principal, @PathVariable Long id,
                                   @Valid @RequestBody CommentUpdateRequest request) {
         return commentService.update(principal.getName(), id, request);
     }
 
+    @Operation(summary = "댓글 삭제 (본인·관리자, 답글이 있으면 삭제 표시)")
     @DeleteMapping("/api/comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

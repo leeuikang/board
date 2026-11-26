@@ -48,7 +48,11 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"));
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"),
+            // API 문서(docs/19). prod 프로필에서는 꺼져 있어 404다
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/v3/api-docs/**"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/swagger-ui.html"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/swagger-ui/**"));
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,

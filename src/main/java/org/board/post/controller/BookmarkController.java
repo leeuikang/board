@@ -1,5 +1,7 @@
 package org.board.post.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.board.post.service.BookmarkService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 
 /** 스크랩·취소(docs/18). 내 스크랩 목록은 MyActivityController에 있다. */
+@Tag(name = "스크랩")
 @RestController
 public class BookmarkController {
 
@@ -20,12 +23,14 @@ public class BookmarkController {
         this.bookmarkService = bookmarkService;
     }
 
+    @Operation(summary = "스크랩")
     @PostMapping("/api/posts/{id}/bookmarks")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void bookmark(Principal principal, @PathVariable Long id) {
         bookmarkService.bookmark(principal.getName(), id);
     }
 
+    @Operation(summary = "스크랩 취소")
     @DeleteMapping("/api/posts/{id}/bookmarks")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unbookmark(Principal principal, @PathVariable Long id) {

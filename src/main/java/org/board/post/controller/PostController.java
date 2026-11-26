@@ -1,5 +1,8 @@
 package org.board.post.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 
+@Tag(name = "게시글")
 @RestController
 @RequestMapping("/api/posts")
 public class PostController {
@@ -35,12 +39,15 @@ public class PostController {
         this.postService = postService;
     }
 
+    @Operation(summary = "게시글 작성")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {
         return postService.create(principal.getName(), request);
     }
 
+    @Operation(summary = "게시글 목록·검색 (sort: latest, likes, views, comments)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping
     public PageResponse<PostSummaryResponse> findAll(
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
@@ -52,29 +59,35 @@ public class PostController {
         return postService.findAll(keyword, PostSort.from(sort), page, size);
     }
 
+    @Operation(summary = "게시글 상세 (조회수 1 증가)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/{id}")
     public PostResponse findById(@PathVariable Long id) {
         return postService.findById(id);
     }
 
+    @Operation(summary = "게시글 수정 (본인만)")
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {
         return postService.update(principal.getName(), id, request);
     }
 
+    @Operation(summary = "좋아요")
     @PostMapping("/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void like(Principal principal, @PathVariable Long id) {
         postService.like(principal.getName(), id);
     }
 
+    @Operation(summary = "좋아요 취소")
     @DeleteMapping("/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unlike(Principal principal, @PathVariable Long id) {
         postService.unlike(principal.getName(), id);
     }
 
+    @Operation(summary = "게시글 삭제 (본인·관리자)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

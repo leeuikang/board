@@ -1,5 +1,8 @@
 package org.board.member.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 
+@Tag(name = "회원")
 @RestController
 @RequestMapping("/api/members")
 public class MemberController {
@@ -35,23 +39,28 @@ public class MemberController {
         this.memberService = memberService;
     }
 
+    @Operation(summary = "회원 가입")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse signUp(@Valid @RequestBody MemberSignUpRequest request) {
         return memberService.signUp(request);
     }
 
+    @Operation(summary = "내 정보")
     @GetMapping("/me")
     public MemberResponse me(Principal principal) {
         return memberService.findByEmail(principal.getName());
     }
 
+    @Operation(summary = "닉네임 수정")
     @PatchMapping("/me")
     public MemberResponse updateMe(Principal principal, @Valid @RequestBody MemberUpdateRequest request) {
         return memberService.updateNickname(principal.getName(), request);
     }
 
     /** 바꾼 뒤에는 로그인 상태를 끊는다(세션 모드는 세션 무효화, JWT 모드는 서버에 지울 상태가 없다). */
+    @Operation(summary = "비밀번호 변경")
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Authentication authentication, @Valid @RequestBody PasswordChangeRequest request,
@@ -60,6 +69,7 @@ public class MemberController {
         logoutHandler.logout(httpRequest, httpResponse, authentication);
     }
 
+    @Operation(summary = "탈퇴 (본문에 비밀번호)")
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void withdraw(Authentication authentication, @Valid @RequestBody MemberWithdrawRequest request,

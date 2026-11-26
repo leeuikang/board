@@ -1,5 +1,7 @@
 package org.board.report.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.board.global.dto.PageResponse;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 
 /** 관리자 전용. 관리자인지는 서비스에서 DB의 현재 역할로 확인한다(docs/13). */
+@Tag(name = "관리자")
 @RestController
 @RequestMapping("/api/admin/reports")
 public class AdminReportController {
@@ -28,6 +31,7 @@ public class AdminReportController {
         this.reportService = reportService;
     }
 
+    @Operation(summary = "글 신고 목록 (관리자)")
     @GetMapping
     public PageResponse<ReportedPostResponse> findPending(
             Principal principal,
@@ -38,6 +42,7 @@ public class AdminReportController {
         return reportService.findPending(principal.getName(), page, size);
     }
 
+    @Operation(summary = "댓글 신고 목록 (관리자)")
     @GetMapping("/comments")
     public PageResponse<ReportedCommentResponse> findPendingComments(
             Principal principal,
@@ -48,12 +53,14 @@ public class AdminReportController {
         return reportService.findPendingComments(principal.getName(), page, size);
     }
 
+    @Operation(summary = "댓글 신고 기각 (관리자)")
     @PostMapping("/comments/{commentId}/dismiss")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismissComment(Principal principal, @PathVariable Long commentId) {
         reportService.dismissComment(principal.getName(), commentId);
     }
 
+    @Operation(summary = "글 신고 기각 (관리자)")
     @PostMapping("/posts/{postId}/dismiss")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismiss(Principal principal, @PathVariable Long postId) {

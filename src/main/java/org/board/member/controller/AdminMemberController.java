@@ -1,5 +1,7 @@
 package org.board.member.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.service.MemberService;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 
 /** 관리자 전용. 관리자인지는 서비스에서 DB의 현재 역할로 확인한다(docs/13). */
+@Tag(name = "관리자")
 @RestController
 @RequestMapping("/api/admin/members")
 public class AdminMemberController {
@@ -23,6 +26,7 @@ public class AdminMemberController {
         this.memberService = memberService;
     }
 
+    @Operation(summary = "회원 역할 변경 (관리자)")
     @PutMapping("/role")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeRole(Principal principal, @Valid @RequestBody RoleChangeRequest request) {
