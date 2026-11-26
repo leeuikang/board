@@ -3,6 +3,7 @@ package org.board.report.controller;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.board.global.dto.PageResponse;
+import org.board.report.dto.ReportedCommentResponse;
 import org.board.report.dto.ReportedPostResponse;
 import org.board.report.service.ReportService;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,22 @@ public class AdminReportController {
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
         return reportService.findPending(principal.getName(), page, size);
+    }
+
+    @GetMapping("/comments")
+    public PageResponse<ReportedCommentResponse> findPendingComments(
+            Principal principal,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return reportService.findPendingComments(principal.getName(), page, size);
+    }
+
+    @PostMapping("/comments/{commentId}/dismiss")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismissComment(Principal principal, @PathVariable Long commentId) {
+        reportService.dismissComment(principal.getName(), commentId);
     }
 
     @PostMapping("/posts/{postId}/dismiss")

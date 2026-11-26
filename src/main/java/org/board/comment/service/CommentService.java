@@ -16,12 +16,14 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.board.report.repository.CommentReportRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,13 +38,16 @@ public class CommentService {
 
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
+    private final CommentReportRepository commentReportRepository;
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
+                          CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
+        this.commentReportRepository = commentReportRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
     }
@@ -125,6 +130,8 @@ public class CommentService {
         postRepository.addCommentCount(comment.getPost().getId(), -1); // 지우든 삭제 표시하든 세지 않는다
         if (comment.getParent() == null && commentRepository.existsByParentId(id)) {
             comment.markDeleted(); // 답글이 있으면 행은 남기고 표시만 한다(docs/15)
+            // 내용이 보이지 않으므로 처리되지 않은 신고도 처리됨으로 바꾼다(docs/17)
+            commentReportRepository.dismissPendingByCommentId(id, LocalDateTime.now());
         } else {
             commentRepository.delete(comment);
         }

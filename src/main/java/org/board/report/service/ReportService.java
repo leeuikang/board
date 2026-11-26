@@ -1,5 +1,7 @@
 package org.board.report.service;
 
+import org.board.comment.domain.Comment;
+import org.board.comment.repository.CommentRepository;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -8,12 +10,17 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.board.report.domain.CommentReport;
 import org.board.report.domain.PostReport;
 import org.board.report.domain.ReportReason;
 import org.board.report.dto.ReportCreateRequest;
+import org.board.report.dto.ReportedCommentResponse;
 import org.board.report.dto.ReportedPostResponse;
+import org.board.report.repository.CommentReportReasonCount;
+import org.board.report.repository.CommentReportRepository;
 import org.board.report.repository.PostReportRepository;
 import org.board.report.repository.ReportReasonCount;
+import org.board.report.repository.ReportedCommentRow;
 import org.board.report.repository.ReportedPostRow;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,13 +38,18 @@ import java.util.Map;
 public class ReportService {
 
     private final PostReportRepository reportRepository;
+    private final CommentReportRepository commentReportRepository;
+    private final CommentRepository commentRepository;
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
 
-    public ReportService(PostReportRepository reportRepository, PostRepository postRepository,
+    public ReportService(PostReportRepository reportRepository, CommentReportRepository commentReportRepository,
+                         CommentRepository commentRepository, PostRepository postRepository,
                          MemberRepository memberRepository, SecurityEventLogger securityEventLogger) {
         this.reportRepository = reportRepository;
+        this.commentReportRepository = commentReportRepository;
+        this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
@@ -89,6 +101,69 @@ public class ReportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         int dismissed = reportRepository.dismissPendingByPostId(postId, LocalDateTime.now());
         securityEventLogger.reportsDismissed(admin.getId(), postId, dismissed);
+    }
+
+    /**
+     * 댓글 신고(docs/17). 글 신고와 같이 회원 → 글 순서로 잠근다. 댓글은 글을 잠근 뒤에 읽어, 기다리는 동안
+     * 지워지거나 삭제 표시된 댓글은 404가 된다.
+     */
+    @Transactional
+    public void reportComment(String email, Long commentId, ReportCreateRequest request) {
+        if (request.reason() == ReportReason.ETC && (request.detail() == null || request.detail().isBlank())) {
+            throw new BusinessException(ErrorCode.REPORT_DETAIL_REQUIRED);
+        }
+        Member member = memberRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        lockPostOf(commentId);
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        if (comment.isDeleted()) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        if (comment.isWrittenBy(email)) {
+            throw new BusinessException(ErrorCode.CANNOT_REPORT_OWN_COMMENT);
+        }
+        if (commentReportRepository.existsByCommentIdAndMemberId(commentId, member.getId())) {
+            throw new BusinessException(ErrorCode.ALREADY_REPORTED_COMMENT);
+        }
+        String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().strip();
+        commentReportRepository.save(new CommentReport(comment, member, request.reason(), detail));
+    }
+
+    /** 처리되지 않은 신고가 있는 댓글을 댓글 단위로, 가장 최근 신고 순으로 보여준다. */
+    public PageResponse<ReportedCommentResponse> findPendingComments(String email, int page, int size) {
+        requireAdmin(email);
+        Page<ReportedCommentRow> rows = commentReportRepository.findPendingGroupedByComment(PageRequest.of(page, size));
+        List<Long> commentIds = rows.getContent().stream().map(ReportedCommentRow::commentId).toList();
+        Map<Long, Map<ReportReason, Long>> reasonCounts = new HashMap<>();
+        if (!commentIds.isEmpty()) {
+            for (CommentReportReasonCount c : commentReportRepository.countPendingByReason(commentIds)) {
+                reasonCounts.computeIfAbsent(c.commentId(), id -> zeroCounts()).put(c.reason(), c.count());
+            }
+        }
+        return PageResponse.from(rows.map(row ->
+                ReportedCommentResponse.from(row, reasonCounts.getOrDefault(row.commentId(), zeroCounts()))));
+    }
+
+    /** 문제없는 댓글: 처리되지 않은 신고를 모두 처리됨으로 바꾼다. 글을 잠가 동시 신고·삭제와 겹치지 않게 한다. */
+    @Transactional
+    public void dismissComment(String email, Long commentId) {
+        Member admin = requireAdmin(email);
+        lockPostOf(commentId);
+        if (!commentRepository.existsById(commentId)) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        int dismissed = commentReportRepository.dismissPendingByCommentId(commentId, LocalDateTime.now());
+        securityEventLogger.commentReportsDismissed(admin.getId(), commentId, dismissed);
+    }
+
+    /** 댓글이 달린 글을 잠근다. 댓글이나 글이 없으면 404다. */
+    private void lockPostOf(Long commentId) {
+        Long postId = commentRepository.findPostIdById(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        if (postRepository.findByIdForUpdate(postId).isEmpty()) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
     }
 
     /** 세션·토큰의 권한이 아니라 DB의 현재 역할로 확인한다. 역할을 빼면 다음 요청부터 403이다(docs/13). */

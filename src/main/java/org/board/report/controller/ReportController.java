@@ -27,4 +27,11 @@ public class ReportController {
                        @Valid @RequestBody ReportCreateRequest request) {
         reportService.report(principal.getName(), postId, request);
     }
+
+    @PostMapping("/api/comments/{commentId}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reportComment(Principal principal, @PathVariable Long commentId,
+                              @Valid @RequestBody ReportCreateRequest request) {
+        reportService.reportComment(principal.getName(), commentId, request);
+    }
 }

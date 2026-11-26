@@ -12,6 +12,7 @@ public enum ErrorCode {
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
     CANNOT_REPORT_OWN_POST(HttpStatus.BAD_REQUEST, "자신의 글은 신고할 수 없습니다."),
+    CANNOT_REPORT_OWN_COMMENT(HttpStatus.BAD_REQUEST, "자신의 댓글은 신고할 수 없습니다."),
     PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "password: 비밀번호가 너무 깁니다. (최대 72바이트)"),
     NEW_PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "newPassword: 비밀번호가 너무 깁니다. (최대 72바이트)"),
     WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
@@ -22,7 +23,8 @@ public enum ErrorCode {
     ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "관리자는 탈퇴할 수 없습니다. 먼저 관리자 권한을 해제해 주세요."),
     PASSWORD_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호를 너무 많이 틀렸습니다. 잠시 후 다시 시도해 주세요."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
-    ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다.");
+    ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
+    ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다.");
 
     private final HttpStatus status;
     private final String message;
