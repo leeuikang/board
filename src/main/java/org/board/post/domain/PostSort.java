@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 public enum PostSort {
     LATEST("latest", Sort.by(Sort.Direction.DESC, "id")),
     LIKES("likes", Sort.by(Sort.Direction.DESC, "likeCount", "id")),
+    COMMENTS("comments", Sort.by(Sort.Direction.DESC, "commentCount", "id")),
     VIEWS("views", Sort.by(Sort.Direction.DESC, "viewCount", "id"));
 
     private final String value;

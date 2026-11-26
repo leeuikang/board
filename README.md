@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-14 / 23 단계 완료
+15 / 23 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Spring Boot 게시판 프로젝트.
 | 13 | [관리자 권한 + 신고](docs/13-admin-report.md) | ✅ 완료 |
 | 14 | [조회수 + 정렬](docs/14-view-count-sort.md) | ✅ 완료 |
 | 15 | [대댓글](docs/15-comment-reply.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
-| 16 | [글 댓글 수 + 댓글순 정렬](docs/16-comment-count.md) | ⬜ 예정 |
+| 16 | [글 댓글 수 + 댓글순 정렬](docs/16-comment-count.md) | ✅ 완료 |
 | 17 | [댓글 신고](docs/17-comment-report.md) | ⬜ 예정 |
 | 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ⬜ 예정 |
 | 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ⬜ 예정 |
@@ -52,7 +52,7 @@ Spring Boot 게시판 프로젝트.
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 |
-| 게시글 목록·검색 | GET | /api/posts?keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `sort`는 latest·likes·views, 모르는 값은 400) |
+| 게시글 목록·검색 | GET | /api/posts?keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `sort`는 latest·likes·views·comments, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고도 함께 삭제) |
@@ -71,7 +71,7 @@ Spring Boot 게시판 프로젝트.
 
 목록은 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100). 게시글 목록은 `sort`로 정렬하고(기본 최신순), 댓글 목록은 오래된 순, 신고 목록은 최근 신고 순, 나머지는 최신순입니다.
 페이지 응답은 `{content, page, size, totalElements, totalPages}` 형식입니다.
-게시글 응답에는 좋아요 수(`likeCount`)와 조회수(`viewCount`)가 들어갑니다. 정렬에서 값이 같으면 최신 글이 먼저입니다.
+게시글 응답에는 좋아요 수(`likeCount`)·댓글 수(`commentCount`, 답글 포함, 삭제 표시된 댓글 제외)·조회수(`viewCount`)가 들어갑니다. 정렬에서 값이 같으면 최신 글이 먼저입니다.
 
 - **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·415·429·500).
 - **검증 규칙**:

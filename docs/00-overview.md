@@ -21,7 +21,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [13. 관리자 권한 + 신고](13-admin-report.md)
 - [x] [14. 조회수 + 정렬](14-view-count-sort.md)
 - [x] [15. 대댓글](15-comment-reply.md)
-- [ ] [16. 글 댓글 수 + 댓글순 정렬](16-comment-count.md)
+- [x] [16. 글 댓글 수 + 댓글순 정렬](16-comment-count.md)
 - [ ] [17. 댓글 신고](17-comment-report.md)
 - [ ] [18. 스크랩 (북마크)](18-bookmark.md)
 - [ ] [19. API 문서 (OpenAPI)](19-api-docs.md)

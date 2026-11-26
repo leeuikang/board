@@ -57,6 +57,7 @@ public class CommentService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         Comment parent = findParent(post, request.parentId());
         Comment comment = commentRepository.save(new Comment(post, request.content(), member, parent));
+        postRepository.addCommentCount(post.getId(), 1); // 글을 잠근 채라 댓글 수가 어긋나지 않는다
         return CommentResponse.from(comment);
     }
 
@@ -121,6 +122,7 @@ public class CommentService {
             }
             securityEventLogger.adminDeletedComment(admin.getId(), id);
         }
+        postRepository.addCommentCount(comment.getPost().getId(), -1); // 지우든 삭제 표시하든 세지 않는다
         if (comment.getParent() == null && commentRepository.existsByParentId(id)) {
             comment.markDeleted(); // 답글이 있으면 행은 남기고 표시만 한다(docs/15)
         } else {
