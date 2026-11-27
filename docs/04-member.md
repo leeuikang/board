@@ -7,7 +7,7 @@
 
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |
-| 가입 | POST | /api/members | 201 |
+| 가입 | POST | /api/members | 201 ((21 이후) 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 403) |
 | 로그인 | POST | /api/auth/login | 200 |
 | 로그아웃 | POST | /api/auth/logout | 204 |
 | 내 정보 | GET | /api/members/me | 200 + 회원 정보 |

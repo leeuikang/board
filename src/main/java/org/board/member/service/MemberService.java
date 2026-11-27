@@ -2,6 +2,7 @@ package org.board.member.service;
 
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.global.exception.MemberSuspendedException;
 import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.dto.MemberResponse;
@@ -63,6 +64,7 @@ public class MemberService {
         if (memberRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+        checkNotWithdrawnWhileSuspended(email);
         try {
             Member member = memberRepository.saveAndFlush(new Member(
                     email, passwordEncoder.encode(request.password()), request.nickname()));
@@ -79,6 +81,7 @@ public class MemberService {
     @Transactional
     public MemberResponse updateNickname(String email, MemberUpdateRequest request) {
         Member member = getMemberForUpdate(email);
+        member.checkCanWrite(); // 닉네임은 글·댓글마다 공개로 보이므로 정지 중이면 403(docs/21)
         member.updateNickname(request.nickname());
         return MemberResponse.from(member);
     }
@@ -195,6 +198,27 @@ public class MemberService {
     private Member getMemberForUpdate(String email) {
         return memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없다(403, docs/21). 탈퇴·재가입을 반복했다면
+     * 아직 정지 중인 것 가운데 가장 늦게 끝나는 시각으로 알린다(영구 정지가 있으면 영구).
+     */
+    private void checkNotWithdrawnWhileSuspended(String email) {
+        Instant latest = null;
+        for (Member withdrawn : memberRepository.findByWithdrawnEmailHash(Member.emailHash(email))) {
+            if (!withdrawn.isSuspended()) {
+                continue;
+            }
+            Instant until = withdrawn.getSuspendedUntil();
+            if (until == null) {
+                throw new MemberSuspendedException(ErrorCode.SIGN_UP_SUSPENDED, null);
+            }
+            latest = (latest == null || until.isAfter(latest)) ? until : latest;
+        }
+        if (latest != null) {
+            throw new MemberSuspendedException(ErrorCode.SIGN_UP_SUSPENDED, latest);
+        }
     }
 
     private void checkPasswordLength(String password) {
