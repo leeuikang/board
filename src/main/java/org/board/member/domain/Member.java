@@ -10,8 +10,12 @@ import jakarta.persistence.Id;
 import org.board.global.domain.BaseTimeEntity;
 import org.board.global.exception.MemberSuspendedException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.Locale;
 
 @Entity
@@ -54,12 +58,27 @@ public class Member extends BaseTimeEntity {
     @Column(length = 200)
     private String suspensionReason;
 
+    /** 정지 중에 탈퇴했을 때만 원래 이메일의 해시를 남긴다. 정지가 끝날 때까지 같은 이메일로 다시 가입할 수 없다(docs/21). */
+    @Column(length = 64)
+    private String withdrawnEmailHash;
+
     protected Member() {
     }
 
     /** 이메일은 대소문자를 구분하지 않으므로 저장·비교 전에 이 형태로 맞춘다. */
     public static String normalizeEmail(String email) {
         return email.toLowerCase(Locale.ROOT);
+    }
+
+    /** 정규화한 이메일의 SHA-256(hex). 탈퇴한 정지 회원의 재가입을 막을 때 원문 대신 쓴다. */
+    public static String emailHash(String normalizedEmail) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(normalizedEmail.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // 모든 JVM이 SHA-256을 지원해야 한다
+        }
     }
 
     public Member(String email, String password, String nickname) {
@@ -132,7 +151,7 @@ public class Member extends BaseTimeEntity {
         this.suspensionReason = null;
     }
 
-    /** 글·댓글 작성·수정, 신고 전에 부른다(docs/21). 정지 중이면 403. */
+    /** 글·댓글 작성·수정, 신고, 닉네임 수정 전에 부른다(docs/21). 정지 중이면 403. */
     public void checkCanWrite() {
         if (isSuspended()) {
             throw new MemberSuspendedException(suspendedUntil);
@@ -151,8 +170,14 @@ public class Member extends BaseTimeEntity {
     /**
      * 탈퇴 처리. 글·댓글이 가리키는 행은 남기되, 이메일을 이메일 형식이 아닌 회원별 고유 값으로 바꿔
      * 같은 이메일로 다시 가입할 수 있게 하고, 로그인할 수 없는 비밀번호로 덮어쓴다.
+     * 정지 중이면 원래 이메일의 해시와 정지 끝 시각을 남겨, 정지가 끝날 때까지 재가입을 막는다(docs/21).
+     * 정지 사유는 익명화를 위해 지운다.
      */
     public void withdraw(String unusableEncodedPassword) {
+        if (isSuspended()) {
+            this.withdrawnEmailHash = emailHash(email);
+        }
+        this.suspensionReason = null;
         this.email = WITHDRAWN_EMAIL_PREFIX + id;
         this.password = unusableEncodedPassword;
         this.nickname = WITHDRAWN_NICKNAME;

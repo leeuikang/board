@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
@@ -14,6 +15,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     Optional<Member> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /** 정지 중에 탈퇴한 회원들(docs/21). 같은 이메일로 탈퇴·재가입을 반복했다면 여럿일 수 있다. */
+    List<Member> findByWithdrawnEmailHash(String withdrawnEmailHash);
 
     /**
      * 회원 행을 잠그고 읽는다. 탈퇴와 닉네임·비밀번호 변경이 겹쳐도 차례로 처리되어,

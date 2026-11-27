@@ -23,6 +23,7 @@ public enum ErrorCode {
     CANNOT_SUSPEND_ADMIN(HttpStatus.FORBIDDEN, "관리자는 정지할 수 없습니다."),
     CANNOT_PROMOTE_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 회원은 관리자로 바꿀 수 없습니다. 먼저 정지를 해제해 주세요."),
     MEMBER_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 회원입니다."),
+    SIGN_UP_SUSPENDED(HttpStatus.FORBIDDEN, "정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없습니다."),
     ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "관리자는 탈퇴할 수 없습니다. 먼저 관리자 권한을 해제해 주세요."),
     PASSWORD_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호를 너무 많이 틀렸습니다. 잠시 후 다시 시도해 주세요."),
     POST_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "글을 너무 자주 작성했습니다. 잠시 후 다시 시도해 주세요."),
