@@ -39,7 +39,7 @@ public class AdminMemberController {
         memberService.changeRole(principal.getName(), request);
     }
 
-    @Operation(summary = "회원 정지 (관리자)", description = "days를 빼면 영구 정지. 정지된 회원은 글·댓글 작성·수정과 신고를 할 수 없다.")
+    @Operation(summary = "회원 정지 (관리자)", description = "days를 빼면 영구 정지. 정지된 회원은 글·댓글 작성·수정, 신고, 닉네임 수정을 할 수 없다.")
     @PutMapping("/suspension")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void suspend(Principal principal, @Valid @RequestBody MemberSuspendRequest request) {
