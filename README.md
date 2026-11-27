@@ -30,7 +30,7 @@ Spring Boot 게시판 프로젝트.
 | 17 | [댓글 신고](docs/17-comment-report.md) | ✅ 완료 |
 | 18 | [스크랩 (북마크)](docs/18-bookmark.md) | ✅ 완료 |
 | 19 | [API 문서 (OpenAPI)](docs/19-api-docs.md) | ✅ 완료 |
-| 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ⬜ 예정 |
+| 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ✅ 완료 |
 | 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ⬜ 예정 |
 | 22 | [알림](docs/22-notification.md) | ⬜ 예정 |
 | 23 | [게시판 분리 (카테고리)](docs/23-board-category.md) | ⬜ 예정 |
@@ -54,7 +54,7 @@ Spring Boot 게시판 프로젝트.
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외) |
 | 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순) |
-| 게시글 작성 🔒 | POST | /api/posts | 201 |
+| 게시글 작성 🔒 | POST | /api/posts | 201 (1분에 3개를 넘으면 429, 관리자 제외) |
 | 게시글 목록·검색 | GET | /api/posts?keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `sort`는 latest·likes·views·comments, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403) |
@@ -65,7 +65,7 @@ Spring Boot 게시판 프로젝트.
 | 스크랩 취소 🔒 | DELETE | /api/posts/{id}/bookmarks | 204 (스크랩하지 않았어도 204) |
 | 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409) |
 | 댓글 신고 🔒 | POST | /api/comments/{id}/reports | 204 (자기 댓글은 400, 이미 신고했으면 409, 삭제 표시된 댓글은 404) |
-| 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음) |
+| 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음, 답글 포함 1분에 10개를 넘으면 429, 관리자 제외) |
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (최상위 댓글 오래된 순, 답글 수와 처음 3개 답글 포함) |
 | 답글 목록 | GET | /api/comments/{id}/replies?page=0&size=10 | 200 + 페이지 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
@@ -92,6 +92,9 @@ Spring Boot 게시판 프로젝트.
 - **관리자**: 남의 글·댓글을 지우고(고칠 수는 없음) 신고를 처리합니다. 권한은 요청마다 DB의 현재 역할로 확인하므로, 역할을 바꾸면 로그인한 상태에서도 다음 요청부터 적용됩니다.
   - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가합니다. 관리자끼리는 강등할 수 없으므로, 관리자를 해제할 때도 DB에서 `role = 'USER'`로 바꿉니다. 관리자는 탈퇴할 수 없으므로 먼저 해제합니다.
   - 관리자 삭제·신고 기각(글·댓글)·역할 변경은 `board.security` 로그에 남습니다.
+- **작성 속도 제한(20)**: 회원마다 최근 1분 동안 글은 3개, 댓글·답글은 10개까지 쓸 수 있습니다(`board.write-limit.post`·`comment`·`window`). 넘으면 429와 `Retry-After`(다시 쓸 수 있을 때까지 남은 초)를 돌려줍니다.
+  - 성공한 작성만 세고(400·404로 끝난 요청은 세지 않음), 글을 지워도 한도는 돌아오지 않습니다. 수정·삭제·좋아요·신고는 제한하지 않고, 관리자도 제한하지 않습니다.
+  - 기록은 메모리에 있어 재시작하면 초기화되고 서버가 여러 대면 공유되지 않습니다(로그인 실패 횟수와 같음).
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.

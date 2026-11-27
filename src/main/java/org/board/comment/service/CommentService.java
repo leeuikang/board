@@ -14,6 +14,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.repository.CommentReportRepository;
@@ -41,15 +42,18 @@ public class CommentService {
     private final CommentReportRepository commentReportRepository;
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
+    private final WriteRateLimiter writeRateLimiter;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
-                          MemberRepository memberRepository, SecurityEventLogger securityEventLogger) {
+                          MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
+                          WriteRateLimiter writeRateLimiter) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
+        this.writeRateLimiter = writeRateLimiter;
     }
 
     @Transactional
@@ -57,12 +61,15 @@ public class CommentService {
         // 탈퇴처럼 회원을 먼저, 글은 그다음에 잠근다(docs/10). 탈퇴가 끝나길 기다렸다면 회원을 찾지 못해 401이다.
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        // 회원 행을 잠근 채 확인하고 성공한 뒤에만 기록한다(docs/20). 없는 글·잘못된 부모 댓글은 세지 않는다.
+        writeRateLimiter.checkAllowed(WriteRateLimiter.Target.COMMENT, member);
         // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
         Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         Comment parent = findParent(post, request.parentId());
         Comment comment = commentRepository.save(new Comment(post, request.content(), member, parent));
         postRepository.addCommentCount(post.getId(), 1); // 글을 잠근 채라 댓글 수가 어긋나지 않는다
+        writeRateLimiter.record(WriteRateLimiter.Target.COMMENT, member);
         return CommentResponse.from(comment);
     }
 

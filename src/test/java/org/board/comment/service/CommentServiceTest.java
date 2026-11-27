@@ -13,6 +13,7 @@ import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
-@Import({CommentService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentServiceTest {
 
     static final String EMAIL = "writer@test.com";

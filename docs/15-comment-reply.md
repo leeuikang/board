@@ -5,7 +5,7 @@
 
 | 기능 | 메서드 | URL | 성공 | 실패 |
 | --- | --- | --- | --- | --- |
-| 댓글·답글 작성 | POST | /api/posts/{postId}/comments | 201 + 댓글 | 400 검증 실패·잘못된 부모, 401, 404 |
+| 댓글·답글 작성 | POST | /api/posts/{postId}/comments | 201 + 댓글 | 400 검증 실패·잘못된 부모, 401, 404, 429 작성 한도 초과(20 이후) |
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page= | 200 + 페이지 (최상위 댓글 + 답글 수 + 처음 3개 답글) | 404 |
 | 답글 목록 | GET | /api/comments/{id}/replies?page=&size= | 200 + 페이지 (오래된 순) | 400, 404 |
 | 댓글 수정 | PUT | /api/comments/{id} | 지금과 같음 (삭제 표시된 댓글은 404) | |
