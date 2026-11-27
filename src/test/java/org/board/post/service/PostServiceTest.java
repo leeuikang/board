@@ -11,6 +11,7 @@ import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
@@ -32,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 @DataJpaTest
-@Import({PostService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class PostServiceTest {
 
     static final String EMAIL = "writer@test.com";

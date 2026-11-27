@@ -6,6 +6,7 @@ import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
+import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -135,11 +137,53 @@ public class MemberService {
         if (target.isAdmin() && request.role() != Role.ADMIN) {
             throw new BusinessException(ErrorCode.CANNOT_DEMOTE_ADMIN);
         }
+        // 관리자는 정지할 수 없으므로 정지된 관리자도 생기지 않게 한다. 먼저 해제하고 올린다(docs/21)
+        if (target.isSuspended() && request.role() == Role.ADMIN) {
+            throw new BusinessException(ErrorCode.CANNOT_PROMOTE_SUSPENDED);
+        }
         if (target.getRole() == request.role()) {
             return; // 바뀌는 것이 없으면 보안 로그도 남기지 않는다
         }
         target.changeRole(request.role());
         securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());
+    }
+
+    /** 관리자가 회원을 정지한다(docs/21). 관리자는 정지할 수 없다. 이미 정지 중이면 끝 시각과 사유를 새 값으로 바꾼다. */
+    @Transactional
+    public void suspend(String adminEmail, MemberSuspendRequest request) {
+        Member admin = getAdmin(adminEmail);
+        Member target = getTargetForUpdate(request.email());
+        if (target.isAdmin()) {
+            throw new BusinessException(ErrorCode.CANNOT_SUSPEND_ADMIN);
+        }
+        Instant until = request.days() == null ? null : Instant.now().plus(Duration.ofDays(request.days()));
+        target.suspend(until, request.reason().strip());
+        securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
+    }
+
+    @Transactional
+    public void unsuspend(String adminEmail, String email) {
+        Member admin = getAdmin(adminEmail);
+        Member target = getTargetForUpdate(email);
+        if (!target.isSuspended()) {
+            return; // 바뀌는 것이 없으면 보안 로그도 남기지 않는다
+        }
+        target.unsuspend();
+        securityEventLogger.memberUnsuspended(admin.getId(), target.getId());
+    }
+
+    private Member getAdmin(String email) {
+        Member admin = getMember(email);
+        if (!admin.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return admin;
+    }
+
+    /** 관리자가 바꿀 대상 회원. 탈퇴한 회원은 이메일이 바뀌어 찾을 수 없다(404). */
+    private Member getTargetForUpdate(String email) {
+        return memberRepository.findByEmailForUpdate(Member.normalizeEmail(email))
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private Member getMember(String email) {

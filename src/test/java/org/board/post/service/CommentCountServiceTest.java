@@ -9,6 +9,7 @@ import org.board.global.dto.PageResponse;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 글의 댓글 수(docs/16). */
 @DataJpaTest
-@Import({PostService.class, CommentService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({PostService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentCountServiceTest {
 
     static final String EMAIL = "writer@test.com";

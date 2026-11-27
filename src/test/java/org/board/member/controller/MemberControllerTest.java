@@ -52,7 +52,7 @@ class MemberControllerTest {
     @MockitoBean
     AuthService authService;
 
-    private final MemberResponse response = new MemberResponse(1L, "a@test.com", "닉네임");
+    private final MemberResponse response = new MemberResponse(1L, "a@test.com", "닉네임", false, null, null);
 
     @Test
     @WithAnonymousUser
@@ -209,7 +209,7 @@ class MemberControllerTest {
     @WithMockUser(username = "a@test.com")
     void 닉네임을_수정하면_200과_회원_정보를_반환한다() throws Exception {
         given(memberService.updateNickname(eq("a@test.com"), any(MemberUpdateRequest.class)))
-                .willReturn(new MemberResponse(1L, "a@test.com", "새닉"));
+                .willReturn(new MemberResponse(1L, "a@test.com", "새닉", false, null, null));
 
         mockMvc.perform(patch("/api/members/me")
                         .contentType(MediaType.APPLICATION_JSON)

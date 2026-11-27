@@ -5,17 +5,17 @@
 
 | 기능 | 메서드 | URL | 성공 | 실패 |
 | --- | --- | --- | --- | --- |
-| 글 신고 | POST | /api/posts/{id}/reports | 204 | 400 검증 실패·자기 글, 401, 404, 409 이미 신고 |
+| 글 신고 | POST | /api/posts/{id}/reports | 204 | 400 검증 실패·자기 글, 401, 403 정지된 회원(21 이후), 404, 409 이미 신고 |
 | 신고 목록 (관리자) | GET | /api/admin/reports?page=&size= | 200 + 페이지 | 400 페이지 값, 401, 403 |
 | 신고 기각 (관리자) | POST | /api/admin/reports/posts/{postId}/dismiss | 204 | 401, 403, 404 |
-| 역할 변경 (관리자) | PUT | /api/admin/members/role | 204 | 400 검증 실패, 401, 403 관리자 아님·관리자 강등, 404 없는 회원 |
+| 역할 변경 (관리자) | PUT | /api/admin/members/role | 204 | 400 검증 실패, 401, 403 관리자 아님·관리자 강등·정지된 회원 승격(21 이후), 404 없는 회원 |
 | 글 삭제 | DELETE | /api/posts/{id} | 204 (관리자는 남의 글도) | 지금과 같음 |
 | 댓글 삭제 | DELETE | /api/comments/{id} | 204 (관리자는 남의 댓글도) | 지금과 같음 |
 
 ## 역할
 
 - `Member.role`(`USER`, `ADMIN`)을 추가합니다. 가입하면 `USER`이고, 기존 회원도 마이그레이션(`V4__...`)으로 `USER`가 됩니다.
-- 관리자는 **남의 글·댓글을 지울 수 있지만 고칠 수는 없습니다.** 남의 글 내용을 바꾸면 작성자가 쓰지 않은 글이 작성자 이름으로 남기 때문입니다.
+- 관리자는 **남의 글·댓글을 지울 수 있지만 고칠 수는 없습니다.** 남의 글 내용을 바꾸면 작성자가 쓰지 않은 글이 작성자 이름으로 남기 때문입니다. (20 이후) 관리자는 글·댓글 작성 속도 제한을 받지 않습니다.
 - 관리자 삭제도 지금의 삭제와 같이 글을 잠그고 지웁니다(00의 "동시 요청 처리"). (15 이후) 답글이 달린 댓글은 관리자가 지워도 삭제 표시만 남습니다. 댓글·좋아요·신고는 FK의 `ON DELETE CASCADE`로 함께 지워집니다. (18 이후) 스크랩도 함께 지워집니다.
 
 **권한을 어디서 확인할지.** 세션은 로그인할 때의 권한을 `SecurityContext`에 저장하고, JWT는 토큰에 권한이 없습니다(지금은 `scope` 클레임 기반 기본 변환).
@@ -54,14 +54,14 @@
 
 - 첫 관리자: **(가) + (다).** 첫 관리자는 DB에서 직접 올리고(README), 그 뒤로는 관리자가 역할 변경 API로 다른 회원을 올린다. **관리자는 API로 강등할 수 없다**(관리자끼리, 자기 자신도). 관리자를 내리는 것은 DB에서 직접 한다.
   - `PUT /api/admin/members/role` 본문 `{"email": "...", "role": "USER" | "ADMIN"}`. 회원 id는 본인에게만 보이므로 이메일로 지정한다(대소문자 무시).
-  - 대상이 관리자이고 `role`이 `USER`이면 403(`관리자는 강등할 수 없습니다.`). 없는 이메일·탈퇴한 회원은 404. 역할이 이미 같으면 아무것도 바꾸지 않고 로그도 남기지 않는다(204).
+  - 대상이 관리자이고 `role`이 `USER`이면 403(`관리자는 강등할 수 없습니다.`). 없는 이메일·탈퇴한 회원은 404. 역할이 이미 같으면 아무것도 바꾸지 않고 로그도 남기지 않는다(204). (21 이후) 정지 중인 회원을 `ADMIN`으로 올리면 403(`정지된 회원은 관리자로 바꿀 수 없습니다. 먼저 정지를 해제해 주세요.`).
   - 관리자는 탈퇴할 수 없다(403). 강등 불가와 함께, API로는 관리자가 0명이 되지 않는다. 관리자가 탈퇴하려면 DB에서 먼저 `USER`로 바꾼다.
   - 대상 회원 행을 잠그고 바꾼다. 역할 변경은 보안 로그 `event=ROLE_CHANGED adminId= memberId= role=`로 남긴다.
 - 중복 신고는 **409**(`이미 신고한 글입니다.`).
 - 신고 사유·기각 후 재신고·댓글 신고 제외·자동 숨김 제외는 위 제안대로. (17 이후) 댓글 신고는 17에서 추가했습니다.
 - 신고 설명은 앞뒤 공백을 지우고, 비어 있으면 저장하지 않는다(null).
 - 신고 목록 응답: `{postId, title, author, reportCount, reasonCounts: {SPAM, ABUSE, ILLEGAL, ETC}, lastReportedAt}`. 사유별 수는 0도 포함한다. 페이지는 다른 목록처럼 `size`(1–100, 기본 10)를 받는다.
-- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다.
+- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만).
 - 코드는 `report/` 패키지(신고 도메인·관리자 신고 API)와 `member/`(역할, 역할 변경 API)에 둔다. 스키마는 `V4__admin_report.sql`.
 
 ## 완료 기준

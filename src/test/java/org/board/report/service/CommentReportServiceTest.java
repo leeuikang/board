@@ -12,6 +12,7 @@ import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.domain.ReportReason;
@@ -29,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 댓글 신고(docs/17). */
 @DataJpaTest
-@Import({ReportService.class, CommentService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({ReportService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentReportServiceTest {
 
     static final String WRITER = "writer@test.com";

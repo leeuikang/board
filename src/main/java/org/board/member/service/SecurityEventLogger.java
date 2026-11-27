@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.time.Instant;
+
 /**
  * 보안 이벤트를 별도 로거({@code board.security})로 남긴다(docs/12).
  * 회원은 id로 남기고, 가입되지 않은 이메일만 마스킹해 남긴다. 비밀번호·토큰·세션 id는 받지도 않는다.
@@ -61,6 +63,16 @@ public class SecurityEventLogger {
 
     public void roleChanged(Long adminId, Long memberId, Role role) {
         log.info("event=ROLE_CHANGED adminId={} memberId={} role={} ip={}", adminId, memberId, role, clientIp());
+    }
+
+    /** until이 null이면 영구 정지(docs/21). 사유는 남기지 않는다(DB에 있음). */
+    public void memberSuspended(Long adminId, Long memberId, Instant until) {
+        log.info("event=MEMBER_SUSPENDED adminId={} memberId={} until={} ip={}",
+                adminId, memberId, until == null ? "PERMANENT" : until, clientIp());
+    }
+
+    public void memberUnsuspended(Long adminId, Long memberId) {
+        log.info("event=MEMBER_UNSUSPENDED adminId={} memberId={} ip={}", adminId, memberId, clientIp());
     }
 
     private static String subject(Long memberId, String email) {

@@ -6,6 +6,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.domain.PostSort;
@@ -29,19 +30,26 @@ public class PostService {
     private final MemberRepository memberRepository;
     private final PostLikeRepository postLikeRepository;
     private final SecurityEventLogger securityEventLogger;
+    private final WriteRateLimiter writeRateLimiter;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
-                       PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger) {
+                       PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
+                       WriteRateLimiter writeRateLimiter) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
         this.securityEventLogger = securityEventLogger;
+        this.writeRateLimiter = writeRateLimiter;
     }
 
     @Transactional
     public PostResponse create(String email, PostCreateRequest request) {
         Member member = getMemberForUpdate(email);
+        member.checkCanWrite(); // 정지 중이면 403(docs/21). 회원 행을 잠근 채라 정지와 겹쳐도 차례로 처리된다
+        // 회원 행을 잠근 채 확인·기록하므로 같은 회원의 동시 작성도 한도까지만 저장된다(docs/20)
+        writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST, member);
         Post post = postRepository.save(new Post(request.title(), request.content(), member));
+        writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
         return PostResponse.from(post);
     }
 
@@ -82,6 +90,7 @@ public class PostService {
     @Transactional
     public PostResponse update(String email, Long id, PostUpdateRequest request) {
         Post post = getOwnedPost(email, id);
+        post.getMember().checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
         post.update(request.title(), request.content());
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return PostResponse.from(post);
