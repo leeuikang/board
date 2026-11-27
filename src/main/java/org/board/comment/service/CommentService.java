@@ -61,6 +61,7 @@ public class CommentService {
         // 탈퇴처럼 회원을 먼저, 글은 그다음에 잠근다(docs/10). 탈퇴가 끝나길 기다렸다면 회원을 찾지 못해 401이다.
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        member.checkCanWrite(); // 정지 중이면 403(docs/21)
         // 회원 행을 잠근 채 확인하고 성공한 뒤에만 기록한다(docs/20). 없는 글·잘못된 부모 댓글은 세지 않는다.
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.COMMENT, member);
         // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다
@@ -117,6 +118,7 @@ public class CommentService {
     @Transactional
     public CommentResponse update(String email, Long id, CommentUpdateRequest request) {
         Comment comment = getOwnedComment(email, id);
+        comment.getMember().checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
         comment.update(request.content());
         commentRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return CommentResponse.from(comment);

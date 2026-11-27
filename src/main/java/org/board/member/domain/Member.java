@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import org.board.global.domain.BaseTimeEntity;
+import org.board.global.exception.MemberSuspendedException;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -42,6 +43,16 @@ public class Member extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role = Role.USER;
+
+    /** 관리자의 정지(docs/21). 쓰기만 막는다. 요청마다 이 값을 보므로 로그인한 상태에서도 다음 요청부터 적용된다. */
+    @Column(nullable = false)
+    private boolean suspended;
+
+    /** 정지 끝 시각. 정지 중인데 null이면 영구 정지다. */
+    private Instant suspendedUntil;
+
+    @Column(length = 200)
+    private String suspensionReason;
 
     protected Member() {
     }
@@ -92,6 +103,40 @@ public class Member extends BaseTimeEntity {
 
     public void changeRole(Role role) {
         this.role = role;
+    }
+
+    /** 끝 시각이 지난 정지는 값이 남아 있어도 정지가 아니다. */
+    public boolean isSuspended() {
+        return suspended && (suspendedUntil == null || Instant.now().isBefore(suspendedUntil));
+    }
+
+    /** 저장된 값 그대로다(끝난 정지의 값일 수 있다). {@link #isSuspended()}가 참일 때만 의미가 있고, 그때 null이면 영구 정지다. */
+    public Instant getSuspendedUntil() {
+        return suspendedUntil;
+    }
+
+    public String getSuspensionReason() {
+        return suspensionReason;
+    }
+
+    /** until이 null이면 영구 정지. 이미 정지 중이면 끝 시각과 사유를 새 값으로 바꾼다. */
+    public void suspend(Instant until, String reason) {
+        this.suspended = true;
+        this.suspendedUntil = until;
+        this.suspensionReason = reason;
+    }
+
+    public void unsuspend() {
+        this.suspended = false;
+        this.suspendedUntil = null;
+        this.suspensionReason = null;
+    }
+
+    /** 글·댓글 작성·수정, 신고 전에 부른다(docs/21). 정지 중이면 403. */
+    public void checkCanWrite() {
+        if (isSuspended()) {
+            throw new MemberSuspendedException(suspendedUntil);
+        }
     }
 
     public void updateNickname(String nickname) {

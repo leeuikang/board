@@ -57,7 +57,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         ErrorCode code = e.getErrorCode();
         return ResponseEntity.status(code.getStatus())
-                .body(new ErrorResponse(code.getStatus().value(), code.getMessage()));
+                .body(new ErrorResponse(code.getStatus().value(), e.getMessage())); // 기본은 ErrorCode의 메시지
     }
 
     @ExceptionHandler(RateLimitException.class)

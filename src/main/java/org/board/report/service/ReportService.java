@@ -66,6 +66,7 @@ public class ReportService {
         }
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        member.checkCanWrite(); // 정지 중이면 신고도 403(docs/21)
         Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         if (post.isWrittenBy(email)) {
@@ -114,6 +115,7 @@ public class ReportService {
         }
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        member.checkCanWrite(); // 정지 중이면 신고도 403(docs/21)
         lockPostOf(commentId);
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
