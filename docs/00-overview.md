@@ -16,7 +16,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [08. 회원 정보 수정·탈퇴](08-member-update.md)
 - [x] [09. 보안 보완](09-security-hardening.md)
 - [x] [10. 리뷰 후속 보완](10-review-followups.md)
-- [ ] [11. 운영 DB 전환](11-production-db.md)
+- [ ] [11. 운영 DB 전환](11-production-db.md) — 보류: 구현은 끝났고 PostgreSQL 확인에 Docker가 필요
 - [x] [12. 운영 보안 보완](12-production-security.md)
 - [x] [13. 관리자 권한 + 신고](13-admin-report.md)
 - [x] [14. 조회수 + 정렬](14-view-count-sort.md)
@@ -30,6 +30,19 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [22. 알림](22-notification.md)
 - [x] [23. 게시판 분리 (카테고리)](23-board-category.md)
 
+작고 빠른 작업 (24–27):
+
+- [ ] [24. 고정 공지](24-pinned-notice.md)
+- [ ] [25. 오래된 알림 정리](25-notification-cleanup.md)
+- [ ] [26. 정지 회원 목록 (관리자)](26-suspended-members.md)
+- [ ] [27. 회원 글 목록 (공개)](27-member-posts.md)
+
+중간 크기 기능 (28–30):
+
+- [ ] [28. 비밀번호 재설정 (메일)](28-password-reset.md) — 25의 예약 작업 설정을 쓴다(만료 토큰 정리)
+- [ ] [29. 이메일 인증](29-email-verification.md) — 28의 메일 발송·토큰을 쓴다
+- [ ] [30. 회원 차단](30-member-block.md) — 27의 `authorId`로 회원을 가리키고, 24·27의 목록에도 조건이 들어간다
+
 단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
 ## 패키지 구조
@@ -42,7 +55,7 @@ org/board
 ├── report/   controller · service · repository · domain · dto (13)
 ├── notification/ controller · service · repository · domain · dto (22)
 ├── board/   controller · service · repository · domain · dto (23)
-└── global/   config · domain · dto · exception
+└── global/   config · domain · dto · exception · mail(28)
 ```
 
 ## 기술 결정
@@ -62,6 +75,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | postgresql, spring-boot-starter-flyway·flyway-database-postgresql, (테스트) spring-boot-testcontainers·testcontainers-postgresql | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 추가함 (11) |
 | spring-boot-starter-actuator | 상태 확인(`/actuator/health`만 공개) | 추가함 (12) |
 | springdoc-openapi-starter-webmvc-ui | API 문서(Swagger UI, `prod`에서는 끔) | 추가함 (19, 3.2.0) |
+| spring-boot-starter-mail | 비밀번호 재설정·이메일 인증 메일 발송 | 28에서 추가 |
 
 Security는 넣는 순간 모든 API에 로그인을 요구하므로, 회원 기능을 만들 때 추가합니다.
 

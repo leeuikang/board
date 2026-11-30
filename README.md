@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-22 / 23 단계 완료
+22 / 30 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -34,6 +34,13 @@ Spring Boot 게시판 프로젝트.
 | 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ✅ 완료 |
 | 22 | [알림](docs/22-notification.md) | ✅ 완료 |
 | 23 | [게시판 분리 (카테고리)](docs/23-board-category.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 24 | [고정 공지](docs/24-pinned-notice.md) | ⬜ 예정 |
+| 25 | [오래된 알림 정리](docs/25-notification-cleanup.md) | ⬜ 예정 |
+| 26 | [정지 회원 목록 (관리자)](docs/26-suspended-members.md) | ⬜ 예정 |
+| 27 | [회원 글 목록 (공개)](docs/27-member-posts.md) | ⬜ 예정 |
+| 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ⬜ 예정 |
+| 29 | [이메일 인증](docs/29-email-verification.md) | ⬜ 예정 |
+| 30 | [회원 차단](docs/30-member-block.md) | ⬜ 예정 |
 
 ## 구현된 API
 
