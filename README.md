@@ -33,7 +33,7 @@ Spring Boot 게시판 프로젝트.
 | 20 | [글·댓글 작성 속도 제한](docs/20-write-rate-limit.md) | ✅ 완료 |
 | 21 | [회원 정지 (관리자)](docs/21-member-suspension.md) | ✅ 완료 |
 | 22 | [알림](docs/22-notification.md) | ✅ 완료 |
-| 23 | [게시판 분리 (카테고리)](docs/23-board-category.md) | ✅ 완료 |
+| 23 | [게시판 분리 (카테고리)](docs/23-board-category.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 
 ## 구현된 API
 
