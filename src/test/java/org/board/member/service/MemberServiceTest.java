@@ -15,6 +15,9 @@ import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
+import org.board.notification.domain.Notification;
+import org.board.notification.domain.NotificationType;
+import org.board.notification.repository.NotificationRepository;
 import org.board.post.domain.Post;
 import org.board.post.domain.Bookmark;
 import org.board.post.domain.PostLike;
@@ -69,6 +72,9 @@ class MemberServiceTest {
 
     @Autowired
     BookmarkRepository bookmarkRepository;
+
+    @Autowired
+    NotificationRepository notificationRepository;
 
     @Autowired
     EntityManager entityManager;
@@ -252,6 +258,27 @@ class MemberServiceTest {
 
         assertThat(bookmarkRepository.findAll()).extracting(b -> b.getMember().getEmail())
                 .containsExactly("other@test.com"); // 본인 스크랩 둘은 지워지고 남의 스크랩은 그대로
+    }
+
+    @Test
+    void 탈퇴하면_받은_알림만_지워지고_내가_행동해_남이_받은_알림은_남는다() {
+        Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
+        Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
+        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver));
+        Post othersPost = postRepository.save(new Post("남의 글", "본문", other));
+        Comment received = commentRepository.save(new Comment(leaversPost, "댓글", other));
+        Comment sent = commentRepository.save(new Comment(othersPost, "댓글", leaver));
+        notificationRepository.save(new Notification(leaver, NotificationType.COMMENT, received));
+        notificationRepository.save(new Notification(other, NotificationType.COMMENT, sent));
+        entityManager.flush();
+        entityManager.clear();
+
+        memberService.withdraw("leaver@test.com", new MemberWithdrawRequest("password1"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(notificationRepository.count()).isEqualTo(1);
+        assertThat(notificationRepository.countByRecipientIdAndReadAtIsNull(other.getId())).isEqualTo(1);
     }
 
     @Test

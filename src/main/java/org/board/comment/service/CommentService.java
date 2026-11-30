@@ -15,6 +15,9 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.notification.domain.Notification;
+import org.board.notification.domain.NotificationType;
+import org.board.notification.repository.NotificationRepository;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.repository.CommentReportRepository;
@@ -43,17 +46,19 @@ public class CommentService {
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
     private final WriteRateLimiter writeRateLimiter;
+    private final NotificationRepository notificationRepository;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
-                          WriteRateLimiter writeRateLimiter) {
+                          WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
         this.writeRateLimiter = writeRateLimiter;
+        this.notificationRepository = notificationRepository;
     }
 
     @Transactional
@@ -70,8 +75,24 @@ public class CommentService {
         Comment parent = findParent(post, request.parentId());
         Comment comment = commentRepository.save(new Comment(post, request.content(), member, parent));
         postRepository.addCommentCount(post.getId(), 1); // 글을 잠근 채라 댓글 수가 어긋나지 않는다
+        notify(comment, request.parentId());
         writeRateLimiter.record(WriteRateLimiter.Target.COMMENT, member);
         return CommentResponse.from(comment);
+    }
+
+    /**
+     * 최상위 댓글은 글 작성자에게, 답글은 답한 댓글의 작성자에게 알린다(docs/22). 답글에 단 답글은 최상위 댓글에
+     * 붙지만 알림은 답한 답글의 작성자가 받는다. 자기 글·댓글이거나 받는 사람이 탈퇴했으면 만들지 않는다.
+     * 글을 잠근 채 같은 트랜잭션에서 만들어 글 삭제와 겹쳐도 지워진 글의 알림이 남지 않는다.
+     */
+    private void notify(Comment comment, Long repliedToId) {
+        Member recipient = repliedToId == null ? comment.getPost().getMember()
+                : getComment(repliedToId).getMember(); // findParent가 이미 읽어 추가 조회는 없다
+        if (recipient.getId().equals(comment.getMember().getId()) || recipient.isWithdrawn()) {
+            return;
+        }
+        NotificationType type = repliedToId == null ? NotificationType.COMMENT : NotificationType.REPLY;
+        notificationRepository.save(new Notification(recipient, type, comment));
     }
 
     /** 최상위 댓글을 오래된 순으로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다. */
@@ -141,6 +162,7 @@ public class CommentService {
             comment.markDeleted(); // 답글이 있으면 행은 남기고 표시만 한다(docs/15)
             // 내용이 보이지 않으므로 처리되지 않은 신고도 처리됨으로 바꾼다(docs/17)
             commentReportRepository.dismissPendingByCommentId(id, LocalDateTime.now());
+            notificationRepository.deleteByCommentId(id); // 실제로 지울 때처럼 알림도 지운다(docs/22)
         } else {
             commentRepository.delete(comment);
         }
