@@ -90,7 +90,7 @@ class MemberSuspensionIntegrationTest {
         return mockMvc.perform(post("/api/posts").session(session)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title": "제목", "content": "본문"}
+                        {"board": "FREE", "title": "제목", "content": "본문"}
                         """));
     }
 
@@ -114,7 +114,7 @@ class MemberSuspensionIntegrationTest {
         return mockMvc.perform(put("/api/posts/" + postId).session(session)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title": "수정", "content": "수정 본문"}
+                        {"board": "FREE", "title": "수정", "content": "수정 본문"}
                         """));
     }
 

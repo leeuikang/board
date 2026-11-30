@@ -1,5 +1,6 @@
 package org.board.post.controller;
 
+import org.board.board.dto.BoardResponse;
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.dto.PageResponse;
@@ -29,6 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -48,9 +50,9 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, "제목", "본문", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
     private final PostSummaryResponse summary = new PostSummaryResponse(
-            1L, "제목", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -59,17 +61,70 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("제목"))
-                .andExpect(jsonPath("$.author").value("작성자"));
+                .andExpect(jsonPath("$.author").value("작성자"))
+                .andExpect(jsonPath("$.board.code").value("FREE"))
+                .andExpect(jsonPath("$.board.name").value("자유"));
+    }
+
+    @Test
+    void 작성_본문에_board가_없거나_20자를_넘으면_400이다() throws Exception {
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("board: 게시판은 필수입니다."));
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "%s", "title": "제목", "content": "본문"}
+                                """.formatted("A".repeat(21))))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(postService);
+    }
+
+    @Test
+    void 공지에_일반_회원이_쓰거나_모르는_게시판이면_403_400이다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.ADMIN_ONLY_BOARD)).given(postService)
+                .create("user@test.com", new PostCreateRequest("NOTICE", "제목", "본문"));
+        willThrow(new BusinessException(ErrorCode.INVALID_BOARD)).given(postService)
+                .create("user@test.com", new PostCreateRequest("NONE", "제목", "본문"));
+
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "NOTICE", "title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("관리자만 글을 쓸 수 있는 게시판입니다."));
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "NONE", "title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("board: 없는 게시판입니다."));
+    }
+
+    @Test
+    void 목록의_board_파라미터를_넘기고_모르는_게시판은_400이다() throws Exception {
+        given(postService.findAll("QNA", null, PostSort.LATEST, 0, 10))
+                .willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll("NONE", null, PostSort.LATEST, 0, 10))
+                .willThrow(new BusinessException(ErrorCode.INVALID_BOARD));
+
+        mockMvc.perform(get("/api/posts").param("board", "QNA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].board.code").value("FREE"));
+        mockMvc.perform(get("/api/posts").param("board", "NONE")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts").param("board", "A".repeat(21))).andExpect(status().isBadRequest());
     }
 
     @Test
     void 목록은_200과_본문_없는_페이지를_반환한다() throws Exception {
-        given(postService.findAll(null, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, null, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts"))
                 .andExpect(status().isOk())
@@ -84,7 +139,7 @@ class PostControllerTest {
 
     @Test
     void 키워드로_검색하면_200과_페이지를_반환한다() throws Exception {
-        given(postService.findAll("스프링", PostSort.LATEST, 1, 5)).willReturn(new PageResponse<>(List.of(summary), 1, 5, 6, 2));
+        given(postService.findAll(null, "스프링", PostSort.LATEST, 1, 5)).willReturn(new PageResponse<>(List.of(summary), 1, 5, 6, 2));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
@@ -95,16 +150,16 @@ class PostControllerTest {
 
     @Test
     void sort로_좋아요순_조회수순을_고를_수_있고_기본은_최신순이다() throws Exception {
-        given(postService.findAll(null, PostSort.LIKES, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
-        given(postService.findAll("스프링", PostSort.VIEWS, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, null, PostSort.LIKES, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, "스프링", PostSort.VIEWS, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts").param("sort", "likes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].viewCount").value(7));
         mockMvc.perform(get("/api/posts").param("sort", "views").param("keyword", "스프링"))
                 .andExpect(status().isOk());
-        verify(postService).findAll(null, PostSort.LIKES, 0, 10);
-        verify(postService).findAll("스프링", PostSort.VIEWS, 0, 10);
+        verify(postService).findAll(null, null, PostSort.LIKES, 0, 10);
+        verify(postService).findAll(null, "스프링", PostSort.VIEWS, 0, 10);
     }
 
     @Test
@@ -113,6 +168,19 @@ class PostControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("sort: latest, likes, views, comments 중 하나여야 합니다."));
         mockMvc.perform(get("/api/posts").param("sort", "LIKES")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 수정_본문에_board가_없으면_옮기지_않도록_null로_넘긴다() throws Exception {
+        given(postService.update("user@test.com", 1L, new PostUpdateRequest(null, "새 제목", "새 본문")))
+                .willReturn(response);
+
+        mockMvc.perform(put("/api/posts/1").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "새 제목", "content": "새 본문"}
+                                """))
+                .andExpect(status().isOk());
+        verify(postService).update("user@test.com", 1L, new PostUpdateRequest(null, "새 제목", "새 본문"));
     }
 
     @Test
@@ -126,7 +194,7 @@ class PostControllerTest {
     @Test
     void 키워드가_50자까지는_허용한다() throws Exception {
         String keyword = "가".repeat(50);
-        given(postService.findAll(keyword, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
+        given(postService.findAll(null, keyword, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
 
         mockMvc.perform(get("/api/posts").param("keyword", keyword))
                 .andExpect(status().isOk());
@@ -143,7 +211,7 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_검색할_수_있다() throws Exception {
-        given(postService.findAll("스프링", PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, "스프링", PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts").param("keyword", "스프링"))
                 .andExpect(status().isOk());
@@ -165,7 +233,7 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1));
@@ -178,11 +246,11 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "새 제목", "content": "새 본문", "author": "다른사람"}
+                                {"board": "FREE", "title": "새 제목", "content": "새 본문", "author": "다른사람"}
                                 """))
                 .andExpect(status().isOk());
 
-        verify(postService).update("user@test.com", 1L, new PostUpdateRequest("새 제목", "새 본문"));
+        verify(postService).update("user@test.com", 1L, new PostUpdateRequest("FREE", "새 제목", "새 본문"));
     }
 
     @Test
@@ -219,7 +287,7 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/99")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isNotFound());
     }
@@ -229,7 +297,7 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": " ", "content": "본문"}
+                                {"board": "FREE", "title": " ", "content": "본문"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -243,7 +311,7 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "%s", "content": "본문"}
+                                {"board": "FREE", "title": "%s", "content": "본문"}
                                 """.formatted(title)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("title: 제목은 100자 이하여야 합니다."));
@@ -256,7 +324,7 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "%s"}
+                                {"board": "FREE", "title": "제목", "content": "%s"}
                                 """.formatted("가".repeat(5000))))
                 .andExpect(status().isCreated());
     }
@@ -266,14 +334,14 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "%s"}
+                                {"board": "FREE", "title": "제목", "content": "%s"}
                                 """.formatted("가".repeat(5001))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "%s"}
+                                {"board": "FREE", "title": "제목", "content": "%s"}
                                 """.formatted("가".repeat(5001))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("content: 본문은 5000자 이하여야 합니다."));
@@ -284,7 +352,7 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": ""}
+                                {"board": "FREE", "title": "제목", "content": ""}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("content: 본문은 필수입니다."));
@@ -341,7 +409,7 @@ class PostControllerTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
@@ -354,7 +422,7 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/posts/1")).andExpect(status().isUnauthorized());
@@ -364,7 +432,7 @@ class PostControllerTest {
     @WithAnonymousUser
     void 로그인_없이_조회는_가능하다() throws Exception {
         given(postService.findById(1L)).willReturn(response);
-        given(postService.findAll(null, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
+        given(postService.findAll(null, null, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/1")).andExpect(status().isOk());
         mockMvc.perform(get("/api/posts")).andExpect(status().isOk());
@@ -378,7 +446,7 @@ class PostControllerTest {
         mockMvc.perform(put("/api/posts/1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))

@@ -66,7 +66,7 @@ class CommentReportIntegrationTest {
         return idOf(mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString());

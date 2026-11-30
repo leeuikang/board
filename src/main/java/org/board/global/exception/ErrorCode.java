@@ -6,6 +6,8 @@ public enum ErrorCode {
 
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+    BOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "게시판을 찾을 수 없습니다."),
+    INVALID_BOARD(HttpStatus.BAD_REQUEST, "board: 없는 게시판입니다."),
     INVALID_PARENT_COMMENT(HttpStatus.BAD_REQUEST, "parentId: 답글을 달 수 없는 댓글입니다. (다른 글의 댓글이거나 삭제된 댓글)"),
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
     ALREADY_DELETED(HttpStatus.NOT_FOUND, "요청한 대상이 이미 삭제되었습니다."),
@@ -20,6 +22,7 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+    ADMIN_ONLY_BOARD(HttpStatus.FORBIDDEN, "관리자만 글을 쓸 수 있는 게시판입니다."),
     CANNOT_DEMOTE_ADMIN(HttpStatus.FORBIDDEN, "관리자는 강등할 수 없습니다."),
     CANNOT_SUSPEND_ADMIN(HttpStatus.FORBIDDEN, "관리자는 정지할 수 없습니다."),
     CANNOT_PROMOTE_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 회원은 관리자로 바꿀 수 없습니다. 먼저 정지를 해제해 주세요."),
@@ -30,6 +33,8 @@ public enum ErrorCode {
     POST_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "글을 너무 자주 작성했습니다. 잠시 후 다시 시도해 주세요."),
     COMMENT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도해 주세요."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
+    DUPLICATE_BOARD(HttpStatus.CONFLICT, "이미 있는 게시판 코드입니다."),
+    BOARD_NOT_EMPTY(HttpStatus.CONFLICT, "글이 있는 게시판은 삭제할 수 없습니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
     ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다.");
 

@@ -1,5 +1,7 @@
 package org.board.member.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
 import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
@@ -42,6 +44,13 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest
 @Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class})
 class MemberServiceTest {
+
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
 
     @TestConfiguration
     static class EncoderConfig {
@@ -214,8 +223,8 @@ class MemberServiceTest {
     void 탈퇴하면_글_댓글은_남고_작성자가_탈퇴한_회원이_되며_본인_좋아요만_지워진다() {
         Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
         Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
-        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver));
-        Post othersPost = postRepository.save(new Post("남의 글", "본문", other));
+        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver, free()));
+        Post othersPost = postRepository.save(new Post("남의 글", "본문", other, free()));
         Comment othersCommentOnMine = commentRepository.save(new Comment(leaversPost, "남의 댓글", other));
         Comment leaversComment = commentRepository.save(new Comment(othersPost, "내 댓글", leaver));
         postLikeRepository.save(new PostLike(othersPost, leaver));
@@ -244,8 +253,8 @@ class MemberServiceTest {
     void 탈퇴하면_본인_스크랩만_지워진다() {
         Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
         Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
-        Post othersPost = postRepository.save(new Post("남의 글", "본문", other));
-        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver));
+        Post othersPost = postRepository.save(new Post("남의 글", "본문", other, free()));
+        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver, free()));
         bookmarkRepository.save(new Bookmark(othersPost, leaver));
         bookmarkRepository.save(new Bookmark(leaversPost, leaver));
         bookmarkRepository.save(new Bookmark(leaversPost, other));
@@ -264,8 +273,8 @@ class MemberServiceTest {
     void 탈퇴하면_받은_알림만_지워지고_내가_행동해_남이_받은_알림은_남는다() {
         Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
         Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
-        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver));
-        Post othersPost = postRepository.save(new Post("남의 글", "본문", other));
+        Post leaversPost = postRepository.save(new Post("내 글", "본문", leaver, free()));
+        Post othersPost = postRepository.save(new Post("남의 글", "본문", other, free()));
         Comment received = commentRepository.save(new Comment(leaversPost, "댓글", other));
         Comment sent = commentRepository.save(new Comment(othersPost, "댓글", leaver));
         notificationRepository.save(new Notification(leaver, NotificationType.COMMENT, received));
@@ -298,7 +307,7 @@ class MemberServiceTest {
     @Test
     void 탈퇴할_때_비밀번호가_틀리면_아무것도_바뀌지_않는다() {
         Member member = memberRepository.save(new Member("a@test.com", encoder.encode("password1"), "닉네임"));
-        Post post = postRepository.save(new Post("글", "본문", member));
+        Post post = postRepository.save(new Post("글", "본문", member, free()));
         postLikeRepository.save(new PostLike(post, member));
         entityManager.flush();
         entityManager.clear();

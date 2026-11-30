@@ -48,7 +48,7 @@ class CredentialsCheckIntegrationTest {
         return mockMvc.perform(post("/api/posts").session(session)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title": "제목", "content": "본문"}
+                        {"board": "FREE", "title": "제목", "content": "본문"}
                         """));
     }
 
@@ -82,7 +82,7 @@ class CredentialsCheckIntegrationTest {
         mockMvc.perform(put("/api/posts/" + newcomersPost).session(phone)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "가로채기", "content": "본문"}
+                                {"board": "FREE", "title": "가로채기", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/posts/" + newcomersPost + "/likes").session(phone))

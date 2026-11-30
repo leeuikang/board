@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import org.board.board.domain.Board;
 import org.board.global.domain.BaseTimeEntity;
 import org.board.member.domain.Member;
 
@@ -28,6 +29,10 @@ public class Post extends BaseTimeEntity {
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "board_id", nullable = false)
+    private Board board; // 글 수정으로 옮길 수 있다(docs/23)
+
     /** 상세 조회할 때마다 DB에서 한 번에 올린다(PostRepository.incrementViewCount). 엔티티로 바꾸지 않는다. */
     @Column(nullable = false)
     private long viewCount;
@@ -43,10 +48,11 @@ public class Post extends BaseTimeEntity {
     protected Post() {
     }
 
-    public Post(String title, String content, Member member) {
+    public Post(String title, String content, Member member, Board board) {
         this.title = title;
         this.content = content;
         this.member = member;
+        this.board = board;
     }
 
     public boolean isWrittenBy(String email) {
@@ -56,6 +62,14 @@ public class Post extends BaseTimeEntity {
     public void update(String title, String content) {
         this.title = title;
         this.content = content;
+    }
+
+    public void moveTo(Board board) {
+        this.board = board;
+    }
+
+    public Board getBoard() {
+        return board;
     }
 
     public Long getId() {

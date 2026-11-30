@@ -1,5 +1,7 @@
 package org.board.comment.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
@@ -29,6 +31,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentServiceTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     static final String EMAIL = "writer@test.com";
     static final String OTHER_EMAIL = "other@test.com";
 
@@ -47,7 +56,7 @@ class CommentServiceTest {
     void setUp() {
         Member writer = memberRepository.save(new Member(EMAIL, "encoded", "작성자"));
         memberRepository.save(new Member(OTHER_EMAIL, "encoded", "다른사람"));
-        postId = postRepository.save(new Post("제목", "본문", writer)).getId();
+        postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();
     }
 
     @Test
@@ -63,7 +72,7 @@ class CommentServiceTest {
     @Test
     void 목록은_해당_게시글의_댓글만_오래된_순으로_반환한다() {
         Member writer = memberRepository.findByEmail(EMAIL).orElseThrow();
-        Long otherPostId = postRepository.save(new Post("다른 글", "본문", writer)).getId();
+        Long otherPostId = postRepository.save(new Post("다른 글", "본문", writer, free())).getId();
         commentService.create(EMAIL, postId, new CommentCreateRequest("첫째", null));
         commentService.create(EMAIL, otherPostId, new CommentCreateRequest("다른 글 댓글", null));
         commentService.create(EMAIL, postId, new CommentCreateRequest("둘째", null));

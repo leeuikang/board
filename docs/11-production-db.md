@@ -71,4 +71,5 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 - 16에서 `V7__comment_count.sql`(글 `comment_count`와 정렬 인덱스, 기존 댓글로 채우기), 17에서 `V8__comment_report.sql`(댓글 신고 테이블, 댓글 FK `ON DELETE CASCADE`), 18에서 `V9__bookmark.sql`(스크랩 테이블, 글 FK `ON DELETE CASCADE`)이 추가되었습니다. 모두 H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
 - 21에서 `V10__member_suspension.sql`(회원 정지 여부·끝 시각(시간대 있는 시각)·사유)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. `V11__withdrawn_email_hash.sql`(정지 중 탈퇴한 회원의 이메일 해시와 인덱스)도 같습니다.
 - 22에서 `V12__notification.sql`(알림 테이블, 글·댓글 FK `ON DELETE CASCADE`, 받는 회원은 교착을 피하려고 FK 없음)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 실제 DB 동시성 테스트에 "받는 회원의 탈퇴(그 글에 좋아요한 상태)와 댓글 작성이 겹쳐도 교착·500이 없다"를 추가할 것.
+- 23에서 `V13__board.sql`(게시판 테이블과 처음 게시판 NOTICE·FREE·QNA, 글 `board_id`(기존 글은 FREE)와 게시판별 정렬 인덱스)이 추가되었습니다. H2에서만 확인했고(`BoardMigrationTest`), PostgreSQL 확인은 위 완료 기준과 함께 합니다. 게시판 공유 잠금(`FOR SHARE`)은 H2에서 `FOR UPDATE`로 바뀌므로 `BoardDeleteConcurrencyPostgresTest`도 이때 확인합니다.
 - 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).

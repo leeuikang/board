@@ -1,5 +1,7 @@
 package org.board.post.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.dto.PageResponse;
@@ -27,6 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Import({BookmarkService.class, JpaAuditingConfig.class})
 class BookmarkServiceTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     static final String EMAIL = "reader@test.com";
     static final String OTHER_EMAIL = "other@test.com";
 
@@ -52,7 +61,7 @@ class BookmarkServiceTest {
     }
 
     private Long post(String title) {
-        return postRepository.save(new Post(title, "본문", writer)).getId();
+        return postRepository.save(new Post(title, "본문", writer, free())).getId();
     }
 
     private ErrorCode errorOf(Runnable action) {
@@ -92,7 +101,7 @@ class BookmarkServiceTest {
 
     @Test
     void 자기_글도_스크랩할_수_있다() {
-        Long own = postRepository.save(new Post("내 글", "본문", reader)).getId();
+        Long own = postRepository.save(new Post("내 글", "본문", reader, free())).getId();
 
         bookmarkService.bookmark(EMAIL, own);
 
@@ -147,7 +156,7 @@ class BookmarkServiceTest {
 
         for (int i = 0; i < 8; i++) {
             Member author = memberRepository.save(new Member("author" + i + "@test.com", "encoded", "작성자" + i));
-            bookmarkService.bookmark(EMAIL, postRepository.save(new Post("글" + i, "본문", author)).getId());
+            bookmarkService.bookmark(EMAIL, postRepository.save(new Post("글" + i, "본문", author, free())).getId());
         }
         long many = listQueryCount(statistics);
 

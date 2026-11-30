@@ -1,5 +1,7 @@
 package org.board.post.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -31,33 +33,48 @@ public class PostService {
     private final PostLikeRepository postLikeRepository;
     private final SecurityEventLogger securityEventLogger;
     private final WriteRateLimiter writeRateLimiter;
+    private final BoardRepository boardRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
-                       WriteRateLimiter writeRateLimiter) {
+                       WriteRateLimiter writeRateLimiter, BoardRepository boardRepository) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
         this.securityEventLogger = securityEventLogger;
         this.writeRateLimiter = writeRateLimiter;
+        this.boardRepository = boardRepository;
     }
 
     @Transactional
     public PostResponse create(String email, PostCreateRequest request) {
         Member member = getMemberForUpdate(email);
+        // 회원 → 게시판 순서로 잠근다(docs/23). 없는 게시판은 요청 값 오류라 정지·권한보다 먼저 400이다
+        Board board = getBoardForShare(request.board());
         member.checkCanWrite(); // 정지 중이면 403(docs/21). 회원 행을 잠근 채라 정지와 겹쳐도 차례로 처리된다
+        checkCanWriteIn(board, member); // 정지 확인 뒤라, 정지된 일반 회원은 공지에도 "정지된 회원" 403이다
         // 회원 행을 잠근 채 확인·기록하므로 같은 회원의 동시 작성도 한도까지만 저장된다(docs/20)
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST, member);
-        Post post = postRepository.save(new Post(request.title(), request.content(), member));
+        Post post = postRepository.save(new Post(request.title(), request.content(), member, board));
         writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
         return PostResponse.from(post);
     }
 
-    public PageResponse<PostSummaryResponse> findAll(String keyword, PostSort sort, int page, int size) {
+    /** board가 없거나 비어 있으면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). 없는 게시판은 400. */
+    public PageResponse<PostSummaryResponse> findAll(String boardCode, String keyword, PostSort sort, int page,
+                                                     int size) {
         PageRequest pageable = PageRequest.of(page, size, sort.toSort());
-        Page<Post> posts = (keyword == null || keyword.isBlank())
-                ? postRepository.findAll(pageable)
-                : postRepository.search(escapeLike(keyword.strip()), pageable);
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+        Page<Post> posts;
+        if (boardCode == null || boardCode.isBlank()) { // keyword처럼 빈 값(board=)은 조건 없음
+            posts = hasKeyword ? postRepository.search(escapeLike(keyword.strip()), pageable)
+                    : postRepository.findByBoardAdminOnlyFalse(pageable);
+        } else {
+            Long boardId = boardRepository.findByCode(boardCode)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD)).getId();
+            posts = hasKeyword ? postRepository.searchInBoard(boardId, escapeLike(keyword.strip()), pageable)
+                    : postRepository.findByBoardId(boardId, pageable);
+        }
         return toPageResponse(posts);
     }
 
@@ -91,6 +108,14 @@ public class PostService {
     public PostResponse update(String email, Long id, PostUpdateRequest request) {
         Post post = getOwnedPost(email, id);
         post.getMember().checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
+        // 빼거나 비우면(목록의 board=와 같게) 옮기지 않는다
+        if (request.board() != null && !request.board().isBlank()
+                && !request.board().equals(post.getBoard().getCode())) {
+            // 글 → 게시판 순서. 게시판을 먼저 잠그고 글을 잠그는 경로는 없다(docs/23)
+            Board target = getBoardForShare(request.board());
+            checkCanWriteIn(target, post.getMember()); // 옮길 게시판 기준. 공지로는 관리자만 옮긴다
+            post.moveTo(target);
+        }
         post.update(request.title(), request.content());
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return PostResponse.from(post);
@@ -149,6 +174,19 @@ public class PostService {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return post;
+    }
+
+    /** 글 작성·이동할 게시판. 공유 잠금으로 게시판 수정·삭제와 겹치지 않게 한다. 없는 게시판은 400(요청 값 오류). */
+    private Board getBoardForShare(String code) {
+        return boardRepository.findByCodeForShare(code)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD));
+    }
+
+    /** 관리자만 쓰는 게시판(공지)이면 관리자인지 DB의 현재 역할로 본다(docs/13). */
+    private static void checkCanWriteIn(Board board, Member member) {
+        if (board.isAdminOnly() && !member.isAdmin()) {
+            throw new BusinessException(ErrorCode.ADMIN_ONLY_BOARD);
+        }
     }
 
     private Post getPostForUpdate(Long id) {

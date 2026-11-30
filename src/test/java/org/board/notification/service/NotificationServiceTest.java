@@ -1,5 +1,7 @@
 package org.board.notification.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
@@ -35,6 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
         JpaAuditingConfig.class})
 class NotificationServiceTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     static final String WRITER = "writer@test.com";
     static final String OTHER = "other@test.com";
     static final String THIRD = "third@test.com";
@@ -60,7 +69,7 @@ class NotificationServiceTest {
         writer = memberRepository.save(new Member(WRITER, "encoded", "작성자"));
         memberRepository.save(new Member(OTHER, "encoded", "다른사람"));
         memberRepository.save(new Member(THIRD, "encoded", "세번째"));
-        postId = postRepository.save(new Post("제목", "본문", writer)).getId();
+        postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();
     }
 
     private CommentResponse comment(String email, Long parentId) {

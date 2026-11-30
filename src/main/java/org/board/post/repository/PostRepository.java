@@ -15,12 +15,19 @@ import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
-    @Override
-    @EntityGraph(attributePaths = "member")
-    Page<Post> findAll(Pageable pageable);
+    /** 한 게시판의 글(docs/23). */
+    @EntityGraph(attributePaths = {"member", "board"})
+    Page<Post> findByBoardId(Long boardId, Pageable pageable);
 
-    @EntityGraph(attributePaths = "member")
+    /** board 없이 조회한 전체 목록. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
+    @EntityGraph(attributePaths = {"member", "board"})
+    Page<Post> findByBoardAdminOnlyFalse(Pageable pageable);
+
+    /** 내 글은 게시판과 무관하게 모두. */
+    @EntityGraph(attributePaths = {"member", "board"})
     Page<Post> findByMemberEmail(String email, Pageable pageable);
+
+    boolean existsByBoardId(Long boardId);
 
     /**
      * 글 행을 잠그고 읽는다. 삭제·좋아요·댓글 작성처럼 글에 딸린 데이터를 바꾸는 요청을 글 단위로 줄 세워
@@ -54,12 +61,24 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     /**
      * 제목 또는 본문에 keyword가 포함된 글. 대소문자 무시, 와일드카드는 '!'로 이스케이프해서 넘긴다.
      * 본문은 text 컬럼이다. H2에서 text는 CLOB이라 lower()에 바로 넣을 수 없어 문자열로 cast한다.
+     * 한 게시판 안에서 찾는다(docs/23).
      */
-    @EntityGraph(attributePaths = "member")
+    @EntityGraph(attributePaths = {"member", "board"})
     @Query("""
             select p from Post p
-            where lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
-               or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!'
+            where p.board.id = :boardId
+              and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
+            """)
+    Page<Post> searchInBoard(@Param("boardId") Long boardId, @Param("keyword") String keyword, Pageable pageable);
+
+    /** searchInBoard와 같은 조건으로 전체 목록에서 찾는다. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
+    @EntityGraph(attributePaths = {"member", "board"})
+    @Query("""
+            select p from Post p
+            where p.board.adminOnly = false
+              and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
+                   or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
             """)
     Page<Post> search(@Param("keyword") String keyword, Pageable pageable);
 }

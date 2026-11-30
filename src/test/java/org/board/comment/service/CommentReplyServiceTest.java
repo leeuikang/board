@@ -1,5 +1,7 @@
 package org.board.comment.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
@@ -34,6 +36,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentReplyServiceTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     static final String EMAIL = "writer@test.com";
     static final String OTHER_EMAIL = "other@test.com";
     static final String ADMIN_EMAIL = "admin@test.com";
@@ -58,7 +67,7 @@ class CommentReplyServiceTest {
         Member admin = new Member(ADMIN_EMAIL, "encoded", "관리자");
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
-        postId = postRepository.save(new Post("제목", "본문", writer)).getId();
+        postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();
     }
 
     private CommentResponse comment(String email, Long targetPostId, String content, Long parentId) {
@@ -129,7 +138,7 @@ class CommentReplyServiceTest {
     @Test
     void 다른_글의_댓글을_부모로_지정하면_400이고_없는_부모는_404다() {
         Member writer = memberRepository.findByEmail(EMAIL).orElseThrow();
-        Long otherPostId = postRepository.save(new Post("다른 글", "본문", writer)).getId();
+        Long otherPostId = postRepository.save(new Post("다른 글", "본문", writer, free())).getId();
         CommentResponse foreign = comment(EMAIL, otherPostId, "다른 글 댓글", null);
 
         assertThat(errorOf(() -> comment(EMAIL, postId, "답글", foreign.id())))

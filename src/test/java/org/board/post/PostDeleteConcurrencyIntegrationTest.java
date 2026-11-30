@@ -67,7 +67,7 @@ class PostDeleteConcurrencyIntegrationTest {
         String body = mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -153,7 +153,7 @@ class PostDeleteConcurrencyIntegrationTest {
                         () -> mockMvc.perform(put("/api/posts/" + postId).session(writer)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content("""
-                                                {"title": "수정", "content": "수정"}
+                                                {"board": "FREE", "title": "수정", "content": "수정"}
                                                 """))
                                 .andReturn().getResponse().getStatus(),
                         () -> mockMvc.perform(put("/api/comments/" + editedComment).session(commenter)

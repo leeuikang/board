@@ -1,5 +1,6 @@
 package org.board.post.controller;
 
+import org.board.board.dto.BoardResponse;
 import org.board.comment.service.CommentService;
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.config.SecurityConfig;
@@ -82,7 +83,7 @@ class BookmarkControllerTest {
     void 내_스크랩_목록은_200과_스크랩한_시각을_담은_페이지다() throws Exception {
         LocalDateTime at = LocalDateTime.of(2026, 11, 26, 10, 0);
         BookmarkedPostResponse row = new BookmarkedPostResponse(
-                1L, "제목", "작성자", 3, 2, 7, at, at, at.plusHours(1));
+                1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 3, 2, 7, at, at, at.plusHours(1));
         given(bookmarkService.findMine("user@test.com", 1, 5)).willReturn(new PageResponse<>(List.of(row), 1, 5, 6, 2));
 
         mockMvc.perform(get("/api/members/me/bookmarks").param("page", "1").param("size", "5"))
