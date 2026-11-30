@@ -11,6 +11,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
@@ -28,6 +30,22 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Page<Post> findByMemberEmail(String email, Pageable pageable);
 
     boolean existsByBoardId(Long boardId);
+
+    /** 고정 공지(docs/24). 게시판과 무관하게 고정된 글. 정렬·개수는 Pageable로 준다. */
+    @EntityGraph(attributePaths = {"member", "board"})
+    List<Post> findByPinnedAtIsNotNull(Pageable pageable);
+
+    /**
+     * 고정·해제(docs/24). 글을 잠근 뒤 부른다. 일괄 갱신이라 updatedAt(글 수정 시각)은 바뀌지 않는다.
+     * 이미 고정됐거나(고정) 고정되지 않았으면(해제) 바뀌는 행이 없어 0이다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Post p set p.pinnedAt = :now where p.id = :id and p.pinnedAt is null")
+    int pin(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Post p set p.pinnedAt = null where p.id = :id and p.pinnedAt is not null")
+    int unpin(@Param("id") Long id);
 
     /**
      * 글 행을 잠그고 읽는다. 삭제·좋아요·댓글 작성처럼 글에 딸린 데이터를 바꾸는 요청을 글 단위로 줄 세워

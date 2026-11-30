@@ -61,7 +61,7 @@
 - 신고 사유·기각 후 재신고·댓글 신고 제외·자동 숨김 제외는 위 제안대로. (17 이후) 댓글 신고는 17에서 추가했습니다.
 - 신고 설명은 앞뒤 공백을 지우고, 비어 있으면 저장하지 않는다(null).
 - 신고 목록 응답: `{postId, title, author, reportCount, reasonCounts: {SPAM, ABUSE, ILLEGAL, ETC}, lastReportedAt}`. 사유별 수는 0도 포함한다. 페이지는 다른 목록처럼 `size`(1–100, 기본 10)를 받는다.
-- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다.
+- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다. (24 이후) 글 고정 `POST_PINNED`·해제 `POST_UNPINNED`(adminId·postId, 실제로 바뀐 경우만).
 - 코드는 `report/` 패키지(신고 도메인·관리자 신고 API)와 `member/`(역할, 역할 변경 API)에 둔다. 스키마는 `V4__admin_report.sql`.
 
 ## 완료 기준

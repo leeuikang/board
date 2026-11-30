@@ -12,6 +12,8 @@ import org.board.board.domain.Board;
 import org.board.global.domain.BaseTimeEntity;
 import org.board.member.domain.Member;
 
+import java.time.LocalDateTime;
+
 @Entity
 public class Post extends BaseTimeEntity {
 
@@ -44,6 +46,9 @@ public class Post extends BaseTimeEntity {
     /** 댓글·답글 작성·삭제 때 글을 잠근 채로 PostRepository에서 바꾼다. 삭제 표시된 댓글은 세지 않는다(docs/16). */
     @Column(nullable = false)
     private long commentCount;
+
+    /** 관리자가 고정한 시각(docs/24). null이면 고정되지 않은 글. PostRepository에서 일괄 갱신으로 바꿔 updatedAt을 건드리지 않는다. */
+    private LocalDateTime pinnedAt;
 
     protected Post() {
     }

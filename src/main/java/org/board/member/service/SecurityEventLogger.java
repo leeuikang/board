@@ -49,6 +49,14 @@ public class SecurityEventLogger {
         log.info("event=ADMIN_DELETE_POST adminId={} postId={} ip={}", adminId, postId, clientIp());
     }
 
+    public void postPinned(Long adminId, Long postId) {
+        log.info("event=POST_PINNED adminId={} postId={} ip={}", adminId, postId, clientIp());
+    }
+
+    public void postUnpinned(Long adminId, Long postId) {
+        log.info("event=POST_UNPINNED adminId={} postId={} ip={}", adminId, postId, clientIp());
+    }
+
     public void adminDeletedComment(Long adminId, Long commentId) {
         log.info("event=ADMIN_DELETE_COMMENT adminId={} commentId={} ip={}", adminId, commentId, clientIp());
     }

@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.List;
 
 @Tag(name = "게시글")
 @RestController
@@ -59,6 +60,15 @@ public class PostController {
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
         return postService.findAll(board, keyword, PostSort.from(sort), page, size);
+    }
+
+    @Operation(summary = "고정 공지 (관리자가 고정한 글, 고정한 시각 최신순)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @GetMapping("/notices")
+    public List<PostSummaryResponse> findNotices(
+            @RequestParam(defaultValue = "3") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 10, message = "10 이하여야 합니다.") int size) {
+        return postService.findNotices(size);
     }
 
     @Operation(summary = "게시글 상세 (조회수 1 증가)")
