@@ -10,6 +10,7 @@ Work through exactly ONE step from `docs/`. Never start the following step in th
 
 ## 1. Pick the step
 - Read `docs/00-overview.md`. The target is the first unchecked `- [ ]` item under "진행 순서", unless the user named a specific step.
+- Skip items marked `— 보류` (on hold, e.g. 11 waiting for Docker). Tell the user in one line which held steps you skipped and why. Work on a held step only when the user names it, and first check whether its blocker is gone (for 11: `docker --version` works).
 - Read that step's doc fully. Also read earlier step docs it depends on (e.g. 02–04 use the exception format from 01).
 
 ## 2. Clarify before coding
