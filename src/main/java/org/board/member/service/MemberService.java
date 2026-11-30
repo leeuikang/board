@@ -14,6 +14,7 @@ import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
+import org.board.notification.repository.NotificationRepository;
 import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
@@ -37,6 +38,7 @@ public class MemberService {
     private final PostRepository postRepository;
     private final PostLikeRepository postLikeRepository;
     private final BookmarkRepository bookmarkRepository;
+    private final NotificationRepository notificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -44,13 +46,14 @@ public class MemberService {
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
-                         PasswordEncoder passwordEncoder,
+                         NotificationRepository notificationRepository, PasswordEncoder passwordEncoder,
                          LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
                          SecurityEventLogger securityEventLogger) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
         this.bookmarkRepository = bookmarkRepository;
+        this.notificationRepository = notificationRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -119,6 +122,7 @@ public class MemberService {
         postLikeRepository.deleteByMemberId(member.getId());
         // 스크랩은 수를 두지 않으므로 글을 잠글 필요가 없다. 회원을 잠갔으므로 새 스크랩도 생기지 않는다(docs/18).
         bookmarkRepository.deleteByMemberId(member.getId());
+        notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());

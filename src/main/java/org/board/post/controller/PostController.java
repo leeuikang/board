@@ -46,17 +46,19 @@ public class PostController {
         return postService.create(principal.getName(), request);
     }
 
-    @Operation(summary = "게시글 목록·검색 (sort: latest, likes, views, comments)")
+    @Operation(summary = "게시글 목록·검색 (sort: latest, likes, views, comments)",
+            description = "board(게시판 코드)를 빼면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping
     public PageResponse<PostSummaryResponse> findAll(
+            @RequestParam(required = false) @Size(max = 20, message = "20자 이하여야 합니다.") String board,
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
             @RequestParam(defaultValue = "latest") String sort,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return postService.findAll(keyword, PostSort.from(sort), page, size);
+        return postService.findAll(board, keyword, PostSort.from(sort), page, size);
     }
 
     @Operation(summary = "게시글 상세 (조회수 1 증가)")
@@ -66,7 +68,7 @@ public class PostController {
         return postService.findById(id);
     }
 
-    @Operation(summary = "게시글 수정 (본인만)")
+    @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김)")
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {

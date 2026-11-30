@@ -63,7 +63,7 @@ class AdminReportIntegrationTest {
         return idOf(mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "신고될 글", "content": "본문"}
+                                {"board": "FREE", "title": "신고될 글", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString());
@@ -174,7 +174,7 @@ class AdminReportIntegrationTest {
         mockMvc.perform(put("/api/posts/" + postId).session(admin)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "바꿈", "content": "바꿈"}
+                                {"board": "FREE", "title": "바꿈", "content": "바꿈"}
                                 """))
                 .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/comments/" + commentId).session(admin)

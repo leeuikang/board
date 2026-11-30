@@ -1,5 +1,7 @@
 package org.board.report.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
 import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
@@ -33,6 +35,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Import({ReportService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentReportServiceTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     static final String WRITER = "writer@test.com";
     static final String REPORTER = "reporter@test.com";
     static final String REPORTER2 = "reporter2@test.com";
@@ -64,7 +73,7 @@ class CommentReportServiceTest {
         Member admin = new Member(ADMIN, "encoded", "관리자");
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
-        post = postRepository.save(new Post("제목", "본문", writer));
+        post = postRepository.save(new Post("제목", "본문", writer, free()));
     }
 
     private Long comment(String content) {

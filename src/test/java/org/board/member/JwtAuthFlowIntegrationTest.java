@@ -85,7 +85,7 @@ class JwtAuthFlowIntegrationTest {
         String created = mockMvc.perform(post("/api/posts").header(HttpHeaders.AUTHORIZATION, bearer(owner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.author").value("주인"))
@@ -104,7 +104,7 @@ class JwtAuthFlowIntegrationTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("로그인이 필요합니다."));

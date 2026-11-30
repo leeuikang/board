@@ -1,5 +1,7 @@
 package org.board.report.service;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
@@ -29,6 +31,13 @@ import static org.assertj.core.api.Assertions.tuple;
 @DataJpaTest
 @Import({ReportService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
 class ReportServiceTest {
+
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
 
     static final String WRITER = "writer@test.com";
     static final String REPORTER = "reporter@test.com";
@@ -60,7 +69,7 @@ class ReportServiceTest {
     }
 
     private Long createPost(String title) {
-        return postRepository.save(new Post(title, "본문", writer)).getId();
+        return postRepository.save(new Post(title, "본문", writer, free())).getId();
     }
 
     private static ReportCreateRequest spam() {

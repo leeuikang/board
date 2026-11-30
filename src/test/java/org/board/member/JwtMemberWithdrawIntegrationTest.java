@@ -63,7 +63,7 @@ class JwtMemberWithdrawIntegrationTest {
         mockMvc.perform(post("/api/posts").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated());
 
@@ -117,7 +117,7 @@ class JwtMemberWithdrawIntegrationTest {
         mockMvc.perform(post("/api/posts").header(HttpHeaders.AUTHORIZATION, issuedBeforeSignUp)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized());
 

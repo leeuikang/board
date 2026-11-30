@@ -18,7 +18,7 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
     int deleteByPostIdAndMemberId(@Param("postId") Long postId, @Param("memberId") Long memberId);
 
     /** 내 스크랩 목록. 글과 글 작성자를 함께 읽어 글마다 따로 조회하지 않는다. */
-    @EntityGraph(attributePaths = {"post", "post.member"})
+    @EntityGraph(attributePaths = {"post", "post.member", "post.board"})
     Page<Bookmark> findByMemberId(Long memberId, Pageable pageable);
 
     /** 탈퇴용. 영속성 컨텍스트를 비우지 않는다: 호출한 쪽이 이미 읽어 둔 회원 엔티티를 이어서 수정하기 때문. */

@@ -1,5 +1,7 @@
 package org.board.post;
 
+import org.board.board.domain.Board;
+import org.board.board.repository.BoardRepository;
 import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
 import org.board.member.domain.Member;
@@ -30,6 +32,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers(disabledWithoutDocker = true)
 class PostPostgresTest {
 
+    @Autowired
+    BoardRepository boardRepository;
+
+    private Board free() {
+        return boardRepository.findByCode("FREE").orElseThrow();
+    }
+
     @Container
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
@@ -54,11 +63,11 @@ class PostPostgresTest {
 
     private Post savePost(String email, String title, String content) {
         Member member = memberRepository.save(new Member(email, "pw", "회원"));
-        return postRepository.save(new Post(title, content, member));
+        return postRepository.save(new Post(title, content, member, free()));
     }
 
     private long searchCount(String keyword) {
-        return postService.findAll(keyword, PostSort.LATEST, 0, 10).totalElements();
+        return postService.findAll(null, keyword, PostSort.LATEST, 0, 10).totalElements();
     }
 
     @Test

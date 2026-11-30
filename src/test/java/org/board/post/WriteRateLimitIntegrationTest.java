@@ -61,7 +61,7 @@ class WriteRateLimitIntegrationTest {
         return mockMvc.perform(post("/api/posts").session(session)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"title": "제목", "content": "본문"}
+                        {"board": "FREE", "title": "제목", "content": "본문"}
                         """));
     }
 
@@ -176,7 +176,7 @@ class WriteRateLimitIntegrationTest {
         mockMvc.perform(put("/api/posts/" + postId).session(writer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "수정", "content": "수정 본문"}
+                                {"board": "FREE", "title": "수정", "content": "수정 본문"}
                                 """))
                 .andExpect(status().isOk());
         mockMvc.perform(put("/api/comments/" + commentId).session(writer)
@@ -206,7 +206,7 @@ class WriteRateLimitIntegrationTest {
             mockMvc.perform(post("/api/posts").session(writer)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"title": "", "content": "본문"}
+                                    {"board": "FREE", "title": "", "content": "본문"}
                                     """))
                     .andExpect(status().isBadRequest());
             writeComment(writer, 999_999, "없는 글").andExpect(status().isNotFound());

@@ -1,0 +1,92 @@
+package org.board.notification.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.ConstraintMode;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import org.board.comment.domain.Comment;
+import org.board.global.domain.BaseTimeEntity;
+import org.board.member.domain.Member;
+import org.board.post.domain.Post;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
+import java.time.LocalDateTime;
+
+/** 알림(docs/22). 내용은 담지 않고 글·댓글을 가리킨다. */
+@Entity
+public class Notification extends BaseTimeEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    // FK 없음(V12): FK 확인이 받는 회원 행을 잠가 탈퇴와 교착할 수 있다. 회원 행은 탈퇴해도 지워지지 않는다
+    @JoinColumn(name = "recipient_id", nullable = false, foreignKey = @ForeignKey(ConstraintMode.NO_CONSTRAINT))
+    private Member recipient;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private NotificationType type;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "post_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE) // 글을 지우면 DB가 함께 지운다
+    private Post post;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "comment_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE) // 댓글을 지우면 DB가 함께 지운다
+    private Comment comment;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "actor_id", nullable = false)
+    private Member actor;
+
+    private LocalDateTime readAt; // null이면 안 읽음
+
+    protected Notification() {
+    }
+
+    /** 댓글을 쓴 회원이 행동한 회원이다. */
+    public Notification(Member recipient, NotificationType type, Comment comment) {
+        this.recipient = recipient;
+        this.type = type;
+        this.post = comment.getPost();
+        this.comment = comment;
+        this.actor = comment.getMember();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public NotificationType getType() {
+        return type;
+    }
+
+    public Post getPost() {
+        return post;
+    }
+
+    public Comment getComment() {
+        return comment;
+    }
+
+    public Member getActor() {
+        return actor;
+    }
+
+    public boolean isRead() {
+        return readAt != null;
+    }
+}

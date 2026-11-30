@@ -1,6 +1,7 @@
 package org.board.post;
 
 import org.board.comment.repository.CommentRepository;
+import org.board.notification.repository.NotificationRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,9 @@ class PostDeleteConcurrencyIntegrationTest {
     @Autowired
     PostLikeRepository postLikeRepository;
 
+    @Autowired
+    NotificationRepository notificationRepository;
+
     private MockHttpSession signUpAndLogin(String email) throws Exception {
         mockMvc.perform(post("/api/members")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -63,7 +67,7 @@ class PostDeleteConcurrencyIntegrationTest {
         String body = mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -115,6 +119,8 @@ class PostDeleteConcurrencyIntegrationTest {
                 mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
                 assertThat(commentRepository.findAll()).noneMatch(c -> c.getPost().getId().equals(postId));
                 assertThat(postLikeRepository.findAll()).noneMatch(l -> l.getPost().getId().equals(postId));
+                // 댓글과 같은 트랜잭션에서 만든 알림도 남지 않는다(docs/22)
+                assertThat(notificationRepository.findAll()).noneMatch(n -> n.getPost().getId().equals(postId));
             }
         } finally {
             executor.shutdownNow();
@@ -147,7 +153,7 @@ class PostDeleteConcurrencyIntegrationTest {
                         () -> mockMvc.perform(put("/api/posts/" + postId).session(writer)
                                         .contentType(MediaType.APPLICATION_JSON)
                                         .content("""
-                                                {"title": "수정", "content": "수정"}
+                                                {"board": "FREE", "title": "수정", "content": "수정"}
                                                 """))
                                 .andReturn().getResponse().getStatus(),
                         () -> mockMvc.perform(put("/api/comments/" + editedComment).session(commenter)

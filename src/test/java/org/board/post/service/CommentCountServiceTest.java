@@ -56,7 +56,7 @@ class CommentCountServiceTest {
     }
 
     private long postWith(String title) {
-        return postService.create(EMAIL, new PostCreateRequest(title, "본문")).id();
+        return postService.create(EMAIL, new PostCreateRequest("FREE", title, "본문")).id();
     }
 
     private CommentResponse comment(long postId, Long parentId) {
@@ -72,13 +72,13 @@ class CommentCountServiceTest {
     private List<String> titles(PostSort sort, String keyword) {
         entityManager.flush();
         entityManager.clear();
-        return postService.findAll(keyword, sort, 0, 10).content().stream()
+        return postService.findAll(null, keyword, sort, 0, 10).content().stream()
                 .map(PostSummaryResponse::title).toList();
     }
 
     @Test
     void 새_글의_댓글_수는_0이고_댓글과_답글을_달면_함께_센다() {
-        PostResponse created = postService.create(EMAIL, new PostCreateRequest("제목", "본문"));
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
         assertThat(created.commentCount()).isZero();
 
         CommentResponse top = comment(created.id(), null);
@@ -138,8 +138,8 @@ class CommentCountServiceTest {
         entityManager.flush();
         entityManager.clear();
 
-        PageResponse<PostSummaryResponse> list = postService.findAll(null, PostSort.LATEST, 0, 10);
-        PostResponse updated = postService.update(EMAIL, postId, new PostUpdateRequest("새 제목", "새 본문"));
+        PageResponse<PostSummaryResponse> list = postService.findAll(null, null, PostSort.LATEST, 0, 10);
+        PostResponse updated = postService.update(EMAIL, postId, new PostUpdateRequest(null, "새 제목", "새 본문"));
         PageResponse<PostSummaryResponse> mine = postService.findMine(EMAIL, 0, 10);
 
         assertThat(list.content().get(0).commentCount()).isEqualTo(2);

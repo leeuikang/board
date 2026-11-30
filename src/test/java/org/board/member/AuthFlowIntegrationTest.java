@@ -54,7 +54,7 @@ class AuthFlowIntegrationTest {
         String body = mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -83,7 +83,7 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(put("/api/posts/" + postId).session(other)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "해킹", "content": "해킹"}
+                                {"board": "FREE", "title": "해킹", "content": "해킹"}
                                 """))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/posts/" + postId).session(other))
@@ -107,7 +107,7 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(put("/api/posts/" + postId).session(owner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "새 제목", "content": "새 본문"}
+                                {"board": "FREE", "title": "새 제목", "content": "새 본문"}
                                 """))
                 .andExpect(status().isOk());
         mockMvc.perform(delete("/api/posts/" + postId).session(owner))
@@ -139,7 +139,7 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(post("/api/posts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "제목", "content": "본문"}
+                                {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isUnauthorized());
     }

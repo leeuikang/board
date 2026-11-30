@@ -50,7 +50,7 @@ class PostLikeIntegrationTest {
         String body = mockMvc.perform(post("/api/posts").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title": "%s", "content": "본문"}
+                                {"board": "FREE", "title": "%s", "content": "본문"}
                                 """.formatted(title)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();

@@ -1,5 +1,6 @@
 package org.board.member.controller;
 
+import org.board.board.dto.BoardResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.service.CommentService;
 import org.board.global.config.SecurityConfig;
@@ -44,7 +45,7 @@ class MyActivityControllerTest {
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
-        PostSummaryResponse post = new PostSummaryResponse(1L, "제목", "작성자", 0, 0, 0, LocalDateTime.now(), LocalDateTime.now());
+        PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 0, 0, 0, LocalDateTime.now(), LocalDateTime.now());
         given(postService.findMine("user@test.com", 0, 10)).willReturn(new PageResponse<>(List.of(post), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/posts"))
