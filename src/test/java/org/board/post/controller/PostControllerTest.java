@@ -171,6 +171,30 @@ class PostControllerTest {
     }
 
     @Test
+    @WithAnonymousUser
+    void 고정_공지는_로그인_없이_200이고_size_기본값은_3이다() throws Exception {
+        given(postService.findNotices(3)).willReturn(List.of(summary));
+        given(postService.findNotices(10)).willReturn(List.of());
+
+        mockMvc.perform(get("/api/posts/notices"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].board.code").value("FREE"));
+        mockMvc.perform(get("/api/posts/notices").param("size", "10")).andExpect(status().isOk());
+        verify(postService).findNotices(3);
+        verify(postService).findNotices(10);
+    }
+
+    @Test
+    void 고정_공지의_size가_1에서_10을_벗어나면_400이다() throws Exception {
+        mockMvc.perform(get("/api/posts/notices").param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts/notices").param("size", "11"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size: 10 이하여야 합니다."));
+        verifyNoInteractions(postService);
+    }
+
+    @Test
     void 수정_본문에_board가_없으면_옮기지_않도록_null로_넘긴다() throws Exception {
         given(postService.update("user@test.com", 1L, new PostUpdateRequest(null, "새 제목", "새 본문")))
                 .willReturn(response);

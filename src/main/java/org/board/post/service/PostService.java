@@ -24,6 +24,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Service
 @Transactional(readOnly = true)
 public class PostService {
@@ -135,6 +138,45 @@ public class PostService {
             securityEventLogger.adminDeletedPost(admin.getId(), id);
         }
         postRepository.delete(post);
+    }
+
+    /** 고정 공지(docs/24): 고정된 글을 고정한 시각 최신순으로 size개. 게시판과 무관하다. */
+    public List<PostSummaryResponse> findNotices(int size) {
+        PageRequest pageable = PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "pinnedAt", "id"));
+        return postRepository.findByPinnedAtIsNotNull(pageable).stream().map(PostSummaryResponse::from).toList();
+    }
+
+    /**
+     * 관리자가 글을 고정한다(docs/24). 이미 고정된 글이면 고정 시각을 그대로 두고 보안 로그도 남기지 않는다(멱등).
+     * 글을 잠가 글 삭제와 겹치지 않게 한다. 삭제가 먼저 끝났으면 404다.
+     */
+    @Transactional
+    public void pin(String adminEmail, Long id) {
+        Member admin = getAdmin(adminEmail);
+        getPostForUpdate(id);
+        if (postRepository.pin(id, LocalDateTime.now()) > 0) {
+            securityEventLogger.postPinned(admin.getId(), id);
+        }
+    }
+
+    /** 고정되지 않은 글이면 아무 일도 하지 않는다(멱등). */
+    @Transactional
+    public void unpin(String adminEmail, Long id) {
+        Member admin = getAdmin(adminEmail);
+        getPostForUpdate(id);
+        if (postRepository.unpin(id) > 0) {
+            securityEventLogger.postUnpinned(admin.getId(), id);
+        }
+    }
+
+    /** 관리자 여부는 DB의 현재 역할로 본다(docs/13). */
+    private Member getAdmin(String email) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        if (!member.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return member;
     }
 
     /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
