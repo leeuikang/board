@@ -73,4 +73,5 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 - 22에서 `V12__notification.sql`(알림 테이블, 글·댓글 FK `ON DELETE CASCADE`, 받는 회원은 교착을 피하려고 FK 없음)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 실제 DB 동시성 테스트에 "받는 회원의 탈퇴(그 글에 좋아요한 상태)와 댓글 작성이 겹쳐도 교착·500이 없다"를 추가할 것.
 - 23에서 `V13__board.sql`(게시판 테이블과 처음 게시판 NOTICE·FREE·QNA, 글 `board_id`(기존 글은 FREE)와 게시판별 정렬 인덱스)이 추가되었습니다. H2에서만 확인했고(`BoardMigrationTest`), PostgreSQL 확인은 위 완료 기준과 함께 합니다. 게시판 공유 잠금(`FOR SHARE`)은 H2에서 `FOR UPDATE`로 바뀌므로 `BoardDeleteConcurrencyPostgresTest`도 이때 확인합니다.
 - 24에서 `V14__post_pinned.sql`(글 `pinned_at`(고정한 시각, null이면 고정 아님)과 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 고정·해제와 글 삭제가 겹치는 경우(`PostPinConcurrencyIntegrationTest`)도 이때 실제 DB에서 확인합니다.
+- 25에서 `V15__notification_read_at_index.sql`(알림 `read_at` 인덱스, 오래된 알림 정리용)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
 - 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).

@@ -42,6 +42,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("delete from Notification n where n.comment.id = :commentId")
     void deleteByCommentId(@Param("commentId") Long commentId);
 
+    /** 오래된 알림 정리(docs/25). 기준 시각 전에 읽은 알림을 한 번에 지운다. 안 읽은 알림(read_at null)은 남는다. */
+    @Modifying
+    @Query("delete from Notification n where n.readAt < :cutoff")
+    int deleteReadBefore(@Param("cutoff") LocalDateTime cutoff);
+
     /** 탈퇴용. 영속성 컨텍스트를 비우지 않는다: 호출한 쪽이 이미 읽어 둔 회원 엔티티를 이어서 수정하기 때문. */
     @Modifying(flushAutomatically = true)
     @Query("delete from Notification n where n.recipient.id = :recipientId")
