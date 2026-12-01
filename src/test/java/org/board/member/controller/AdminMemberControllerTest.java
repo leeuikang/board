@@ -2,11 +2,13 @@ package org.board.member.controller;
 
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.config.SecurityConfig;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Role;
 import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.RoleChangeRequest;
+import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.service.MemberService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +21,18 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Instant;
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -164,6 +172,70 @@ class AdminMemberControllerTest {
         changeRole("""
                 {"email": "user@test.com", "role": "ADMIN"}
                 """).andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
+    void 정지_회원_목록은_200과_페이지다() throws Exception {
+        Instant until = Instant.parse("2026-12-08T10:00:00Z");
+        Instant at = Instant.parse("2026-12-01T10:00:00Z");
+        given(memberService.findSuspended("admin@test.com", "spam", 1, 5)).willReturn(new PageResponse<>(
+                List.of(new SuspendedMemberResponse(3L, "user@test.com", "회원", until, "도배", at, 1L),
+                        new SuspendedMemberResponse(4L, "perm@test.com", "영구", null, "광고", at, 1L)),
+                1, 5, 7, 2));
+
+        mockMvc.perform(get("/api/admin/members/suspended")
+                        .param("q", "spam").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(3))
+                .andExpect(jsonPath("$.content[0].email").value("user@test.com"))
+                .andExpect(jsonPath("$.content[0].nickname").value("회원"))
+                .andExpect(jsonPath("$.content[0].suspendedUntil").value("2026-12-08T10:00:00Z"))
+                .andExpect(jsonPath("$.content[0].suspensionReason").value("도배"))
+                .andExpect(jsonPath("$.content[0].suspendedAt").value("2026-12-01T10:00:00Z"))
+                .andExpect(jsonPath("$.content[0].suspendedById").value(1))
+                .andExpect(jsonPath("$.content[1].suspendedUntil").doesNotExist())
+                .andExpect(jsonPath("$.totalElements").value(7));
+    }
+
+    @Test
+    void 정지_회원_목록의_기본값은_첫_페이지_10개이고_q는_없다() throws Exception {
+        given(memberService.findSuspended(anyString(), any(), anyInt(), anyInt()))
+                .willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
+
+        mockMvc.perform(get("/api/admin/members/suspended")).andExpect(status().isOk());
+
+        verify(memberService).findSuspended("admin@test.com", null, 0, 10);
+    }
+
+    @Test
+    void 정지_회원_목록의_페이지_값이나_q가_범위를_벗어나면_400이다() throws Exception {
+        mockMvc.perform(get("/api/admin/members/suspended").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("page: 0 이상이어야 합니다."));
+        mockMvc.perform(get("/api/admin/members/suspended").param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/admin/members/suspended").param("size", "101")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/admin/members/suspended").param("page", "abc")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/admin/members/suspended").param("q", "가".repeat(101)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("q: 100자 이하여야 합니다."));
+
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
+    void 정지_회원_목록은_관리자가_아니면_403이다() throws Exception {
+        given(memberService.findSuspended(anyString(), any(), anyInt(), anyInt()))
+                .willThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(get("/api/admin/members/suspended")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인하지_않으면_정지_회원_목록도_401이다() throws Exception {
+        mockMvc.perform(get("/api/admin/members/suspended")).andExpect(status().isUnauthorized());
 
         verifyNoInteractions(memberService);
     }

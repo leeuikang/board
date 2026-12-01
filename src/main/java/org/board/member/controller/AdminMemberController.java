@@ -4,13 +4,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.board.global.dto.PageResponse;
 import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.RoleChangeRequest;
+import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.service.MemberService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,6 +49,19 @@ public class AdminMemberController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void suspend(Principal principal, @Valid @RequestBody MemberSuspendRequest request) {
         memberService.suspend(principal.getName(), request);
+    }
+
+    @Operation(summary = "정지 회원 목록 (관리자)",
+            description = "지금 정지 중인 회원. 끝 시각이 빠른 순, 영구 정지(suspendedUntil null)는 맨 뒤. q로 이메일·닉네임 부분 일치 검색.")
+    @GetMapping("/suspended")
+    public PageResponse<SuspendedMemberResponse> findSuspended(
+            Principal principal,
+            @RequestParam(required = false) @Size(max = 100, message = "100자 이하여야 합니다.") String q,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return memberService.findSuspended(principal.getName(), q, page, size);
     }
 
     @Operation(summary = "정지 해제 (관리자)")
