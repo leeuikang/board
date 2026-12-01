@@ -44,7 +44,7 @@ class NotificationControllerTest {
 
     @Test
     void 내_알림_목록은_200이고_알림_항목을_담는다() throws Exception {
-        NotificationResponse row = new NotificationResponse(5L, NotificationType.REPLY, 1L, 2L, "닉네임",
+        NotificationResponse row = new NotificationResponse(5L, NotificationType.REPLY, 1L, 2L, "닉네임", 9L,
                 LocalDateTime.now(), false);
         given(notificationService.findMine("user@test.com", 0, 10))
                 .willReturn(new PageResponse<>(List.of(row), 0, 10, 1, 1));
@@ -56,6 +56,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.content[0].postId").value(1))
                 .andExpect(jsonPath("$.content[0].commentId").value(2))
                 .andExpect(jsonPath("$.content[0].actor").value("닉네임"))
+                .andExpect(jsonPath("$.content[0].actorId").value(9))
                 .andExpect(jsonPath("$.content[0].createdAt").exists())
                 .andExpect(jsonPath("$.content[0].read").value(false))
                 .andExpect(jsonPath("$.totalElements").value(1));

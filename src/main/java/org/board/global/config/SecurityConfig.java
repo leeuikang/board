@@ -49,6 +49,8 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/boards"),
+            // 회원 글 목록(docs/27). 숫자 id만: /api/members/me/posts(내 글)는 로그인이 필요하다
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/members/{id:\\d+}/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"),
             // API 문서(docs/19). prod 프로필에서는 꺼져 있어 404다
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/v3/api-docs/**"),

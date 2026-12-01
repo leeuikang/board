@@ -12,6 +12,7 @@ import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.domain.PostSort;
+import org.board.post.dto.MemberPostsResponse;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostSummaryResponse;
@@ -84,6 +85,21 @@ public class PostService {
     public PageResponse<PostSummaryResponse> findMine(String email, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return toPageResponse(postRepository.findByMemberEmail(email, pageable));
+    }
+
+    /**
+     * 회원 글 목록(docs/27). 로그인 없이 부를 수 있다. 게시판과 무관하게 모두(공지 포함), 최신순.
+     * 없는 회원은 404, 탈퇴한 회원도 404(탈퇴한 회원입니다)다.
+     */
+    public MemberPostsResponse findByMember(Long memberId, int page, int size) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        if (member.isWithdrawn()) {
+            throw new BusinessException(ErrorCode.MEMBER_WITHDRAWN);
+        }
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return new MemberPostsResponse(member.getNickname(),
+                toPageResponse(postRepository.findByMemberId(memberId, pageable)));
     }
 
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts) {

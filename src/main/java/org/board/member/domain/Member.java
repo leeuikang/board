@@ -118,6 +118,11 @@ public class Member extends BaseTimeEntity {
         return withdrawnAt != null;
     }
 
+    /** 글·댓글·알림 응답의 작성자·행동한 회원 id(docs/27). 탈퇴했으면 null: 탈퇴한 회원의 글을 id로 묶어 볼 수 없게 한다. */
+    public Long getIdUnlessWithdrawn() {
+        return isWithdrawn() ? null : id;
+    }
+
     public Role getRole() {
         return role;
     }

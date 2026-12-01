@@ -29,6 +29,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @EntityGraph(attributePaths = {"member", "board"})
     Page<Post> findByMemberEmail(String email, Pageable pageable);
 
+    /** 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). */
+    @EntityGraph(attributePaths = {"member", "board"})
+    Page<Post> findByMemberId(Long memberId, Pageable pageable);
+
     boolean existsByBoardId(Long boardId);
 
     /** 고정 공지(docs/24). 게시판과 무관하게 고정된 글. 정렬·개수는 Pageable로 준다. */

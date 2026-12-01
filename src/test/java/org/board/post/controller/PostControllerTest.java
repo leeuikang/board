@@ -50,9 +50,9 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
     private final PostSummaryResponse summary = new PostSummaryResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
+            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now());
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -67,6 +67,7 @@ class PostControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("제목"))
                 .andExpect(jsonPath("$.author").value("작성자"))
+                .andExpect(jsonPath("$.authorId").value(7))
                 .andExpect(jsonPath("$.board.code").value("FREE"))
                 .andExpect(jsonPath("$.board.name").value("자유"));
     }
