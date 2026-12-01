@@ -12,6 +12,7 @@ public record CommentThreadResponse(
         Long parentId,
         String content,
         String author,
+        Long authorId,
         boolean deleted,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
@@ -22,6 +23,6 @@ public record CommentThreadResponse(
     public static CommentThreadResponse from(Comment comment, long replyCount, List<CommentResponse> replies) {
         CommentResponse base = CommentResponse.from(comment);
         return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
-                base.deleted(), base.createdAt(), base.updatedAt(), replyCount, replies);
+                base.authorId(), base.deleted(), base.createdAt(), base.updatedAt(), replyCount, replies);
     }
 }

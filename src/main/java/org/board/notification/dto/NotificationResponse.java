@@ -5,13 +5,14 @@ import org.board.notification.domain.NotificationType;
 
 import java.time.LocalDateTime;
 
-/** 알림 한 줄(docs/22). actor는 행동한 회원의 닉네임이다. */
+/** 알림 한 줄(docs/22). actor는 행동한 회원의 닉네임, actorId는 그 id(docs/27, 탈퇴했으면 null)다. */
 public record NotificationResponse(
         Long id,
         NotificationType type,
         Long postId,
         Long commentId,
         String actor,
+        Long actorId,
         LocalDateTime createdAt,
         boolean read
 ) {
@@ -23,6 +24,7 @@ public record NotificationResponse(
                 notification.getPost().getId(),
                 notification.getComment().getId(),
                 notification.getActor().getNickname(),
+                notification.getActor().getIdUnlessWithdrawn(),
                 notification.getCreatedAt(),
                 notification.isRead()
         );

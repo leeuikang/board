@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-25 / 30 단계 완료
+26 / 30 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Spring Boot 게시판 프로젝트.
 | 24 | [고정 공지](docs/24-pinned-notice.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 25 | [오래된 알림 정리](docs/25-notification-cleanup.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 26 | [정지 회원 목록 (관리자)](docs/26-suspended-members.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
-| 27 | [회원 글 목록 (공개)](docs/27-member-posts.md) | ⬜ 예정 |
+| 27 | [회원 글 목록 (공개)](docs/27-member-posts.md) | ✅ 완료 |
 | 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ⬜ 예정 |
 | 29 | [이메일 인증](docs/29-email-verification.md) | ⬜ 예정 |
 | 30 | [회원 차단](docs/30-member-block.md) | ⬜ 예정 |
@@ -61,7 +61,7 @@ Spring Boot 게시판 프로젝트.
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외) |
 | 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순) |
-| 내 알림 목록 🔒 | GET | /api/members/me/notifications?page=0&size=10 | 200 + 페이지 (`{id, type, postId, commentId, actor, createdAt, read}`, 최신순) |
+| 내 알림 목록 🔒 | GET | /api/members/me/notifications?page=0&size=10 | 200 + 페이지 (`{id, type, postId, commentId, actor, actorId, createdAt, read}`, 최신순) |
 | 안 읽은 알림 수 🔒 | GET | /api/members/me/notifications/unread-count | 200 `{"count": 3}` |
 | 알림 읽음 🔒 | POST | /api/notifications/{id}/read | 204 (없거나 남의 알림은 404) |
 | 모두 읽음 🔒 | POST | /api/members/me/notifications/read-all | 204 |
@@ -69,6 +69,7 @@ Spring Boot 게시판 프로젝트.
 | 게시글 목록·검색 | GET | /api/posts?board=&keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `board`가 없으면 관리자 전용 게시판을 뺀 전체, 모르는 게시판은 400, `sort`는 latest·likes·views·comments, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
 | 고정 공지 | GET | /api/posts/notices?size=3 | 200 + 글 요약 배열 (관리자가 고정한 글, 고정한 시각 최신순, `size` 1–10) |
+| 회원 글 목록 | GET | /api/members/{id}/posts?page=0&size=10 | 200 `{nickname, posts: 페이지}` (`id`는 응답의 `authorId`, 그 회원의 글을 게시판과 무관하게 공지까지 최신순, 없는 회원은 404, 탈퇴한 회원은 404 `탈퇴한 회원입니다.`) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403. 본문에 `board`를 주면 그 게시판으로 옮김, 관리자 전용 게시판으로는 관리자만) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고·스크랩·알림도 함께 삭제) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
@@ -123,6 +124,7 @@ Spring Boot 게시판 프로젝트.
 - **고정 공지(24)**: 관리자가 어느 게시판의 글이든 고정할 수 있고, `GET /api/posts/notices`가 고정한 시각 최신순으로 돌려줍니다. 개수 제한은 없고 조회 `size`만큼 보입니다. 다시 고정해도 고정 시각은 그대로이며(맨 위로 올리려면 해제 후 다시 고정), 고정·해제는 글의 수정 시각을 바꾸지 않고 보안 로그에 남습니다.
 - **게시판(23)**: 글은 게시판에 속합니다. 처음 게시판은 `NOTICE`(공지, 관리자 전용)·`FREE`(자유)·`QNA`(질문)이고, 기존 글은 `FREE`로 옮겨졌습니다. 관리자가 게시판을 만들고 고치며, 글이 없는 게시판만 지울 수 있습니다. 관리자 전용 게시판은 관리자만 글을 쓰거나 옮길 수 있고, `board` 없이 조회한 전체 목록(검색 포함)에서 빠집니다.
   - **바뀐 점:** 글 작성 본문에 `board`가 필수입니다(없으면 400). 글 응답(상세·목록·내 글·내 스크랩)에 `board: {code, name, adminOnly}`가 들어갑니다.
+- **작성자 id(27)**: 글 응답(작성·수정·상세·목록·내 글·내 스크랩·고정 공지·회원 글 목록)과 댓글 응답(댓글·답글 목록, 작성·수정)에 `authorId`, 알림에 `actorId`가 들어갑니다. 회원 글 목록을 부를 때 씁니다. 삭제 표시된 댓글과 탈퇴한 회원은 null입니다.
 - **알림(22)**: 내 글에 댓글이 달리면 `COMMENT`, 내 댓글·답글에 답글이 달리면 `REPLY` 알림이 생깁니다(답글에 단 답글은 최상위 댓글에 붙지만 알림은 답한 답글의 작성자가 받음). 내가 한 행동, 탈퇴한 회원에게는 만들지 않습니다. 클라이언트가 안 읽은 수를 주기적으로 조회하는 방식(폴링)이고, 좋아요는 알리지 않습니다. 글·댓글을 지우면(답글이 있어 삭제 표시만 되는 댓글 포함) 그 알림도 지워집니다. 읽은 지 30일이 지난 알림은 매일 새벽 예약 작업이 지우고(25, `board.notification.read-retention`·`cleanup-cron`), 안 읽은 알림은 지우지 않습니다.
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.

@@ -35,7 +35,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [24. 고정 공지](24-pinned-notice.md)
 - [x] [25. 오래된 알림 정리](25-notification-cleanup.md)
 - [x] [26. 정지 회원 목록 (관리자)](26-suspended-members.md)
-- [ ] [27. 회원 글 목록 (공개)](27-member-posts.md)
+- [x] [27. 회원 글 목록 (공개)](27-member-posts.md)
 
 중간 크기 기능 (28–30):
 
