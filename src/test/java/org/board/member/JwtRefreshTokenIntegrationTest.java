@@ -1,6 +1,7 @@
 package org.board.member;
 
 import jakarta.servlet.http.Cookie;
+import org.board.global.config.SchedulingIntegrationTest;
 import org.board.member.domain.Member;
 import org.board.member.domain.RefreshToken;
 import org.board.member.repository.MemberRepository;
@@ -16,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -63,6 +65,9 @@ class JwtRefreshTokenIntegrationTest {
 
     @Autowired
     RefreshTokenService refreshTokenService;
+
+    @Autowired
+    ScheduledTaskHolder scheduledTaskHolder;
 
     /** 로그인·재발급 응답에서 꺼낸 값. */
     private record Tokens(String accessToken, String refreshToken) {
@@ -299,5 +304,12 @@ class JwtRefreshTokenIntegrationTest {
 
         assertThat(refreshTokenRepository.findByTokenHash(sha256("cleanup-expired"))).isEmpty();
         assertThat(refreshTokenRepository.findByTokenHash(sha256("cleanup-live"))).isPresent();
+    }
+
+    @Test
+    void JWT_모드에서는_리프레시_토큰_정리와_알림_정리가_함께_예약된다() {
+        assertThat(SchedulingIntegrationTest.cronTasks(scheduledTaskHolder))
+                .containsKeys(SchedulingIntegrationTest.REFRESH_TOKEN_CLEANUP,
+                        SchedulingIntegrationTest.NOTIFICATION_CLEANUP);
     }
 }

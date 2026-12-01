@@ -27,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
+import java.time.LocalDateTime;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -270,6 +272,36 @@ class NotificationServiceTest {
         long many = listQueryCount(statistics);
 
         assertThat(many).isEqualTo(few);
+    }
+
+    @Test
+    void 정리는_읽은_지_보관_기간이_지난_알림만_지우고_기간_안과_안_읽은_알림은_남긴다() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 1, 4, 30);
+        Long old = comment(OTHER, null).id();
+        Long recent = comment(THIRD, null).id();
+        Long unread = comment(OTHER, null).id();
+        Long writerId = writer.getId();
+        notificationRepository.markRead(notificationIdOf(old), writerId, now.minusDays(30).minusSeconds(1));
+        notificationRepository.markRead(notificationIdOf(recent), writerId, now.minusDays(30));
+
+        int deleted = notificationService.deleteOldRead(now);
+
+        assertThat(deleted).isEqualTo(1);
+        assertThat(list(WRITER).content()).extracting(NotificationResponse::commentId, NotificationResponse::read)
+                .containsExactly(tuple(unread, false), tuple(recent, true));
+    }
+
+    @Test
+    void 지울_알림이_없으면_0을_돌려준다() {
+        comment(OTHER, null);
+
+        assertThat(notificationService.deleteOldRead(LocalDateTime.now())).isZero();
+        assertThat(notificationRepository.count()).isEqualTo(1);
+    }
+
+    private Long notificationIdOf(Long commentId) {
+        return notificationRepository.findAll().stream().filter(n -> n.getComment().getId().equals(commentId))
+                .findFirst().orElseThrow().getId();
     }
 
     private long listQueryCount(Statistics statistics) {

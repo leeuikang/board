@@ -15,7 +15,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -32,7 +31,6 @@ import java.time.Duration;
 
 @Configuration
 @ConditionalOnProperty(name = "board.auth.mode", havingValue = "jwt")
-@EnableScheduling // 만료된 리프레시 토큰 정리(RefreshTokenService.deleteExpired)
 public class JwtAuthConfig {
 
     private final SecretKey key;
