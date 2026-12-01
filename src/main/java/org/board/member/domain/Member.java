@@ -58,6 +58,12 @@ public class Member extends BaseTimeEntity {
     @Column(length = 200)
     private String suspensionReason;
 
+    /** 정지한(마지막으로 다시 정지한) 시각과 관리자 id(docs/26). 해제·탈퇴하면 지운다. 26 전에 정지된 회원은 null이다. */
+    private Instant suspendedAt;
+
+    /** FK 없음(V16): FK 확인이 관리자 회원 행을 잠가 잠금 순서가 늘지 않게 한다. 회원 행은 지워지지 않는다. */
+    private Long suspendedById;
+
     /** 정지 중에 탈퇴했을 때만 원래 이메일의 해시를 남긴다. 정지가 끝날 때까지 같은 이메일로 다시 가입할 수 없다(docs/21). */
     @Column(length = 64)
     private String withdrawnEmailHash;
@@ -138,17 +144,29 @@ public class Member extends BaseTimeEntity {
         return suspensionReason;
     }
 
-    /** until이 null이면 영구 정지. 이미 정지 중이면 끝 시각과 사유를 새 값으로 바꾼다. */
-    public void suspend(Instant until, String reason) {
+    public Instant getSuspendedAt() {
+        return suspendedAt;
+    }
+
+    public Long getSuspendedById() {
+        return suspendedById;
+    }
+
+    /** until이 null이면 영구 정지. 이미 정지 중이면 끝 시각·사유·정지한 시각·관리자를 새 값으로 바꾼다. */
+    public void suspend(Instant until, String reason, Long adminId) {
         this.suspended = true;
         this.suspendedUntil = until;
         this.suspensionReason = reason;
+        this.suspendedAt = Instant.now();
+        this.suspendedById = adminId;
     }
 
     public void unsuspend() {
         this.suspended = false;
         this.suspendedUntil = null;
         this.suspensionReason = null;
+        this.suspendedAt = null;
+        this.suspendedById = null;
     }
 
     /** 글·댓글 작성·수정, 신고, 닉네임 수정 전에 부른다(docs/21). 정지 중이면 403. */
@@ -171,13 +189,15 @@ public class Member extends BaseTimeEntity {
      * 탈퇴 처리. 글·댓글이 가리키는 행은 남기되, 이메일을 이메일 형식이 아닌 회원별 고유 값으로 바꿔
      * 같은 이메일로 다시 가입할 수 있게 하고, 로그인할 수 없는 비밀번호로 덮어쓴다.
      * 정지 중이면 원래 이메일의 해시와 정지 끝 시각을 남겨, 정지가 끝날 때까지 재가입을 막는다(docs/21).
-     * 정지 사유는 익명화를 위해 지운다.
+     * 정지 사유와 정지한 시각·관리자(docs/26)는 익명화를 위해 지운다.
      */
     public void withdraw(String unusableEncodedPassword) {
         if (isSuspended()) {
             this.withdrawnEmailHash = emailHash(email);
         }
         this.suspensionReason = null;
+        this.suspendedAt = null;
+        this.suspendedById = null;
         this.email = WITHDRAWN_EMAIL_PREFIX + id;
         this.password = unusableEncodedPassword;
         this.nickname = WITHDRAWN_NICKNAME;

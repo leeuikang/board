@@ -170,7 +170,7 @@ class PostBoardServiceTest {
 
     @Test
     void 정지된_일반_회원은_공지에_써도_정지_403이고_모르는_게시판은_400이_먼저다() {
-        user.suspend(Instant.now().plusSeconds(3600), "스팸");
+        user.suspend(Instant.now().plusSeconds(3600), "스팸", null);
 
         assertThat(errorOf(() -> postService.create(USER, new PostCreateRequest("NOTICE", "공지", "본문"))))
                 .isEqualTo(ErrorCode.MEMBER_SUSPENDED);

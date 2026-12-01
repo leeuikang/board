@@ -1,5 +1,6 @@
 package org.board.member.service;
 
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.MemberSuspendedException;
@@ -12,6 +13,7 @@ import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
+import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.notification.repository.NotificationRepository;
@@ -19,6 +21,8 @@ import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -164,7 +168,7 @@ public class MemberService {
             throw new BusinessException(ErrorCode.CANNOT_SUSPEND_ADMIN);
         }
         Instant until = request.days() == null ? null : Instant.now().plus(Duration.ofDays(request.days()));
-        target.suspend(until, request.reason().strip());
+        target.suspend(until, request.reason().strip(), admin.getId());
         securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
     }
 
@@ -177,6 +181,24 @@ public class MemberService {
         }
         target.unsuspend();
         securityEventLogger.memberUnsuspended(admin.getId(), target.getId());
+    }
+
+    /**
+     * 지금 정지 중인 회원 목록(docs/26). 끝 시각이 빠른 순, 영구 정지는 맨 뒤. q가 있으면 이메일·닉네임 부분 일치.
+     * 조회라 잠그지 않는다.
+     */
+    public PageResponse<SuspendedMemberResponse> findSuspended(String adminEmail, String q, int page, int size) {
+        getAdmin(adminEmail);
+        PageRequest pageable = PageRequest.of(page, size);
+        Instant now = Instant.now();
+        Page<Member> members = q == null || q.isBlank() ? memberRepository.findSuspended(now, pageable)
+                : memberRepository.searchSuspended(now, escapeLike(q.strip()), pageable);
+        return PageResponse.from(members.map(SuspendedMemberResponse::from));
+    }
+
+    /** 글 검색(PostService)과 같다: %, _, !도 글자 그대로 찾는다. */
+    private static String escapeLike(String keyword) {
+        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     private Member getAdmin(String email) {

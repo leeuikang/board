@@ -520,4 +520,21 @@ class MemberSuspensionIntegrationTest {
                 .doesNotContain("도배");
         assertThat(output.getOut().split("event=MEMBER_UNSUSPENDED adminId=" + adminId + " ", -1)).hasSize(2);
     }
+
+    @Test
+    void 관리자는_정지_회원_목록을_보고_일반_회원은_403이다() throws Exception {
+        MockHttpSession admin = admin("admin@suspended-list.com");
+        MockHttpSession user = signUpAndLogin("user@suspended-list.com");
+        signUpAndLogin("target@suspended-list.com");
+        suspend(admin, "target@suspended-list.com", 3).andExpect(status().isNoContent());
+
+        // 다른 테스트가 정지한 회원과 섞이지 않게 이 테스트의 이메일로 찾는다
+        mockMvc.perform(get("/api/admin/members/suspended").session(admin).param("q", "@suspended-list.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].email").value("target@suspended-list.com"))
+                .andExpect(jsonPath("$.content[0].suspendedById").value(memberId("admin@suspended-list.com")));
+        mockMvc.perform(get("/api/admin/members/suspended").session(user)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/members/suspended")).andExpect(status().isUnauthorized());
+    }
 }
