@@ -45,6 +45,9 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"),
             // 액세스 토큰이 만료된 뒤에 부르므로 공개. 리프레시 토큰 쿠키로 확인한다(JWT 모드에만 있음, docs/12)
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/refresh"),
+            // 비밀번호를 잊은 사용자가 부른다(docs/28)
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset/confirm"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),

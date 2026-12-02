@@ -36,6 +36,15 @@ public class SecurityEventLogger {
         log.info("event=PASSWORD_CHANGED memberId={} ip={}", memberId, clientIp());
     }
 
+    /** 가입된 회원이 재설정 메일을 요청함(docs/28). 없는 이메일은 남기지 않는다(가입 여부를 남기지 않음). */
+    public void passwordResetRequested(Long memberId) {
+        log.info("event=PASSWORD_RESET_REQUESTED memberId={} ip={}", memberId, clientIp());
+    }
+
+    public void passwordReset(Long memberId) {
+        log.info("event=PASSWORD_RESET memberId={} ip={}", memberId, clientIp());
+    }
+
     public void withdrawn(Long memberId) {
         log.info("event=WITHDRAWN memberId={} ip={}", memberId, clientIp());
     }

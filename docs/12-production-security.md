@@ -88,7 +88,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 ### 보안 이벤트 로그
 지금은 처리되지 않은 예외(500)만 로그에 남습니다(`GlobalExceptionHandler`). 공격을 알아차리고 사고 후 추적할 수 있게 아래를 남깁니다.
 - 로그인 성공·실패, 로그인 차단(429), 비밀번호 변경, 탈퇴, (2번 이후) 리프레시 토큰 재사용 감지.
-- (13 이후) 관리자의 남의 글·댓글 삭제(`ADMIN_DELETE_POST`·`ADMIN_DELETE_COMMENT`), 신고 기각(`REPORTS_DISMISSED`, (17 이후) 댓글은 `COMMENT_REPORTS_DISMISSED`), 역할 변경(`ROLE_CHANGED`, 실제로 바뀐 경우만). 관리자 id(`adminId`)와 대상 id를 남깁니다. (21 이후) 회원 정지(`MEMBER_SUSPENDED`, `until` 포함·영구면 `PERMANENT`)·해제(`MEMBER_UNSUSPENDED`, 실제로 해제된 경우만). 정지 사유는 남기지 않습니다. (24 이후) 글 고정·해제(`POST_PINNED`·`POST_UNPINNED`, adminId·postId, 실제로 바뀐 경우만).
+- (13 이후) 관리자의 남의 글·댓글 삭제(`ADMIN_DELETE_POST`·`ADMIN_DELETE_COMMENT`), 신고 기각(`REPORTS_DISMISSED`, (17 이후) 댓글은 `COMMENT_REPORTS_DISMISSED`), 역할 변경(`ROLE_CHANGED`, 실제로 바뀐 경우만). 관리자 id(`adminId`)와 대상 id를 남깁니다. (21 이후) 회원 정지(`MEMBER_SUSPENDED`, `until` 포함·영구면 `PERMANENT`)·해제(`MEMBER_UNSUSPENDED`, 실제로 해제된 경우만). 정지 사유는 남기지 않습니다. (24 이후) 글 고정·해제(`POST_PINNED`·`POST_UNPINNED`, adminId·postId, 실제로 바뀐 경우만). (28 이후) 비밀번호 재설정 메일 요청(`PASSWORD_RESET_REQUESTED`, 가입된 회원일 때만)·재설정(`PASSWORD_RESET`), memberId만 남기고 토큰·이메일은 남기지 않습니다.
 - 남기는 값: 회원 id(있으면), 클라이언트 IP, 결과. **비밀번호·토큰·세션 id는 절대 남기지 않습니다.**
 - **결정:** 회원은 id로만 남기고, 가입되지 않은 이메일(로그인 실패·차단)은 마스킹해 남깁니다(`a***@example.com`). 도메인의 영문·숫자·`.`·`-` 외 문자는 `?`로 바꿔, 줄바꿈 등으로 가짜 로그 줄을 끼워 넣지 못하게 합니다.
 - 로그는 별도 로거 `board.security`로 남겨(`SecurityEventLogger`), 운영에서 따로 모으거나 알림을 걸 수 있게 합니다. 형식: `event=LOGIN_FAILURE memberId=3 ip=10.0.0.5`.
@@ -98,7 +98,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 저장소가 GitHub에 있으므로 Dependabot(`.github/dependabot.yml`, `gradle` 생태계, 주 1회)으로 취약한 의존성의 업데이트 PR을 받습니다. 코드 변경은 없습니다.
 
 ### 상태 확인
-**결정:** Spring Boot Actuator를 넣고 `/actuator/health`만 노출·공개합니다(`{"status":"UP"}`, 세부 정보 없음). 다른 actuator 엔드포인트는 노출하지 않으며, 경로가 있어도 로그인이 필요합니다(401).
+**결정:** Spring Boot Actuator를 넣고 `/actuator/health`만 노출·공개합니다(`{"status":"UP"}`, 세부 정보 없음). 다른 actuator 엔드포인트는 노출하지 않으며, 경로가 있어도 로그인이 필요합니다(401). (28 이후) 메일 상태 확인(`management.health.mail.enabled=false`)은 끕니다. 공개 상태 확인이 부를 때마다 SMTP에 로그인하지 않고, 메일 장애로 503이 되지 않게 하기 위해서입니다.
 
 ## 결정
 
