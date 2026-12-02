@@ -127,9 +127,12 @@ class PasswordResetIntegrationTest {
     }
 
     @Test
-    void 가입된_이메일로_요청하면_링크가_발송되고_없는_이메일과_탈퇴한_회원도_같은_204다() throws Exception {
+    void 가입된_이메일로_요청하면_링크가_발송되고_없는_이메일과_탈퇴한_회원도_같은_204다(CapturedOutput output)
+            throws Exception {
         signUp("send@reset.com");
         signUp("gone@reset.com");
+        long sendId = memberRepository.findByEmail("send@reset.com").orElseThrow().getId();
+        long goneId = memberRepository.findByEmail("gone@reset.com").orElseThrow().getId();
         withdraw("gone@reset.com");
 
         requestReset("nobody@reset.com").andExpect(status().isNoContent()).andExpect(jsonPath("$").doesNotExist());
@@ -140,8 +143,14 @@ class PasswordResetIntegrationTest {
         assertThat(mail.subject()).isEqualTo("[게시판] 비밀번호 재설정");
         assertThat(mail.text()).contains("http://localhost:3000/password-reset?token=").contains("30분");
         assertThat(mail.token()).hasSizeGreaterThanOrEqualTo(43); // 32바이트를 Base64 URL로
+        // 메일은 비동기라 "안 갔다"를 메일로 기다려 볼 수 없다. 토큰 저장·요청 로그·발송 이벤트는 같은 자리에서
+        // 요청 안에(동기로) 일어나므로, 요청 로그가 가입된 회원의 한 줄뿐이면 다른 두 요청은 메일을 만들지 않았다.
+        assertThat(output.toString().split("event=PASSWORD_RESET_REQUESTED", -1)).hasSize(2);
+        assertThat(output).contains("event=PASSWORD_RESET_REQUESTED memberId=" + sendId + " ")
+                .doesNotContain("event=PASSWORD_RESET_REQUESTED memberId=" + goneId + " ");
+        // 탈퇴한 회원에게 메일이 간다면 받는 주소는 익명화된 값이다
+        assertThat(mailer.sentTo("withdrawn-" + goneId)).isEmpty();
         assertThat(mailer.sentTo("nobody@reset.com")).isEmpty();
-        assertThat(mailer.sentTo("gone@reset.com")).isEmpty();
     }
 
     @Test

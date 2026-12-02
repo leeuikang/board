@@ -2,6 +2,8 @@ package org.board.member.service;
 
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.RateLimitException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -17,35 +19,52 @@ import java.util.concurrent.ConcurrentHashMap;
  * 이메일별 재설정 메일 요청을 메모리에 센다(docs/28): 직전 요청에서 간격(1분)이 지나야 하고, 1시간에 한도(5번)까지.
  * 가입 여부를 드러내지 않도록 없는 이메일도 똑같이 센다. 확인과 기록을 한 번에 해 동시 요청도 한도까지만 통과한다.
  * 앱을 재시작하면 초기화되고 서버가 여러 대면 공유되지 않는다(09·20과 같음).
+ * <p>
+ * 로그인 없이 아무 이메일로나 부를 수 있으므로 기록 개수에 상한을 둔다. 가득 차면 처음 보는 이메일은 429다
+ * (메일 폭탄·발송 비용을 막는 쪽을 택함). 정리는 크기가 두 배가 될 때마다, 가득 찬 동안에는 간격마다 한 번만 해
+ * 요청마다 전체를 훑지 않는다.
  */
 @Service
 public class PasswordResetRateLimiter {
 
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetRateLimiter.class);
     private static final Duration HOUR = Duration.ofHours(1);
-    /** 이 개수를 넘으면 1시간이 지난 기록을 정리한다. */
+    /** 기록이 이 개수를 넘으면 처음으로 정리한다. 이후에는 정리 뒤 크기의 두 배를 넘을 때 정리한다. */
     private static final int CLEANUP_THRESHOLD = 10_000;
 
     private final ConcurrentHashMap<String, Deque<Instant>> requests = new ConcurrentHashMap<>();
     private final Duration interval;
     private final int hourlyLimit;
+    private final int maxEntries;
     private final Clock clock;
+    /** 경합해도 정리를 한 번 더 하거나 늦게 할 뿐이다. */
+    private volatile int nextCleanupSize = CLEANUP_THRESHOLD;
+    private volatile Instant nextFullCleanupAt = Instant.MIN;
 
     @Autowired
     public PasswordResetRateLimiter(@Value("${board.password-reset.request-interval:1m}") Duration interval,
-                                    @Value("${board.password-reset.hourly-limit:5}") int hourlyLimit) {
-        this(interval, hourlyLimit, Clock.systemUTC());
+                                    @Value("${board.password-reset.hourly-limit:5}") int hourlyLimit,
+                                    @Value("${board.password-reset.max-tracked-emails:100000}") int maxEntries) {
+        this(interval, hourlyLimit, maxEntries, Clock.systemUTC());
     }
 
-    PasswordResetRateLimiter(Duration interval, int hourlyLimit, Clock clock) {
+    PasswordResetRateLimiter(Duration interval, int hourlyLimit, int maxEntries, Clock clock) {
         this.interval = interval;
         this.hourlyLimit = hourlyLimit;
+        this.maxEntries = maxEntries;
         this.clock = clock;
     }
 
-    /** 허용되면 이 요청을 기록한다. 아니면 기록하지 않고 {@link RateLimitException}. */
-    public void acquire(String email) {
+    /**
+     * 허용되면 이 요청을 기록하고 기록한 시각을 돌려준다(롤백되면 {@link #release}로 되돌린다).
+     * 아니면 기록하지 않고 {@link RateLimitException}.
+     */
+    public Instant acquire(String email) {
         Instant now = clock.instant();
-        cleanUpIfLarge(now);
+        cleanUpIfNeeded(now);
+        if (requests.size() >= maxEntries && !requests.containsKey(email)) {
+            throw new RateLimitException(ErrorCode.PASSWORD_RESET_RATE_LIMITED, secondsUntil(now.plus(interval), now));
+        }
         long[] retryAfter = {0};
         requests.compute(email, (key, times) -> {
             Deque<Instant> recent = (times == null) ? new ArrayDeque<>() : times;
@@ -62,6 +81,15 @@ public class PasswordResetRateLimiter {
         if (retryAfter[0] > 0) {
             throw new RateLimitException(ErrorCode.PASSWORD_RESET_RATE_LIMITED, retryAfter[0]);
         }
+        return now;
+    }
+
+    /** {@link #acquire}가 기록한 요청을 지운다. 요청이 실패(롤백)해 메일이 나가지 않았을 때 부른다. */
+    public void release(String email, Instant acquiredAt) {
+        requests.computeIfPresent(email, (key, times) -> {
+            times.removeLastOccurrence(acquiredAt);
+            return times.isEmpty() ? null : times;
+        });
     }
 
     private static void prune(Deque<Instant> times, Instant now) {
@@ -70,12 +98,22 @@ public class PasswordResetRateLimiter {
         }
     }
 
-    private void cleanUpIfLarge(Instant now) {
-        if (requests.size() > CLEANUP_THRESHOLD) {
-            requests.keySet().forEach(key -> requests.computeIfPresent(key, (k, times) -> {
-                prune(times, now);
-                return times.isEmpty() ? null : times;
-            }));
+    private void cleanUpIfNeeded(Instant now) {
+        int size = requests.size();
+        boolean grown = size > nextCleanupSize;
+        boolean fullAndDue = size >= maxEntries && !now.isBefore(nextFullCleanupAt);
+        if (!grown && !fullAndDue) {
+            return;
+        }
+        requests.keySet().forEach(key -> requests.computeIfPresent(key, (k, times) -> {
+            prune(times, now);
+            return times.isEmpty() ? null : times;
+        }));
+        int remaining = requests.size();
+        nextCleanupSize = Math.max(CLEANUP_THRESHOLD, remaining * 2);
+        nextFullCleanupAt = now.plus(interval);
+        if (remaining >= maxEntries) { // 가득 찬 동안 간격마다 한 줄만 남는다
+            log.warn("비밀번호 재설정 요청 기록이 상한({})에 닿아 새 이메일의 요청을 막고 있습니다.", maxEntries);
         }
     }
 
