@@ -15,6 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -68,7 +70,16 @@ public class PasswordResetService {
     @Transactional
     public void requestReset(String rawEmail) {
         String email = Member.normalizeEmail(rawEmail);
-        rateLimiter.acquire(email);
+        Instant acquiredAt = rateLimiter.acquire(email);
+        // DB 작업이 실패해 롤백되면 메일이 나가지 않으므로 센 요청도 되돌린다(다시 요청할 때 429가 되지 않게)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    rateLimiter.release(email, acquiredAt);
+                }
+            }
+        });
         memberRepository.findByEmailForUpdate(email).ifPresent(member -> {
             memberTokenRepository.deleteByMemberIdAndType(member.getId(), TYPE);
             String token = newToken();
