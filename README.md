@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-26 / 30 단계 완료
+27 / 30 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Spring Boot 게시판 프로젝트.
 | 25 | [오래된 알림 정리](docs/25-notification-cleanup.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 26 | [정지 회원 목록 (관리자)](docs/26-suspended-members.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 27 | [회원 글 목록 (공개)](docs/27-member-posts.md) | ✅ 완료 |
-| 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ⬜ 예정 |
+| 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 29 | [이메일 인증](docs/29-email-verification.md) | ⬜ 예정 |
 | 30 | [회원 차단](docs/30-member-block.md) | ⬜ 예정 |
 
@@ -54,6 +54,8 @@ Spring Boot 게시판 프로젝트.
 | 로그인 | POST | /api/auth/login | 200 (같은 이메일로 3번 연속 실패하면 5분간 429) |
 | 토큰 재발급 (JWT 모드) | POST | /api/auth/refresh | 200 (리프레시 토큰 쿠키로 확인) |
 | 로그아웃 | POST | /api/auth/logout | 204 |
+| 비밀번호 재설정 메일 요청 | POST | /api/auth/password-reset | 204 (본문 `{email}`, 가입되지 않은 이메일도 204, 같은 이메일로 1분에 1번·1시간에 5번까지, 넘으면 429) |
+| 비밀번호 재설정 | POST | /api/auth/password-reset/confirm | 204 (본문 `{token, newPassword}`, 잘못되거나 만료·사용된 토큰은 400, 다른 기기의 로그인도 끊김) |
 | 내 정보 🔒 | GET | /api/members/me | 200 (`suspended`·`suspendedUntil`·`suspensionReason` 포함, 정지 중이 아니면 false·null·null, 영구 정지는 `suspendedUntil`이 null) |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 (정지 중이면 403, 21) |
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
@@ -110,6 +112,7 @@ Spring Boot 게시판 프로젝트.
   - 댓글: 1–500자 (`parentId`는 같은 글의 삭제되지 않은 댓글, 답글에 단 답글은 최상위 댓글에 붙음)
   - 검색어: 50자 이하
   - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
+  - 비밀번호 재설정(28): 이메일 형식·255자 이하, 새 비밀번호는 가입과 같음(8–50자·72바이트 이하), `token` 필수
   - 신고: 사유 `SPAM`·`ABUSE`·`ILLEGAL`·`ETC` 중 하나, 설명(`detail`) 200자 이하, `ETC`면 설명 필수
   - 역할 변경: 이메일 255자 이하, `role`은 `USER`·`ADMIN` 중 하나
   - 회원 정지: 이메일 255자 이하, `days` 1–365(빼면 영구 정지), 사유 1–200자 (해제의 `email` 파라미터도 이메일 형식·255자 이하)
@@ -126,6 +129,10 @@ Spring Boot 게시판 프로젝트.
   - **바뀐 점:** 글 작성 본문에 `board`가 필수입니다(없으면 400). 글 응답(상세·목록·내 글·내 스크랩)에 `board: {code, name, adminOnly}`가 들어갑니다.
 - **작성자 id(27)**: 글 응답(작성·수정·상세·목록·내 글·내 스크랩·고정 공지·회원 글 목록)과 댓글 응답(댓글·답글 목록, 작성·수정)에 `authorId`, 알림에 `actorId`가 들어갑니다. 회원 글 목록을 부를 때 씁니다. 삭제 표시된 댓글과 탈퇴한 회원은 null입니다.
 - **알림(22)**: 내 글에 댓글이 달리면 `COMMENT`, 내 댓글·답글에 답글이 달리면 `REPLY` 알림이 생깁니다(답글에 단 답글은 최상위 댓글에 붙지만 알림은 답한 답글의 작성자가 받음). 내가 한 행동, 탈퇴한 회원에게는 만들지 않습니다. 클라이언트가 안 읽은 수를 주기적으로 조회하는 방식(폴링)이고, 좋아요는 알리지 않습니다. 글·댓글을 지우면(답글이 있어 삭제 표시만 되는 댓글 포함) 그 알림도 지워집니다. 읽은 지 30일이 지난 알림은 매일 새벽 예약 작업이 지우고(25, `board.notification.read-retention`·`cleanup-cron`), 안 읽은 알림은 지우지 않습니다.
+- **비밀번호 재설정(28)**: 가입한 이메일로 일회용 링크(`{board.frontend.base-url}/password-reset?token=...`)를 보냅니다. 링크는 30분 동안 한 번만 쓸 수 있고, 다시 요청하면 이전 링크는 무효입니다. 바꾸면 비밀번호 변경처럼 이전 세션·토큰이 모두 끊기고 로그인 실패 횟수도 초기화되며, 새 비밀번호로 다시 로그인합니다(자동 로그인 없음). 정지된 회원도 재설정할 수 있습니다.
+  - 가입 여부를 드러내지 않도록 없는 이메일·탈퇴한 회원도 204이고 메일만 보내지 않습니다. 메일은 요청이 커밋된 뒤 별도 스레드에서 보냅니다(실패하면 로그만).
+  - 로컬에서 SMTP 설정(`spring.mail.host`)이 없으면 메일 대신 링크를 로그로 남깁니다. 프런트엔드 주소 기본값은 `http://localhost:3000`입니다.
+  - 수명·요청 간격·시간당 한도는 `board.password-reset.token-ttl`·`request-interval`·`hourly-limit`로 바꿉니다. 요청 제한 기록은 메모리에 있어 재시작하면 초기화됩니다(로그인 실패 횟수와 같음). 만료·사용된 토큰은 매일 새벽 5시에 지웁니다(`board.member-token.cleanup-cron`).
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
@@ -139,8 +146,10 @@ Spring Boot 게시판 프로젝트.
 | `spring.datasource.*` | `BOARD_DB_URL`, `BOARD_DB_USERNAME`, `BOARD_DB_PASSWORD` | 기본값 없음. 없으면 시작 실패 |
 | `board.jwt.secret` | `BOARD_JWT_SECRET` | JWT 모드에서 필수 |
 | `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |
+| `spring.mail.*`, `board.mail.from` | `BOARD_MAIL_HOST`, `BOARD_MAIL_PORT`(기본 587), `BOARD_MAIL_USERNAME`, `BOARD_MAIL_PASSWORD`, `BOARD_MAIL_FROM` | 비밀번호 재설정 메일(28). SMTP 인증·STARTTLS 필수. 포트 말고는 기본값 없음, 없으면 시작 실패 |
+| `board.frontend.base-url` | `BOARD_FRONTEND_BASE_URL` | 메일 링크의 프런트엔드 주소(예: `https://app.example.com`). 기본값 없음, 없으면 시작 실패 |
 
-HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴, 관리자 삭제·신고 기각·역할 변경·회원 정지·해제·글 고정·해제 같은 보안 이벤트는 `board.security` 로거로 남습니다.
+HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 비밀번호 재설정 요청·재설정(28, 가입된 회원만), 탈퇴, 관리자 삭제·신고 기각·역할 변경·회원 정지·해제·글 고정·해제 같은 보안 이벤트는 `board.security` 로거로 남습니다.
 로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.
 
 ## Stack

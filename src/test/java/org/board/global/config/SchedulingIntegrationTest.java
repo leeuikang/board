@@ -5,6 +5,7 @@ import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
+import org.board.member.repository.MemberTokenRepository;
 import org.board.notification.domain.Notification;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.repository.NotificationRepository;
@@ -44,6 +45,9 @@ public class SchedulingIntegrationTest {
     /** 등록된 작업을 실행할 때 삭제가 어떤 트랜잭션 안에서 불리는지 보려고 감싼다. 감싸지 않은 메서드는 그대로 동작하고, 테스트마다 초기화된다. */
     @MockitoSpyBean
     NotificationRepository notificationRepository;
+    /** 메일 토큰 정리(docs/28)도 같은 방법으로 트랜잭션을 본다. */
+    @MockitoSpyBean
+    MemberTokenRepository memberTokenRepository;
     @Autowired
     MemberRepository memberRepository;
     @Autowired
@@ -64,11 +68,13 @@ public class SchedulingIntegrationTest {
 
     public static final String NOTIFICATION_CLEANUP = "org.board.notification.service.NotificationService.deleteOldRead";
     public static final String REFRESH_TOKEN_CLEANUP = "org.board.member.service.RefreshTokenService.deleteExpired";
+    public static final String MEMBER_TOKEN_CLEANUP = "org.board.member.service.PasswordResetService.deleteUnusableTokens";
 
     @Test
     void 세션_모드에서도_알림_정리가_설정한_시각으로_등록되고_리프레시_토큰_정리는_없다() {
         assertThat(cronTasks(scheduledTaskHolder))
                 .containsEntry(NOTIFICATION_CLEANUP, "0 15 2 * * *")
+                .containsEntry(MEMBER_TOKEN_CLEANUP, "0 0 5 * * *") // 메일 토큰 정리(docs/28)
                 .doesNotContainKey(REFRESH_TOKEN_CLEANUP);
     }
 
@@ -109,6 +115,25 @@ public class SchedulingIntegrationTest {
                 .getRunnable().run();
 
         // H2는 읽기 전용 트랜잭션에서도 삭제를 막지 않지만, PostgreSQL은 막는다. 그래서 트랜잭션 상태를 직접 본다
+        assertThat(readWriteTransaction).isTrue();
+    }
+
+    /** 알림 정리와 같다: 클래스가 읽기 전용 트랜잭션인 PasswordResetService의 예약 작업도 읽기·쓰기 트랜잭션에서 지운다. */
+    @Test
+    void 등록된_메일_토큰_정리_작업은_읽기_쓰기_트랜잭션_안에서_지운다() {
+        AtomicBoolean readWriteTransaction = new AtomicBoolean();
+        doAnswer(invocation -> {
+            readWriteTransaction.set(TransactionSynchronizationManager.isActualTransactionActive()
+                    && !TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+            return 0;
+        }).when(memberTokenRepository).deleteUnusable(any());
+
+        scheduledTaskHolder.getScheduledTasks().stream()
+                .map(ScheduledTask::getTask)
+                .filter(task -> MEMBER_TOKEN_CLEANUP.equals(task.getRunnable().toString()))
+                .findFirst().orElseThrow()
+                .getRunnable().run();
+
         assertThat(readWriteTransaction).isTrue();
     }
 

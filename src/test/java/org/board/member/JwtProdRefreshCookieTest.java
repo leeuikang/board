@@ -20,7 +20,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:h2:mem:prod-refresh-cookie",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.datasource.driver-class-name=org.h2.Driver"
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        // prod는 SMTP 설정이 필수다(docs/28). 시작할 때 연결하지 않으므로 아무 주소나 둔다
+        "spring.mail.host=localhost",
+        "spring.mail.username=test",
+        "spring.mail.password=test",
+        "board.mail.from=no-reply@test.com",
+        "board.frontend.base-url=https://app.test.com"
 })
 @ActiveProfiles("prod")
 @AutoConfigureMockMvc

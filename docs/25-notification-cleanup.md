@@ -27,7 +27,7 @@
 - **로그: 지운 개수가 0보다 크면 INFO 한 줄**(`NotificationService` 로거, 보안 로그 아님).
 - **실행 시각: 매일 새벽 4시 30분**(`board.notification.cleanup-cron=0 30 4 * * *`). 리프레시 토큰 정리(4시)와 겹치지 않게 둡니다.
 - **인덱스 추가(결정):** `V15__notification_read_at_index.sql`로 `read_at`에 인덱스를 둡니다. 삭제가 테이블 전체를 훑지 않게 하기 위해서입니다.
-- **구현:** `NotificationService.deleteOldRead()`(`@Scheduled`)가 `deleteOldRead(now)`를 부르고, `NotificationRepository.deleteReadBefore`가 한 번의 `delete`로 지웁니다. `@EnableScheduling`은 `JwtAuthConfig`에서 공통 `SchedulingConfig`로 옮겼습니다.
+- **구현:** `NotificationService.deleteOldRead()`(`@Scheduled`)가 `deleteOldRead(now)`를 부르고, `NotificationRepository.deleteReadBefore`가 한 번의 `delete`로 지웁니다. `@EnableScheduling`은 `JwtAuthConfig`에서 공통 `SchedulingConfig`로 옮겼습니다. (28 이후) 같은 `SchedulingConfig` 아래에서 만료·사용된 메일 토큰 정리(`PasswordResetService.deleteUnusableTokens`, 매일 5시, `board.member-token.cleanup-cron`)도 돕니다.
 
 ## 완료 기준
 

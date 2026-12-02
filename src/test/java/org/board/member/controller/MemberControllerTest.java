@@ -4,14 +4,17 @@ import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.global.exception.RateLimitException;
 import org.board.member.dto.LoginRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
+import org.board.member.dto.PasswordResetConfirmRequest;
 import org.board.member.service.AuthService;
 import org.board.member.service.MemberService;
+import org.board.member.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -36,6 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +55,9 @@ class MemberControllerTest {
 
     @MockitoBean
     AuthService authService;
+
+    @MockitoBean
+    PasswordResetService passwordResetService;
 
     private final MemberResponse response = new MemberResponse(1L, "a@test.com", "닉네임", false, null, null);
 
@@ -342,5 +349,76 @@ class MemberControllerTest {
                                 {"password": "password1"}
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 재설정_메일을_요청하면_로그인_없이_204다() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "a@test.com"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(passwordResetService).requestReset("a@test.com");
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 재설정_메일_요청의_이메일_형식이_틀리면_400이고_서비스를_부르지_않는다() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "not-an-email"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("email: 이메일 형식이 올바르지 않습니다."));
+
+        verify(passwordResetService, never()).requestReset(any());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 재설정_메일을_너무_자주_요청하면_429와_Retry_After() throws Exception {
+        willThrow(new RateLimitException(ErrorCode.PASSWORD_RESET_RATE_LIMITED, 42))
+                .given(passwordResetService).requestReset("a@test.com");
+
+        mockMvc.perform(post("/api/auth/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "a@test.com"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "42"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 토큰으로_재설정하면_로그인_없이_204다() throws Exception {
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": "raw-token", "newPassword": "new-password1"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(passwordResetService).confirm(new PasswordResetConfirmRequest("raw-token", "new-password1"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 잘못된_토큰이면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.INVALID_PASSWORD_RESET_TOKEN))
+                .given(passwordResetService).confirm(any());
+
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": "bad-token", "newPassword": "new-password1"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("token: 잘못되었거나 만료된 링크입니다. 비밀번호 재설정을 다시 요청해 주세요."));
     }
 }
