@@ -62,7 +62,7 @@ public class PasswordResetMailSender {
     }
 
     /** 예외와 가장 안쪽 원인의 종류·메시지. 인증 실패·TLS 오류·시간 초과를 로그만 보고 구별할 수 있게 한다. */
-    static String describe(Exception e) {
+    private static String describe(Exception e) {
         Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
         String text = cause == e ? String.valueOf(e) : e + " / 원인: " + cause;
         return EMAIL.matcher(text).replaceAll("***");

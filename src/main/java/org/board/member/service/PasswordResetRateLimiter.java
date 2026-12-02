@@ -14,15 +14,16 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 이메일별 재설정 메일 요청을 메모리에 센다(docs/28): 직전 요청에서 간격(1분)이 지나야 하고, 1시간에 한도(5번)까지.
  * 가입 여부를 드러내지 않도록 없는 이메일도 똑같이 센다. 확인과 기록을 한 번에 해 동시 요청도 한도까지만 통과한다.
  * 앱을 재시작하면 초기화되고 서버가 여러 대면 공유되지 않는다(09·20과 같음).
  * <p>
- * 로그인 없이 아무 이메일로나 부를 수 있으므로 기록 개수에 상한을 둔다. 가득 차면 처음 보는 이메일은 429다
- * (메일 폭탄·발송 비용을 막는 쪽을 택함). 정리는 크기가 두 배가 될 때마다, 가득 찬 동안에는 간격마다 한 번만 해
- * 요청마다 전체를 훑지 않는다.
+ * 로그인 없이 아무 이메일로나 부를 수 있으므로 기록 개수에 상한을 둔다. 상한은 대략이다: 확인과 기록이 따로라
+ * 동시에 온 새 이메일 수만큼 넘을 수 있다. 가득 차면 처음 보는 이메일은 429다(메일 폭탄·발송 비용을 막는 쪽을 택함).
+ * 정리는 크기가 두 배가 될 때마다, 가득 찬 동안에는 요청 간격마다 한 번만, 한 스레드만 해 요청마다 전체를 훑지 않는다.
  */
 @Service
 public class PasswordResetRateLimiter {
@@ -37,7 +38,8 @@ public class PasswordResetRateLimiter {
     private final int hourlyLimit;
     private final int maxEntries;
     private final Clock clock;
-    /** 경합해도 정리를 한 번 더 하거나 늦게 할 뿐이다. */
+    /** 정리는 한 번에 한 스레드만 한다. 정리 중에 온 요청은 기다리지 않고 지나간다. */
+    private final AtomicBoolean cleaning = new AtomicBoolean();
     private volatile int nextCleanupSize = CLEANUP_THRESHOLD;
     private volatile Instant nextFullCleanupAt = Instant.MIN;
 
@@ -99,22 +101,36 @@ public class PasswordResetRateLimiter {
     }
 
     private void cleanUpIfNeeded(Instant now) {
+        if (!isCleanupDue(now) || !cleaning.compareAndSet(false, true)) {
+            return; // 다른 스레드가 정리 중이면 기다리지 않고 지나간다
+        }
+        try {
+            if (!isCleanupDue(now)) { // 맡기 직전에 다른 스레드가 끝냈을 수 있다
+                return;
+            }
+            requests.keySet().forEach(key -> requests.computeIfPresent(key, (k, times) -> {
+                prune(times, now);
+                return times.isEmpty() ? null : times;
+            }));
+            int remaining = requests.size();
+            nextCleanupSize = Math.max(CLEANUP_THRESHOLD, remaining * 2);
+            nextFullCleanupAt = now.plus(interval);
+            if (remaining >= maxEntries) { // 정리는 한 스레드만 하므로 가득 찬 동안 간격마다 한 줄만 남는다
+                log.warn("비밀번호 재설정 요청 기록이 상한({})에 닿아 새 이메일의 요청을 막고 있습니다.", maxEntries);
+            }
+        } finally {
+            cleaning.set(false);
+        }
+    }
+
+    private boolean isCleanupDue(Instant now) {
         int size = requests.size();
-        boolean grown = size > nextCleanupSize;
-        boolean fullAndDue = size >= maxEntries && !now.isBefore(nextFullCleanupAt);
-        if (!grown && !fullAndDue) {
-            return;
-        }
-        requests.keySet().forEach(key -> requests.computeIfPresent(key, (k, times) -> {
-            prune(times, now);
-            return times.isEmpty() ? null : times;
-        }));
-        int remaining = requests.size();
-        nextCleanupSize = Math.max(CLEANUP_THRESHOLD, remaining * 2);
-        nextFullCleanupAt = now.plus(interval);
-        if (remaining >= maxEntries) { // 가득 찬 동안 간격마다 한 줄만 남는다
-            log.warn("비밀번호 재설정 요청 기록이 상한({})에 닿아 새 이메일의 요청을 막고 있습니다.", maxEntries);
-        }
+        return size > nextCleanupSize || (size >= maxEntries && !now.isBefore(nextFullCleanupAt));
+    }
+
+    /** 테스트용: 지금 기록하고 있는 이메일 수. */
+    int trackedEmails() {
+        return requests.size();
     }
 
     /** 올림한 초. 아직 기다려야 하므로 1 이상이다. */

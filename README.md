@@ -132,7 +132,7 @@ Spring Boot 게시판 프로젝트.
 - **비밀번호 재설정(28)**: 가입한 이메일로 일회용 링크(`{board.frontend.base-url}/password-reset?token=...`)를 보냅니다. 링크는 30분 동안 한 번만 쓸 수 있고, 다시 요청하면 이전 링크는 무효입니다. 바꾸면 비밀번호 변경처럼 이전 세션·토큰이 모두 끊기고 로그인 실패 횟수도 초기화되며, 새 비밀번호로 다시 로그인합니다(자동 로그인 없음). 정지된 회원도 재설정할 수 있습니다.
   - 가입 여부를 드러내지 않도록 없는 이메일·탈퇴한 회원도 204이고 메일만 보내지 않습니다. 메일은 요청이 커밋된 뒤 별도 스레드에서 보냅니다(실패하면 로그만).
   - 로컬에서 SMTP 설정(`spring.mail.host`)이 없으면 메일 대신 링크를 로그로 남깁니다. 프런트엔드 주소 기본값은 `http://localhost:3000`입니다.
-  - 수명·요청 간격·시간당 한도는 `board.password-reset.token-ttl`·`request-interval`·`hourly-limit`로 바꿉니다. 요청 제한 기록은 메모리에 있어 재시작하면 초기화되고(로그인 실패 횟수와 같음), 실패(500)한 요청은 세지 않습니다. 동시에 기록하는 이메일 수에는 상한(`board.password-reset.max-tracked-emails`, 기본 10만)이 있어, 가득 차면 처음 보는 이메일은 429입니다. 만료·사용된 토큰은 매일 새벽 5시에 지웁니다(`board.member-token.cleanup-cron`).
+  - 수명·요청 간격·시간당 한도는 `board.password-reset.token-ttl`·`request-interval`·`hourly-limit`로 바꿉니다. 요청 제한 기록은 메모리에 있어 재시작하면 초기화되고(로그인 실패 횟수와 같음), 실패(500)한 요청은 세지 않습니다. 동시에 기록하는 이메일 수에는 대략의 상한(`board.password-reset.max-tracked-emails`, 기본 10만)이 있어, 가득 차면 처음 보는 이메일은 429입니다. 만료·사용된 토큰은 매일 새벽 5시에 지웁니다(`board.member-token.cleanup-cron`).
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
