@@ -38,7 +38,7 @@ public class PasswordResetRateLimiter {
     private final int hourlyLimit;
     private final int maxEntries;
     private final Clock clock;
-    /** 정리는 한 번에 한 스레드만 한다. 정리 중에 온 요청은 기다리지 않고 지나간다. */
+    /** 정리는 한 번에 한 스레드만 한다. 정리 중에 온 요청은 정리를 건너뛰고 그대로 판단한다(가득 차 있으면 처음 보는 이메일은 429). */
     private final AtomicBoolean cleaning = new AtomicBoolean();
     private volatile int nextCleanupSize = CLEANUP_THRESHOLD;
     private volatile Instant nextFullCleanupAt = Instant.MIN;
@@ -102,7 +102,7 @@ public class PasswordResetRateLimiter {
 
     private void cleanUpIfNeeded(Instant now) {
         if (!isCleanupDue(now) || !cleaning.compareAndSet(false, true)) {
-            return; // 다른 스레드가 정리 중이면 기다리지 않고 지나간다
+            return; // 다른 스레드가 정리 중이면 기다리지 않는다. 가득 차 있으면 (그 정리가 자리를 비우기 전이라도) 429다
         }
         try {
             if (!isCleanupDue(now)) { // 맡기 직전에 다른 스레드가 끝냈을 수 있다

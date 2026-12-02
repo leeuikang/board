@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -196,21 +197,25 @@ class PasswordResetRateLimiterTest {
         ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
-        List<Future<?>> results = new ArrayList<>();
-        for (int i = 0; i < threads; i++) {
-            String email = "race" + i + "@x.com";
-            results.add(executor.submit(() -> {
-                ready.countDown();
-                start.await();
-                return catchThrowableOfType(RateLimitException.class, () -> full.acquire(email));
-            }));
+        // 회귀로 교착이 생겨도 빌드가 멈추지 않고 실패하도록 기다리는 시간을 정하고, 스레드는 반드시 정리한다
+        try {
+            List<Future<?>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                String email = "race" + i + "@x.com";
+                results.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return catchThrowableOfType(RateLimitException.class, () -> full.acquire(email));
+                }));
+            }
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            for (Future<?> result : results) {
+                assertThat(result.get(10, TimeUnit.SECONDS)).isNotNull(); // 가득 차 있어 모두 429
+            }
+        } finally {
+            executor.shutdownNow();
         }
-        ready.await();
-        start.countDown();
-        for (Future<?> result : results) {
-            assertThat(result.get()).isNotNull(); // 가득 차 있어 모두 429
-        }
-        executor.shutdown();
 
         assertThat(countOf(output, FULL_WARNING)).isEqualTo(1);
     }
