@@ -47,12 +47,14 @@ public class MemberService {
     private final LoginAttemptService loginAttemptService;
     private final RefreshTokenRepository refreshTokenRepository;
     private final SecurityEventLogger securityEventLogger;
+    private final EmailVerificationService emailVerificationService;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
                          NotificationRepository notificationRepository, PasswordEncoder passwordEncoder,
                          LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
-                         SecurityEventLogger securityEventLogger) {
+                         SecurityEventLogger securityEventLogger,
+                         EmailVerificationService emailVerificationService) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -62,6 +64,7 @@ public class MemberService {
         this.loginAttemptService = loginAttemptService;
         this.refreshTokenRepository = refreshTokenRepository;
         this.securityEventLogger = securityEventLogger;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Transactional
@@ -72,13 +75,15 @@ public class MemberService {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
         checkNotWithdrawnWhileSuspended(email);
+        Member member;
         try {
-            Member member = memberRepository.saveAndFlush(new Member(
+            member = memberRepository.saveAndFlush(new Member(
                     email, passwordEncoder.encode(request.password()), request.nickname()));
-            return MemberResponse.from(member);
         } catch (DataIntegrityViolationException e) { // 동시 가입으로 unique 제약에 걸린 경우
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+        emailVerificationService.sendOnSignUp(member); // 메일은 커밋 뒤에 나간다(docs/29)
+        return MemberResponse.from(member);
     }
 
     public MemberResponse findByEmail(String email) {

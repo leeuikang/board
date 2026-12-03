@@ -29,7 +29,7 @@
 (13 이후) 403은 관리자 기능(서비스가 DB의 현재 역할로 확인)·관리자 강등·관리자 탈퇴에도, 409는 이미 신고한 글에도 씁니다. (14 이후) 모르는 `sort` 값은 400입니다. (21 이후) `BusinessException`은 상황별 값을 메시지에 덧붙일 수 있습니다(지금은 정지 끝 시각만).
 "처리 중 다른 요청이 대상을 지움"은 읽은 뒤 저장 전에 행이 사라진 경우(`OptimisticLockingFailureException`)입니다. 메시지는 `요청한 대상이 이미 삭제되었습니다.`입니다. 글 단위 잠금(00 참고)으로 대부분의 경합은 먼저 막고, 이 처리는 남는 경우를 위한 안전장치입니다.
 클라이언트가 JSON을 받지 않으면(`Accept`가 JSON이 아님) 본문 없이 406을 돌려줍니다.
-비로그인 상태에서 공개 경로(가입·로그인·`GET /api/posts/**`) 밖의 요청은, 경로가 없더라도 404가 아니라 401입니다. 단, 로그아웃(`POST /api/auth/logout`)은 로그인 검사보다 먼저 처리되어 비로그인이어도 204입니다. (12 이후) 토큰 재발급(`POST /api/auth/refresh`)과 `GET /actuator/health`, (15 이후) 답글 목록(`GET /api/comments/{id}/replies`), (19 이후) API 문서(`GET /v3/api-docs/**`, `/swagger-ui.html`, `/swagger-ui/**`, `prod`에서는 꺼져 404)도 공개 경로입니다. (23 이후) 게시판 목록(`GET /api/boards`)도 공개 경로입니다. (28 이후) 비밀번호 재설정 메일 요청·재설정(`POST /api/auth/password-reset`, `/api/auth/password-reset/confirm`)도 공개 경로입니다.
+비로그인 상태에서 공개 경로(가입·로그인·`GET /api/posts/**`) 밖의 요청은, 경로가 없더라도 404가 아니라 401입니다. 단, 로그아웃(`POST /api/auth/logout`)은 로그인 검사보다 먼저 처리되어 비로그인이어도 204입니다. (12 이후) 토큰 재발급(`POST /api/auth/refresh`)과 `GET /actuator/health`, (15 이후) 답글 목록(`GET /api/comments/{id}/replies`), (19 이후) API 문서(`GET /v3/api-docs/**`, `/swagger-ui.html`, `/swagger-ui/**`, `prod`에서는 꺼져 404)도 공개 경로입니다. (23 이후) 게시판 목록(`GET /api/boards`)도 공개 경로입니다. (28 이후) 비밀번호 재설정 메일 요청·재설정(`POST /api/auth/password-reset`, `/api/auth/password-reset/confirm`)도 공개 경로입니다. (29 이후) 이메일 인증 확인(`POST /api/auth/email-verification/confirm`)도 공개 경로입니다.
 
 ## 완료 기준
 

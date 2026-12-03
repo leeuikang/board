@@ -1,5 +1,6 @@
 package org.board.member;
 
+import org.board.global.mail.RecordingMailer;
 import org.board.member.repository.MemberRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,7 +9,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -21,11 +24,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+// 가입하면 인증 메일(docs/29)이 나가는데, 로컬용 LoggingMailer는 받는 주소를 로그에 남기므로 가짜 구현으로 바꾼다
+@Import(RecordingMailer.Config.class)
 @ExtendWith(OutputCaptureExtension.class)
 class SecurityEventLogIntegrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
 
     @Autowired
     MemberRepository memberRepository;
@@ -37,6 +45,7 @@ class SecurityEventLogIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "닉"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
     }
 
     private ResultActions login(String email, String password) throws Exception {

@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.board.member.MemberFixtures.verified;
 
 /** 글의 댓글 수(docs/16). */
 @DataJpaTest
@@ -51,8 +52,8 @@ class CommentCountServiceTest {
 
     @BeforeEach
     void setUp() {
-        memberRepository.save(new Member(EMAIL, "encoded", "작성자"));
-        memberRepository.save(new Member(OTHER_EMAIL, "encoded", "다른사람"));
+        memberRepository.save(verified(new Member(EMAIL, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(OTHER_EMAIL, "encoded", "다른사람")));
     }
 
     private long postWith(String title) {

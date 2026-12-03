@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
 @Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
@@ -54,8 +55,8 @@ class CommentServiceTest {
 
     @BeforeEach
     void setUp() {
-        Member writer = memberRepository.save(new Member(EMAIL, "encoded", "작성자"));
-        memberRepository.save(new Member(OTHER_EMAIL, "encoded", "다른사람"));
+        Member writer = memberRepository.save(verified(new Member(EMAIL, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(OTHER_EMAIL, "encoded", "다른사람")));
         postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();
     }
 
@@ -150,7 +151,7 @@ class CommentServiceTest {
 
     @Test
     void 관리자는_남의_댓글을_삭제할_수_있지만_수정은_FORBIDDEN이다() {
-        Member admin = new Member("admin@test.com", "encoded", "관리자");
+        Member admin = verified(new Member("admin@test.com", "encoded", "관리자"));
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
         CommentResponse created = commentService.create(EMAIL, postId, new CommentCreateRequest("댓글", null));

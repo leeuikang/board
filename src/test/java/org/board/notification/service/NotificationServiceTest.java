@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.board.member.MemberFixtures.verified;
 
 /** 알림(docs/22). 알림은 댓글 작성에서 만들어지므로 CommentService로 만든다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -68,9 +69,9 @@ class NotificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        writer = memberRepository.save(new Member(WRITER, "encoded", "작성자"));
-        memberRepository.save(new Member(OTHER, "encoded", "다른사람"));
-        memberRepository.save(new Member(THIRD, "encoded", "세번째"));
+        writer = memberRepository.save(verified(new Member(WRITER, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(OTHER, "encoded", "다른사람")));
+        memberRepository.save(verified(new Member(THIRD, "encoded", "세번째")));
         postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();
     }
 
@@ -266,7 +267,7 @@ class NotificationServiceTest {
         long few = listQueryCount(statistics);
 
         for (int i = 0; i < 8; i++) {
-            memberRepository.save(new Member("actor" + i + "@test.com", "encoded", "행동" + i));
+            memberRepository.save(verified(new Member("actor" + i + "@test.com", "encoded", "행동" + i)));
             commentService.create("actor" + i + "@test.com", postId, new CommentCreateRequest("댓글", null));
         }
         long many = listQueryCount(statistics);

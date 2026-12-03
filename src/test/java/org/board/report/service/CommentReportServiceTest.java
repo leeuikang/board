@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Import;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.board.member.MemberFixtures.verified;
 
 /** 댓글 신고(docs/17). */
 @DataJpaTest
@@ -67,10 +68,10 @@ class CommentReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        writer = memberRepository.save(new Member(WRITER, "encoded", "작성자"));
-        memberRepository.save(new Member(REPORTER, "encoded", "신고자"));
-        memberRepository.save(new Member(REPORTER2, "encoded", "신고자2"));
-        Member admin = new Member(ADMIN, "encoded", "관리자");
+        writer = memberRepository.save(verified(new Member(WRITER, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(REPORTER, "encoded", "신고자")));
+        memberRepository.save(verified(new Member(REPORTER2, "encoded", "신고자2")));
+        Member admin = verified(new Member(ADMIN, "encoded", "관리자"));
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
         post = postRepository.save(new Post("제목", "본문", writer, free()));

@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +22,9 @@ class MyActivityIntegrationTest {
     @Autowired
     MockMvc mockMvc;
 
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
     private MockHttpSession signUpAndLogin(String email, String nickname) throws Exception {
         mockMvc.perform(post("/api/members")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -28,6 +32,7 @@ class MyActivityIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "%s"}
                                 """.formatted(email, nickname)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         return (MockHttpSession) mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

@@ -5,7 +5,7 @@
 
 | 기능 | 메서드 | URL | 성공 | 실패 |
 | --- | --- | --- | --- | --- |
-| 댓글 신고 | POST | /api/comments/{id}/reports | 204 | 400 검증 실패·자기 댓글, 401, 403 정지된 회원(21 이후), 404, 409 이미 신고 |
+| 댓글 신고 | POST | /api/comments/{id}/reports | 204 | 400 검증 실패·자기 댓글, 401, 403 정지된 회원(21 이후)·이메일 미인증(29 이후), 404, 409 이미 신고 |
 | 댓글 신고 목록 (관리자) | GET | /api/admin/reports/comments?page=&size= | 200 + 페이지 | 400 페이지 값, 401, 403 |
 | 댓글 신고 기각 (관리자) | POST | /api/admin/reports/comments/{commentId}/dismiss | 204 | 401, 403, 404 |
 

@@ -1,5 +1,6 @@
 package org.board.post;
 
+import org.board.member.MemberFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +49,7 @@ class WriteRateLimitIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         return (MockHttpSession) mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

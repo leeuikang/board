@@ -13,19 +13,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 /**
- * 보낸 메일을 모으는 가짜 구현(docs/28). 메일은 커밋 뒤 별도 스레드에서 보내므로 {@link #awaitTo}로 기다린다.
+ * 보낸 메일을 모으는 가짜 구현(docs/28). 메일은 커밋 뒤 별도 스레드에서 보내므로 {@link #awaitResetTo}·
+ * {@link #awaitVerificationTo}로 기다린다. 가입하면 인증 메일(docs/29)이 먼저 가므로 링크 종류로 골라 센다.
  * 테스트 클래스에 {@code @Import(RecordingMailer.Config.class)}로 넣으면 실제 {@link Mailer} 대신 쓰인다.
  */
 public class RecordingMailer implements Mailer {
 
+    private static final String RESET_LINK = "/password-reset?token=";
+    private static final String VERIFICATION_LINK = "/email-verification?token=";
+
     public record Sent(String to, String subject, String text) {
 
-        private static final Pattern TOKEN = Pattern.compile("password-reset\\?token=([A-Za-z0-9_-]+)");
+        private static final Pattern TOKEN = Pattern.compile("(?:password-reset|email-verification)\\?token=([A-Za-z0-9_-]+)");
 
-        /** 본문의 재설정 링크에서 토큰을 꺼낸다. */
+        /** 본문의 재설정·인증 링크에서 토큰을 꺼낸다. */
         public String token() {
             Matcher matcher = TOKEN.matcher(text);
-            assertThat(matcher.find()).as("재설정 링크 in %s", text).isTrue();
+            assertThat(matcher.find()).as("메일 링크 in %s", text).isTrue();
             return matcher.group(1);
         }
     }
@@ -47,24 +51,43 @@ public class RecordingMailer implements Mailer {
         sent.add(new Sent(to, subject, text));
     }
 
+    /** to에게 보낸 모든 메일(재설정·인증). */
     public List<Sent> sentTo(String to) {
         return sent.stream().filter(s -> s.to().equals(to)).toList();
     }
 
-    /** to에게 보낸 n번째(1부터) 메일이 올 때까지 최대 5초 기다린다. */
-    public Sent awaitTo(String to, int n) throws InterruptedException {
+    /** to에게 보낸 n번째(1부터) 재설정 메일이 올 때까지 최대 5초 기다린다. */
+    public Sent awaitResetTo(String to, int n) throws InterruptedException {
+        return await(to, RESET_LINK, n);
+    }
+
+    public Sent awaitResetTo(String to) throws InterruptedException {
+        return awaitResetTo(to, 1);
+    }
+
+    /** to에게 보낸 n번째(1부터) 인증 메일이 올 때까지 최대 5초 기다린다. */
+    public Sent awaitVerificationTo(String to, int n) throws InterruptedException {
+        return await(to, VERIFICATION_LINK, n);
+    }
+
+    public Sent awaitVerificationTo(String to) throws InterruptedException {
+        return awaitVerificationTo(to, 1);
+    }
+
+    /** 지금까지 to에게 보낸 인증 메일 수. */
+    public long verificationsSentTo(String to) {
+        return sentTo(to).stream().filter(s -> s.text().contains(VERIFICATION_LINK)).count();
+    }
+
+    private Sent await(String to, String link, int n) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5_000;
         while (System.currentTimeMillis() < deadline) {
-            List<Sent> mails = sentTo(to);
+            List<Sent> mails = sentTo(to).stream().filter(s -> s.text().contains(link)).toList();
             if (mails.size() >= n) {
                 return mails.get(n - 1);
             }
             Thread.sleep(20);
         }
-        return fail("%s에게 보낸 %d번째 메일이 오지 않았습니다.", to, n);
-    }
-
-    public Sent awaitTo(String to) throws InterruptedException {
-        return awaitTo(to, 1);
+        return fail("%s에게 보낸 %d번째 메일(%s)이 오지 않았습니다.", to, n, link);
     }
 }

@@ -11,6 +11,7 @@ import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
 import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
+import org.board.member.service.EmailVerificationService;
 import org.board.member.service.MemberService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -33,10 +34,12 @@ import java.security.Principal;
 public class MemberController {
 
     private final MemberService memberService;
+    private final EmailVerificationService emailVerificationService;
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public MemberController(MemberService memberService) {
+    public MemberController(MemberService memberService, EmailVerificationService emailVerificationService) {
         this.memberService = memberService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Operation(summary = "회원 가입")
@@ -57,6 +60,14 @@ public class MemberController {
     @PatchMapping("/me")
     public MemberResponse updateMe(Principal principal, @Valid @RequestBody MemberUpdateRequest request) {
         return memberService.updateNickname(principal.getName(), request);
+    }
+
+    /** 이미 인증했으면 메일 없이 204다(docs/29). */
+    @Operation(summary = "인증 메일 다시 받기")
+    @PostMapping("/me/email-verification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendEmailVerification(Principal principal) {
+        emailVerificationService.resend(principal.getName());
     }
 
     /** 바꾼 뒤에는 로그인 상태를 끊는다(세션 모드는 세션 무효화, JWT 모드는 서버에 지울 상태가 없다). */

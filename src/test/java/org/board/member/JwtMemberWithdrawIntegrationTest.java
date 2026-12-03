@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -34,6 +35,9 @@ class JwtMemberWithdrawIntegrationTest {
     MockMvc mockMvc;
 
     @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Autowired
     JwtEncoder jwtEncoder;
 
     private void signUp(String email, String nickname) throws Exception {
@@ -43,6 +47,7 @@ class JwtMemberWithdrawIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "%s"}
                                 """.formatted(email, nickname)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
     }
 
     private String login(String email, String password, int expectedStatus) throws Exception {

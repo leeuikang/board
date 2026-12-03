@@ -45,6 +45,10 @@ public class SecurityEventLogger {
         log.info("event=PASSWORD_RESET memberId={} ip={}", memberId, clientIp());
     }
 
+    public void emailVerified(Long memberId) {
+        log.info("event=EMAIL_VERIFIED memberId={} ip={}", memberId, clientIp());
+    }
+
     public void withdrawn(Long memberId) {
         log.info("event=WITHDRAWN memberId={} ip={}", memberId, clientIp());
     }

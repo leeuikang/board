@@ -31,6 +31,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.board.member.MemberFixtures.verified;
 
 /** 게시판별 글 작성·목록·검색·정렬·이동(docs/23). */
 @DataJpaTest(properties = "board.write-limit.post=3") // 테스트 설정은 한도를 크게 둔다. 한도 순서 확인용으로 실제 값
@@ -56,10 +57,10 @@ class PostBoardServiceTest {
 
     @BeforeEach
     void setUp() {
-        admin = new Member(ADMIN, "encoded", "관리자");
+        admin = verified(new Member(ADMIN, "encoded", "관리자"));
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
-        user = memberRepository.save(new Member(USER, "encoded", "회원"));
+        user = memberRepository.save(verified(new Member(USER, "encoded", "회원")));
     }
 
     private Board board(String code) {

@@ -31,6 +31,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
 @Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
@@ -55,8 +56,8 @@ class PostServiceTest {
 
     @BeforeEach
     void setUp() {
-        writer = memberRepository.save(new Member(EMAIL, "encoded", "작성자"));
-        memberRepository.save(new Member(OTHER_EMAIL, "encoded", "다른사람"));
+        writer = memberRepository.save(verified(new Member(EMAIL, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(OTHER_EMAIL, "encoded", "다른사람")));
     }
 
     @Test
@@ -239,7 +240,7 @@ class PostServiceTest {
 
     @Test
     void 관리자는_남의_글을_삭제할_수_있지만_수정은_FORBIDDEN이다() {
-        Member admin = new Member("admin@test.com", "encoded", "관리자");
+        Member admin = verified(new Member("admin@test.com", "encoded", "관리자"));
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
         PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
