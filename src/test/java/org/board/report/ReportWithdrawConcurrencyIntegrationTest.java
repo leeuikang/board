@@ -1,5 +1,6 @@
 package org.board.report;
 
+import org.board.member.MemberFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,6 +44,7 @@ class ReportWithdrawConcurrencyIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         return login(email);
     }
 

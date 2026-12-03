@@ -75,7 +75,7 @@ class JwtPasswordResetIntegrationTest {
                                 {"email": "jwt@reset.com"}
                                 """))
                 .andExpect(status().isNoContent());
-        String token = mailer.awaitTo("jwt@reset.com").token();
+        String token = mailer.awaitResetTo("jwt@reset.com").token();
         mockMvc.perform(post("/api/auth/password-reset/confirm")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

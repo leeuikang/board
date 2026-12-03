@@ -67,6 +67,7 @@ public class CommentService {
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         member.checkCanWrite(); // 정지 중이면 403(docs/21)
+        member.checkEmailVerified(); // 미인증이면 403(docs/29). 정지 확인 다음, 한도 앞
         // 회원 행을 잠근 채 확인하고 성공한 뒤에만 기록한다(docs/20). 없는 글·잘못된 부모 댓글은 세지 않는다.
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.COMMENT, member);
         // 글을 잠가 동시에 진행되는 글 삭제와 겹치지 않게 한다

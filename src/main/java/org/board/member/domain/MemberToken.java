@@ -14,7 +14,7 @@ import org.board.global.domain.BaseTimeEntity;
 
 import java.time.Instant;
 
-/** 메일로 보내는 일회용 토큰(docs/28). 원문이 아닌 해시만 저장하고, 한 번 쓰면 다시 쓸 수 없다. */
+/** 메일로 보내는 일회용 토큰(docs/28·29). 원문이 아닌 해시만 저장하고, 한 번 쓰면 다시 쓸 수 없다. */
 @Entity
 public class MemberToken extends BaseTimeEntity {
 

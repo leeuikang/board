@@ -8,6 +8,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import org.board.global.domain.BaseTimeEntity;
+import org.board.global.exception.BusinessException;
+import org.board.global.exception.ErrorCode;
 import org.board.global.exception.MemberSuspendedException;
 
 import java.nio.charset.StandardCharsets;
@@ -67,6 +69,9 @@ public class Member extends BaseTimeEntity {
     /** 정지 중에 탈퇴했을 때만 원래 이메일의 해시를 남긴다. 정지가 끝날 때까지 같은 이메일로 다시 가입할 수 없다(docs/21). */
     @Column(length = 64)
     private String withdrawnEmailHash;
+
+    /** 메일의 링크로 인증한 시각(docs/29). null이면 미인증이고 글·댓글 작성과 신고를 할 수 없다. 요청마다 이 값을 본다. */
+    private Instant emailVerifiedAt;
 
     protected Member() {
     }
@@ -178,6 +183,24 @@ public class Member extends BaseTimeEntity {
     public void checkCanWrite() {
         if (isSuspended()) {
             throw new MemberSuspendedException(suspendedUntil);
+        }
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
+    public void verifyEmail(Instant now) {
+        this.emailVerifiedAt = now;
+    }
+
+    /**
+     * 글·댓글·답글 작성, 신고 전에 정지 확인({@link #checkCanWrite()}) 다음에 부른다(docs/29). 미인증이면 403.
+     * 관리자는 DB에서 직접 만들므로 확인하지 않는다.
+     */
+    public void checkEmailVerified() {
+        if (!isAdmin() && !isEmailVerified()) {
+            throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
         }
     }
 

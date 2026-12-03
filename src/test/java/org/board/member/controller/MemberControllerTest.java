@@ -13,6 +13,7 @@ import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.PasswordResetConfirmRequest;
 import org.board.member.service.AuthService;
+import org.board.member.service.EmailVerificationService;
 import org.board.member.service.MemberService;
 import org.board.member.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,10 @@ class MemberControllerTest {
     @MockitoBean
     PasswordResetService passwordResetService;
 
-    private final MemberResponse response = new MemberResponse(1L, "a@test.com", "닉네임", false, null, null);
+    @MockitoBean
+    EmailVerificationService emailVerificationService;
+
+    private final MemberResponse response = new MemberResponse(1L, "a@test.com", "닉네임", true, false, null, null);
 
     @Test
     @WithAnonymousUser
@@ -194,7 +198,8 @@ class MemberControllerTest {
 
         mockMvc.perform(get("/api/members/me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("a@test.com"));
+                .andExpect(jsonPath("$.email").value("a@test.com"))
+                .andExpect(jsonPath("$.emailVerified").value(true));
     }
 
     @Test
@@ -216,7 +221,7 @@ class MemberControllerTest {
     @WithMockUser(username = "a@test.com")
     void 닉네임을_수정하면_200과_회원_정보를_반환한다() throws Exception {
         given(memberService.updateNickname(eq("a@test.com"), any(MemberUpdateRequest.class)))
-                .willReturn(new MemberResponse(1L, "a@test.com", "새닉", false, null, null));
+                .willReturn(new MemberResponse(1L, "a@test.com", "새닉", true, false, null, null));
 
         mockMvc.perform(patch("/api/members/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -420,5 +425,78 @@ class MemberControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message")
                         .value("token: 잘못되었거나 만료된 링크입니다. 비밀번호 재설정을 다시 요청해 주세요."));
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 인증_메일을_다시_받으면_204다() throws Exception {
+        mockMvc.perform(post("/api/members/me/email-verification"))
+                .andExpect(status().isNoContent());
+
+        verify(emailVerificationService).resend("a@test.com");
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_인증_메일을_다시_받으면_401이다() throws Exception {
+        mockMvc.perform(post("/api/members/me/email-verification"))
+                .andExpect(status().isUnauthorized());
+
+        verify(emailVerificationService, never()).resend(any());
+    }
+
+    @Test
+    @WithMockUser(username = "a@test.com")
+    void 인증_메일을_너무_자주_받으면_429와_Retry_After() throws Exception {
+        willThrow(new RateLimitException(ErrorCode.EMAIL_VERIFICATION_RATE_LIMITED, 42))
+                .given(emailVerificationService).resend("a@test.com");
+
+        mockMvc.perform(post("/api/members/me/email-verification"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "42"))
+                .andExpect(jsonPath("$.message").value("인증 메일을 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요."));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 토큰으로_이메일을_인증하면_로그인_없이_204다() throws Exception {
+        mockMvc.perform(post("/api/auth/email-verification/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": "raw-token"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(emailVerificationService).confirm("raw-token");
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 인증_토큰이_비어_있으면_400이고_서비스를_부르지_않는다() throws Exception {
+        mockMvc.perform(post("/api/auth/email-verification/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": " "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("token: 토큰은 필수입니다."));
+
+        verify(emailVerificationService, never()).confirm(any());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 잘못된_인증_토큰이면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN))
+                .given(emailVerificationService).confirm(any());
+
+        mockMvc.perform(post("/api/auth/email-verification/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": "bad-token"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("token: 잘못되었거나 만료된 링크입니다. 인증 메일을 다시 요청해 주세요."));
     }
 }

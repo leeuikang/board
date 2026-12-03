@@ -105,7 +105,7 @@ class PasswordResetIntegrationTest {
     /** 요청하고 n번째 메일의 토큰을 꺼낸다. */
     private String requestToken(String email, int n) throws Exception {
         requestReset(email).andExpect(status().isNoContent());
-        return mailer.awaitTo(email, n).token();
+        return mailer.awaitResetTo(email, n).token();
     }
 
     private String requestToken(String email) throws Exception {
@@ -139,7 +139,7 @@ class PasswordResetIntegrationTest {
         requestReset("gone@reset.com").andExpect(status().isNoContent());
         requestReset("Send@Reset.com").andExpect(status().isNoContent()); // 이메일은 대소문자를 구분하지 않는다
 
-        RecordingMailer.Sent mail = mailer.awaitTo("send@reset.com");
+        RecordingMailer.Sent mail = mailer.awaitResetTo("send@reset.com");
         assertThat(mail.subject()).isEqualTo("[게시판] 비밀번호 재설정");
         assertThat(mail.text()).contains("http://localhost:3000/password-reset?token=").contains("30분");
         assertThat(mail.token()).hasSizeGreaterThanOrEqualTo(43); // 32바이트를 Base64 URL로

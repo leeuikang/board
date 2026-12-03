@@ -56,6 +56,7 @@ public class PostService {
         // 회원 → 게시판 순서로 잠근다(docs/23). 없는 게시판은 요청 값 오류라 정지·권한보다 먼저 400이다
         Board board = getBoardForShare(request.board());
         member.checkCanWrite(); // 정지 중이면 403(docs/21). 회원 행을 잠근 채라 정지와 겹쳐도 차례로 처리된다
+        member.checkEmailVerified(); // 미인증이면 403(docs/29). 정지 확인 다음, 게시판 권한 앞
         checkCanWriteIn(board, member); // 정지 확인 뒤라, 정지된 일반 회원은 공지에도 "정지된 회원" 403이다
         // 회원 행을 잠근 채 확인·기록하므로 같은 회원의 동시 작성도 한도까지만 저장된다(docs/20)
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST, member);

@@ -33,6 +33,7 @@ import java.util.Base64;
 public class PasswordResetService {
 
     private static final int TOKEN_BYTES = 32;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int BCRYPT_MAX_BYTES = 72;
     private static final MemberTokenType TYPE = MemberTokenType.PASSWORD_RESET;
 
@@ -45,7 +46,6 @@ public class PasswordResetService {
     private final SecurityEventLogger securityEventLogger;
     private final ApplicationEventPublisher eventPublisher;
     private final Duration tokenTtl;
-    private final SecureRandom secureRandom = new SecureRandom();
 
     public PasswordResetService(MemberRepository memberRepository, MemberTokenRepository memberTokenRepository,
                                 RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder,
@@ -125,9 +125,10 @@ public class PasswordResetService {
         memberTokenRepository.deleteUnusable(Instant.now());
     }
 
-    private String newToken() {
+    /** 메일 링크에 넣는 토큰 원문(Base64 URL). 이메일 인증(docs/29)도 쓴다. */
+    static String newToken() {
         byte[] bytes = new byte[TOKEN_BYTES];
-        secureRandom.nextBytes(bytes);
+        SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

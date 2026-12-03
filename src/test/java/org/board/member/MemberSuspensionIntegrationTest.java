@@ -50,6 +50,7 @@ class MemberSuspensionIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         return (MockHttpSession) mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

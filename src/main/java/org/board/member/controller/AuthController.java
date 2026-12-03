@@ -6,11 +6,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.board.member.dto.EmailVerificationConfirmRequest;
 import org.board.member.dto.LoginRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.PasswordResetConfirmRequest;
 import org.board.member.dto.PasswordResetRequest;
 import org.board.member.service.AuthService;
+import org.board.member.service.EmailVerificationService;
 import org.board.member.service.MemberService;
 import org.board.member.service.PasswordResetService;
 import org.springframework.http.HttpStatus;
@@ -30,13 +32,16 @@ public class AuthController {
     private final MemberService memberService;
     private final LoginHandler loginHandler;
     private final PasswordResetService passwordResetService;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthController(AuthService authService, MemberService memberService, LoginHandler loginHandler,
-                          PasswordResetService passwordResetService) {
+                          PasswordResetService passwordResetService,
+                          EmailVerificationService emailVerificationService) {
         this.authService = authService;
         this.memberService = memberService;
         this.loginHandler = loginHandler;
         this.passwordResetService = passwordResetService;
+        this.emailVerificationService = emailVerificationService;
     }
 
     /** 세션 모드는 회원 정보, JWT 모드는 토큰 + 회원 정보를 돌려준다. */
@@ -66,5 +71,14 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
         passwordResetService.confirm(request);
+    }
+
+    /** 메일 링크를 다른 기기에서 열 수 있으므로 로그인 없이 부른다. 인증하면 다시 로그인하지 않아도 바로 쓸 수 있다(docs/29). */
+    @Operation(summary = "이메일 인증 (메일의 토큰)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @PostMapping("/email-verification/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailVerification(@Valid @RequestBody EmailVerificationConfirmRequest request) {
+        emailVerificationService.confirm(request.token());
     }
 }

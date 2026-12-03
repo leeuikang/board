@@ -30,6 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.board.member.MemberFixtures.verified;
 
 /** 대댓글(docs/15). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -62,9 +63,9 @@ class CommentReplyServiceTest {
 
     @BeforeEach
     void setUp() {
-        Member writer = memberRepository.save(new Member(EMAIL, "encoded", "작성자"));
-        memberRepository.save(new Member(OTHER_EMAIL, "encoded", "다른사람"));
-        Member admin = new Member(ADMIN_EMAIL, "encoded", "관리자");
+        Member writer = memberRepository.save(verified(new Member(EMAIL, "encoded", "작성자")));
+        memberRepository.save(verified(new Member(OTHER_EMAIL, "encoded", "다른사람")));
+        Member admin = verified(new Member(ADMIN_EMAIL, "encoded", "관리자"));
         admin.changeRole(Role.ADMIN);
         memberRepository.save(admin);
         postId = postRepository.save(new Post("제목", "본문", writer, free())).getId();

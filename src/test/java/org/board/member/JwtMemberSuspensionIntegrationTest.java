@@ -38,6 +38,7 @@ class JwtMemberSuspensionIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         String body = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

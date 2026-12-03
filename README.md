@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-27 / 30 단계 완료
+28 / 30 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Spring Boot 게시판 프로젝트.
 | 26 | [정지 회원 목록 (관리자)](docs/26-suspended-members.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 27 | [회원 글 목록 (공개)](docs/27-member-posts.md) | ✅ 완료 |
 | 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
-| 29 | [이메일 인증](docs/29-email-verification.md) | ⬜ 예정 |
+| 29 | [이메일 인증](docs/29-email-verification.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 30 | [회원 차단](docs/30-member-block.md) | ⬜ 예정 |
 
 ## 구현된 API
@@ -50,14 +50,16 @@ Spring Boot 게시판 프로젝트.
 
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |
-| 회원 가입 | POST | /api/members | 201 (정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 403, 21) |
+| 회원 가입 | POST | /api/members | 201 (인증 메일 발송, 응답에 `emailVerified: false`, 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 403, 21) |
 | 로그인 | POST | /api/auth/login | 200 (같은 이메일로 3번 연속 실패하면 5분간 429) |
 | 토큰 재발급 (JWT 모드) | POST | /api/auth/refresh | 200 (리프레시 토큰 쿠키로 확인) |
 | 로그아웃 | POST | /api/auth/logout | 204 |
 | 비밀번호 재설정 메일 요청 | POST | /api/auth/password-reset | 204 (본문 `{email}`, 가입되지 않은 이메일도 204, 같은 이메일로 1분에 1번·1시간에 5번까지, 넘으면 429) |
 | 비밀번호 재설정 | POST | /api/auth/password-reset/confirm | 204 (본문 `{token, newPassword}`, 잘못되거나 만료·사용된 토큰은 400, 다른 기기의 로그인도 끊김) |
-| 내 정보 🔒 | GET | /api/members/me | 200 (`suspended`·`suspendedUntil`·`suspensionReason` 포함, 정지 중이 아니면 false·null·null, 영구 정지는 `suspendedUntil`이 null) |
+| 이메일 인증 | POST | /api/auth/email-verification/confirm | 204 (본문 `{token}`, 로그인 없이 부름, 잘못되거나 만료·사용된 토큰은 400) |
+| 내 정보 🔒 | GET | /api/members/me | 200 (`emailVerified`, `suspended`·`suspendedUntil`·`suspensionReason` 포함, 정지 중이 아니면 false·null·null, 영구 정지는 `suspendedUntil`이 null) |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 (정지 중이면 403, 21) |
+| 인증 메일 다시 받기 🔒 | POST | /api/members/me/email-verification | 204 (이미 인증했으면 메일 없이 204, 가입 메일 포함 1분에 1번·1시간에 5번까지, 넘으면 429) |
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김) |
 | 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩·받은 알림은 지워짐, 관리자는 403) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 |
@@ -67,7 +69,7 @@ Spring Boot 게시판 프로젝트.
 | 안 읽은 알림 수 🔒 | GET | /api/members/me/notifications/unread-count | 200 `{"count": 3}` |
 | 알림 읽음 🔒 | POST | /api/notifications/{id}/read | 204 (없거나 남의 알림은 404) |
 | 모두 읽음 🔒 | POST | /api/members/me/notifications/read-all | 204 |
-| 게시글 작성 🔒 | POST | /api/posts | 201 (본문에 `board` 필수, 없거나 모르는 게시판은 400, 관리자 전용 게시판(공지)에 일반 회원은 403, 1분에 3개를 넘으면 429, 관리자 제외) |
+| 게시글 작성 🔒 | POST | /api/posts | 201 (본문에 `board` 필수, 없거나 모르는 게시판은 400, 관리자 전용 게시판(공지)에 일반 회원은 403, 이메일 미인증은 403, 1분에 3개를 넘으면 429, 관리자 제외) |
 | 게시글 목록·검색 | GET | /api/posts?board=&keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `board`가 없으면 관리자 전용 게시판을 뺀 전체, 모르는 게시판은 400, `sort`는 latest·likes·views·comments, 모르는 값은 400) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
 | 고정 공지 | GET | /api/posts/notices?size=3 | 200 + 글 요약 배열 (관리자가 고정한 글, 고정한 시각 최신순, `size` 1–10) |
@@ -78,9 +80,9 @@ Spring Boot 게시판 프로젝트.
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 스크랩 🔒 | POST | /api/posts/{id}/bookmarks | 204 (이미 스크랩했어도 204) |
 | 스크랩 취소 🔒 | DELETE | /api/posts/{id}/bookmarks | 204 (스크랩하지 않았어도 204) |
-| 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409) |
-| 댓글 신고 🔒 | POST | /api/comments/{id}/reports | 204 (자기 댓글은 400, 이미 신고했으면 409, 삭제 표시된 댓글은 404) |
-| 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음, 답글 포함 1분에 10개를 넘으면 429, 관리자 제외) |
+| 게시글 신고 🔒 | POST | /api/posts/{id}/reports | 204 (자기 글은 400, 이미 신고했으면 409, 이메일 미인증은 403) |
+| 댓글 신고 🔒 | POST | /api/comments/{id}/reports | 204 (자기 댓글은 400, 이미 신고했으면 409, 삭제 표시된 댓글은 404, 이메일 미인증은 403) |
+| 댓글·답글 작성 🔒 | POST | /api/posts/{postId}/comments | 201 (`parentId`가 있으면 답글, 답글에 단 답글은 최상위 댓글에 붙음, 답글 포함 1분에 10개를 넘으면 429, 이메일 미인증은 403, 관리자 제외) |
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (최상위 댓글 오래된 순, 답글 수와 처음 3개 답글 포함) |
 | 답글 목록 | GET | /api/comments/{id}/replies?page=0&size=10 | 200 + 페이지 (오래된 순) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
@@ -113,6 +115,7 @@ Spring Boot 게시판 프로젝트.
   - 검색어: 50자 이하
   - 회원: 이메일 255자 이하(대소문자 구분 없음), 비밀번호 8–50자·72바이트 이하, 닉네임 20자 이하
   - 비밀번호 재설정(28): 이메일 형식·255자 이하, 새 비밀번호는 가입과 같음(8–50자·72바이트 이하), `token` 필수
+  - 이메일 인증(29): `token` 필수
   - 신고: 사유 `SPAM`·`ABUSE`·`ILLEGAL`·`ETC` 중 하나, 설명(`detail`) 200자 이하, `ETC`면 설명 필수
   - 역할 변경: 이메일 255자 이하, `role`은 `USER`·`ADMIN` 중 하나
   - 회원 정지: 이메일 255자 이하, `days` 1–365(빼면 영구 정지), 사유 1–200자 (해제의 `email` 파라미터도 이메일 형식·255자 이하)
@@ -133,6 +136,10 @@ Spring Boot 게시판 프로젝트.
   - 가입 여부를 드러내지 않도록 없는 이메일·탈퇴한 회원도 204이고 메일만 보내지 않습니다. 메일은 요청이 커밋된 뒤 별도 스레드에서 보냅니다(실패하면 로그만).
   - 로컬에서 SMTP 설정(`spring.mail.host`)이 없으면 메일 대신 링크를 로그로 남깁니다. 프런트엔드 주소 기본값은 `http://localhost:3000`입니다.
   - 수명·요청 간격·시간당 한도는 `board.password-reset.token-ttl`·`request-interval`·`hourly-limit`로 바꿉니다. 요청 제한 기록은 메모리에 있어 재시작하면 초기화되고(로그인 실패 횟수와 같음), 실패(500)한 요청은 세지 않습니다. 동시에 기록하는 이메일 수에는 대략의 상한(`board.password-reset.max-tracked-emails`, 기본 10만)이 있어, 가득 차면 처음 보는 이메일은 429입니다. 만료·사용된 토큰은 매일 새벽 5시에 지웁니다(`board.member-token.cleanup-cron`).
+- **이메일 인증(29)**: 가입하면 인증 링크(`{board.frontend.base-url}/email-verification?token=...`)를 메일로 보냅니다. 링크는 24시간 동안 한 번만 쓸 수 있고, 다시 받으면 이전 링크는 무효입니다. 확인은 로그인 없이 부릅니다(다른 기기에서 열 수 있음).
+  - 인증하지 않은 회원은 글·댓글·답글 작성과 글·댓글 신고가 403(`이메일 인증이 필요합니다.`)이고, 로그인·읽기·좋아요·스크랩·닉네임 수정·탈퇴는 됩니다. 정지된 회원에게는 정지 403이 먼저 보입니다. 요청마다 DB를 보므로 인증하면 다시 로그인하지 않아도 바로 씁니다. 관리자는 확인하지 않습니다.
+  - 이 기능 전에 가입한 회원은 마이그레이션(V18)에서 인증된 것으로 채워졌습니다.
+  - 다시 받기는 회원마다 1분에 1번, 1시간에 5번까지이고 가입 때 보낸 메일도 셉니다(`board.email-verification.request-interval`·`hourly-limit`, 메모리). 수명은 `board.email-verification.token-ttl`입니다. 만료·사용된 토큰은 비밀번호 재설정 토큰과 함께 매일 지웁니다.
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.
@@ -146,10 +153,10 @@ Spring Boot 게시판 프로젝트.
 | `spring.datasource.*` | `BOARD_DB_URL`, `BOARD_DB_USERNAME`, `BOARD_DB_PASSWORD` | 기본값 없음. 없으면 시작 실패 |
 | `board.jwt.secret` | `BOARD_JWT_SECRET` | JWT 모드에서 필수 |
 | `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |
-| `spring.mail.*`, `board.mail.from` | `BOARD_MAIL_HOST`, `BOARD_MAIL_PORT`(기본 587), `BOARD_MAIL_USERNAME`, `BOARD_MAIL_PASSWORD`, `BOARD_MAIL_FROM` | 비밀번호 재설정 메일(28). SMTP 인증·STARTTLS 필수. 포트 말고는 기본값 없음, 없으면 시작 실패 |
+| `spring.mail.*`, `board.mail.from` | `BOARD_MAIL_HOST`, `BOARD_MAIL_PORT`(기본 587), `BOARD_MAIL_USERNAME`, `BOARD_MAIL_PASSWORD`, `BOARD_MAIL_FROM` | 비밀번호 재설정(28)·이메일 인증(29) 메일. SMTP 인증·STARTTLS 필수. 포트 말고는 기본값 없음, 없으면 시작 실패 |
 | `board.frontend.base-url` | `BOARD_FRONTEND_BASE_URL` | 메일 링크의 프런트엔드 주소(예: `https://app.example.com`). 기본값 없음, 없으면 시작 실패 |
 
-HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 비밀번호 재설정 요청·재설정(28, 가입된 회원만), 탈퇴, 관리자 삭제·신고 기각·역할 변경·회원 정지·해제·글 고정·해제 같은 보안 이벤트는 `board.security` 로거로 남습니다.
+HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 비밀번호 재설정 요청·재설정(28, 가입된 회원만), 이메일 인증(29), 탈퇴, 관리자 삭제·신고 기각·역할 변경·회원 정지·해제·글 고정·해제 같은 보안 이벤트는 `board.security` 로거로 남습니다.
 로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.
 
 ## Stack

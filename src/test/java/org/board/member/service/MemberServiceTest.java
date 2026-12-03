@@ -42,7 +42,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @DataJpaTest
-@Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class})
+@Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
+        EmailVerificationService.class, EmailVerificationRateLimiter.class})
 class MemberServiceTest {
 
     @Autowired

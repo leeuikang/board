@@ -55,6 +55,7 @@ class MemberWithdrawConcurrencyIntegrationTest {
                                 {"email": "%s", "password": "password1", "nickname": "회원"}
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
+        MemberFixtures.verifyEmail(jdbcTemplate, email);
         return login(email);
     }
 

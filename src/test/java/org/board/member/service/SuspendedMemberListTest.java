@@ -26,7 +26,8 @@ import static org.assertj.core.api.Assertions.within;
 
 /** 정지 회원 목록(docs/26). */
 @DataJpaTest
-@Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class})
+@Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
+        EmailVerificationService.class, EmailVerificationRateLimiter.class})
 class SuspendedMemberListTest {
 
     static final String ADMIN = "admin@test.com";
