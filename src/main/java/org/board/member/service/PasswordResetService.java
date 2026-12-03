@@ -94,6 +94,7 @@ public class PasswordResetService {
      * 토큰으로 회원을 찾고, 회원을 잠근 뒤 토큰을 다시 읽어 사용 처리한다. 같은 토큰이 동시에 와도 잠금을 늦게 얻은 쪽은
      * 사용된 토큰을 보아 400이다. 바꾼 뒤는 08의 비밀번호 변경과 같다: 이전 세션·토큰 무효화, 리프레시 토큰 폐기.
      * 로그인 실패 횟수(09)도 지운다. 정지된 회원도 바꿀 수 있다(정지는 쓰기 금지).
+     * 아직 이메일을 인증하지 않았으면 인증도 된다(docs/29).
      */
     @Transactional
     public void confirm(PasswordResetConfirmRequest request) {
@@ -116,6 +117,10 @@ public class PasswordResetService {
         refreshTokenRepository.revokeAllByMemberId(member.getId(), now);
         loginAttemptService.reset(member.getEmail());
         securityEventLogger.passwordReset(member.getId());
+        if (!member.isEmailVerified()) { // 메일 링크를 열었으니 메일함을 가진 것이 확인됐다(docs/29)
+            member.verifyEmail(now);
+            securityEventLogger.emailVerified(member.getId());
+        }
     }
 
     /** 만료됐거나 이미 쓴 토큰은 다시 쓸 수 없으므로 매일 지운다(25의 예약 작업 설정). */

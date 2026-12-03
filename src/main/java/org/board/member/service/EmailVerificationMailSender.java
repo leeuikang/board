@@ -37,12 +37,12 @@ public class EmailVerificationMailSender {
         String link = frontendBaseUrl + "/email-verification?token=" + event.token();
         String text = """
                 아래 링크를 열어 이메일 인증을 마쳐 주세요. 인증해야 글과 댓글을 쓸 수 있습니다.
-                링크는 %d시간 동안 한 번만 쓸 수 있습니다.
+                링크는 %s 동안 한 번만 쓸 수 있습니다.
 
                 %s
 
                 가입하지 않았다면 이 메일을 무시해 주세요.
-                """.formatted(hoursRoundedUp(tokenTtl), link);
+                """.formatted(describeTtl(tokenTtl), link);
         try {
             mailer.send(event.email(), SUBJECT, text);
         } catch (RuntimeException e) {
@@ -50,8 +50,12 @@ public class EmailVerificationMailSender {
         }
     }
 
-    /** 본문에 적는 시간. 내림하면 실제보다 짧게 적히므로 올림한다. */
-    private static long hoursRoundedUp(Duration duration) {
-        return (duration.toSeconds() + 3599) / 3600;
+    /**
+     * 본문에 적는 유효 시간. 시간 단위로 나누어떨어지면 시간으로, 아니면 분(28과 같이 올림)으로 적는다.
+     * 시간으로 올림하면 30분을 1시간으로 적어 실제보다 길게 알리게 된다.
+     */
+    private static String describeTtl(Duration duration) {
+        long seconds = duration.toSeconds();
+        return seconds % 3600 == 0 ? (seconds / 3600) + "시간" : ((seconds + 59) / 60) + "분";
     }
 }

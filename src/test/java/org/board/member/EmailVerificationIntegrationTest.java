@@ -396,4 +396,20 @@ class EmailVerificationIntegrationTest {
         assertThat(statuses.get(0)).isIn(204, 400);
         assertThat(memberRepository.findById(id).orElseThrow().isWithdrawn()).isTrue();
     }
+
+    @Test
+    void 이미_인증된_회원이_남은_링크를_눌러도_처음_인증_시각은_그대로다(CapturedOutput output) throws Exception {
+        signUp("already@verify.com");
+        String token = mailer.awaitVerificationTo("already@verify.com").token();
+        jdbcTemplate.update("update member set email_verified_at = timestamp with time zone '2026-01-01 00:00:00+00' "
+                + "where email = ?", "already@verify.com");
+
+        confirm(token).andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForObject("select email_verified_at from member where email = ?",
+                java.time.OffsetDateTime.class, "already@verify.com").toInstant())
+                .isEqualTo(Instant.parse("2026-01-01T00:00:00Z"));
+        long id = memberRepository.findByEmail("already@verify.com").orElseThrow().getId();
+        assertThat(output).doesNotContain("event=EMAIL_VERIFIED memberId=" + id + " ");
+    }
 }

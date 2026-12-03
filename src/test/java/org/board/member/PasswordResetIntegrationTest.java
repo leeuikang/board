@@ -322,4 +322,24 @@ class PasswordResetIntegrationTest {
         // 가입되지 않은 이메일의 요청은 남기지 않는다(요청 로그는 한 줄뿐)
         assertThat(output.toString().split("event=PASSWORD_RESET_REQUESTED", -1)).hasSize(2);
     }
+
+    @Test
+    void 미인증_회원이_재설정하면_이메일도_인증된다(CapturedOutput output) throws Exception {
+        signUp("unverified@reset.com");
+        long id = memberRepository.findByEmail("unverified@reset.com").orElseThrow().getId();
+
+        confirm(requestToken("unverified@reset.com"), "new-password1").andExpect(status().isNoContent());
+
+        MockHttpSession session = (MockHttpSession) login("unverified@reset.com", "new-password1")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailVerified").value(true))
+                .andReturn().getRequest().getSession();
+        mockMvc.perform(post("/api/posts").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isCreated());
+        assertThat(output).contains("event=EMAIL_VERIFIED memberId=" + id + " ip=127.0.0.1");
+    }
 }
