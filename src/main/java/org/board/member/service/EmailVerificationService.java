@@ -80,8 +80,10 @@ public class EmailVerificationService {
                 .filter(t -> t.isUsable(now))
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_EMAIL_VERIFICATION_TOKEN));
         token.use(now);
-        member.verifyEmail(now);
-        securityEventLogger.emailVerified(member.getId());
+        if (!member.isEmailVerified()) { // 토큰 밖(DB 수정 등)에서 이미 인증됐으면 처음 시각을 그대로 둔다
+            member.verifyEmail(now);
+            securityEventLogger.emailVerified(member.getId());
+        }
     }
 
     private void issueToken(Member member) {
