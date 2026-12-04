@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-29 / 30 단계 완료
+29 / 33 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -41,6 +41,9 @@ Spring Boot 게시판 프로젝트.
 | 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 29 | [이메일 인증](docs/29-email-verification.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 30 | [회원 차단](docs/30-member-block.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 31 | [조회수 중복 방지](docs/31-view-count-dedupe.md) | ⬜ 예정 |
+| 32 | [이메일 변경](docs/32-email-change.md) | ⬜ 예정 |
+| 33 | [신고 자동 숨김](docs/33-report-auto-hide.md) | ⬜ 예정 |
 
 ## 구현된 API
 
