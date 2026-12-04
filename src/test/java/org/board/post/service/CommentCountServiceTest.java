@@ -73,7 +73,7 @@ class CommentCountServiceTest {
     private List<String> titles(PostSort sort, String keyword) {
         entityManager.flush();
         entityManager.clear();
-        return postService.findAll(null, keyword, sort, 0, 10).content().stream()
+        return postService.findAll(null, null, keyword, sort, 0, 10).content().stream()
                 .map(PostSummaryResponse::title).toList();
     }
 
@@ -139,7 +139,7 @@ class CommentCountServiceTest {
         entityManager.flush();
         entityManager.clear();
 
-        PageResponse<PostSummaryResponse> list = postService.findAll(null, null, PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> list = postService.findAll(null, null, null, PostSort.LATEST, 0, 10);
         PostResponse updated = postService.update(EMAIL, postId, new PostUpdateRequest(null, "새 제목", "새 본문"));
         PageResponse<PostSummaryResponse> mine = postService.findMine(EMAIL, 0, 10);
 

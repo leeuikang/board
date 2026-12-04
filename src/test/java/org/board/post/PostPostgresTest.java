@@ -67,7 +67,7 @@ class PostPostgresTest {
     }
 
     private long searchCount(String keyword) {
-        return postService.findAll(null, keyword, PostSort.LATEST, 0, 10).totalElements();
+        return postService.findAll(null, null, keyword, PostSort.LATEST, 0, 10).totalElements();
     }
 
     @Test

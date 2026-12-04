@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,7 +44,7 @@ class MemberPostControllerTest {
     void 로그인_없이_닉네임과_글_페이지를_돌려준다() throws Exception {
         PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("NOTICE", "공지", true), "제목",
                 "작성자", 7L, 3, 2, 5, LocalDateTime.now(), LocalDateTime.now());
-        given(postService.findByMember(7L, 1, 5)).willReturn(
+        given(postService.findByMember(null, 7L, 1, 5)).willReturn(
                 new MemberPostsResponse("작성자", new PageResponse<>(List.of(post), 1, 5, 6, 2)));
 
         mockMvc.perform(get("/api/members/7/posts").param("page", "1").param("size", "5"))
@@ -58,14 +59,14 @@ class MemberPostControllerTest {
 
     @Test
     void 기본값은_첫_페이지_10개다() throws Exception {
-        given(postService.findByMember(7L, 0, 10))
+        given(postService.findByMember(null, 7L, 0, 10))
                 .willReturn(new MemberPostsResponse("작성자", new PageResponse<>(List.of(), 0, 10, 0, 0)));
 
         mockMvc.perform(get("/api/members/7/posts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.posts.content").isEmpty());
 
-        verify(postService).findByMember(7L, 0, 10);
+        verify(postService).findByMember(null, 7L, 0, 10);
     }
 
     @Test
@@ -80,9 +81,21 @@ class MemberPostControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "viewer@test.com")
+    void 로그인했으면_내_이메일을_넘겨_차단한_회원의_글을_뺀다() throws Exception {
+        given(postService.findByMember("viewer@test.com", 7L, 0, 10))
+                .willReturn(new MemberPostsResponse("작성자", new PageResponse<>(List.of(), 0, 10, 0, 0)));
+
+        mockMvc.perform(get("/api/members/7/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.posts.totalElements").value(0));
+        verify(postService).findByMember("viewer@test.com", 7L, 0, 10);
+    }
+
+    @Test
     void 없는_회원과_탈퇴한_회원은_404다() throws Exception {
-        given(postService.findByMember(8L, 0, 10)).willThrow(new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
-        given(postService.findByMember(9L, 0, 10)).willThrow(new BusinessException(ErrorCode.MEMBER_WITHDRAWN));
+        given(postService.findByMember(null, 8L, 0, 10)).willThrow(new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        given(postService.findByMember(null, 9L, 0, 10)).willThrow(new BusinessException(ErrorCode.MEMBER_WITHDRAWN));
 
         mockMvc.perform(get("/api/members/8/posts"))
                 .andExpect(status().isNotFound())

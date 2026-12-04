@@ -83,8 +83,8 @@ class PostServiceTest {
             postService.create(EMAIL, new PostCreateRequest("FREE", "제목" + i, "본문"));
         }
 
-        PageResponse<PostSummaryResponse> first = postService.findAll(null, null, PostSort.LATEST, 0, 10);
-        PageResponse<PostSummaryResponse> second = postService.findAll(null, null, PostSort.LATEST, 1, 10);
+        PageResponse<PostSummaryResponse> first = postService.findAll(null, null, null, PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> second = postService.findAll(null, null, null, PostSort.LATEST, 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.content().get(0).title()).isEqualTo("제목12");
@@ -101,7 +101,7 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("FREE", "JPA", "관계 없는 내용"));
         postService.create(EMAIL, new PostCreateRequest("FREE", "스프링 시큐리티", "본문"));
 
-        PageResponse<PostSummaryResponse> result = postService.findAll(null, "스프링", PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> result = postService.findAll(null, null, "스프링", PostSort.LATEST, 0, 10);
 
         assertThat(result.content()).extracting(PostSummaryResponse::title)
                 .containsExactly("스프링 시큐리티", "자바 기초", "스프링 입문");
@@ -114,7 +114,7 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("FREE", "Spring Boot", "본문"));
         postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "SPRING 내용"));
 
-        assertThat(postService.findAll(null, "sPrInG", PostSort.LATEST, 0, 10).content()).hasSize(2);
+        assertThat(postService.findAll(null, null, "sPrInG", PostSort.LATEST, 0, 10).content()).hasSize(2);
     }
 
     @Test
@@ -124,8 +124,8 @@ class PostServiceTest {
         }
         postService.create(EMAIL, new PostCreateRequest("FREE", "다른 글", "본문"));
 
-        PageResponse<PostSummaryResponse> first = postService.findAll(null, "스프링", PostSort.LATEST, 0, 10);
-        PageResponse<PostSummaryResponse> second = postService.findAll(null, "스프링", PostSort.LATEST, 1, 10);
+        PageResponse<PostSummaryResponse> first = postService.findAll(null, null, "스프링", PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> second = postService.findAll(null, null, "스프링", PostSort.LATEST, 1, 10);
 
         assertThat(first.content()).hasSize(10);
         assertThat(first.totalElements()).isEqualTo(12);
@@ -138,16 +138,16 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("FREE", "첫째", "본문"));
         postService.create(EMAIL, new PostCreateRequest("FREE", "둘째", "본문"));
 
-        assertThat(postService.findAll(null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
-        assertThat(postService.findAll(null, "", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
-        assertThat(postService.findAll(null, "   ", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
+        assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
+        assertThat(postService.findAll(null, null, "", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
+        assertThat(postService.findAll(null, null, "   ", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
     }
 
     @Test
     void 일치하는_글이_없으면_빈_페이지를_반환한다() {
         postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
 
-        PageResponse<PostSummaryResponse> result = postService.findAll(null, "없는키워드", PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> result = postService.findAll(null, null, "없는키워드", PostSort.LATEST, 0, 10);
 
         assertThat(result.content()).isEmpty();
         assertThat(result.totalElements()).isZero();
@@ -160,11 +160,11 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("FREE", "100 보장", "본문"));
         postService.create(EMAIL, new PostCreateRequest("FREE", "axb 규칙", "본문"));
 
-        assertThat(postService.findAll(null, "100%", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
+        assertThat(postService.findAll(null, null, "100%", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("100% 보장");
-        assertThat(postService.findAll(null, "a_b", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
+        assertThat(postService.findAll(null, null, "a_b", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("a_b 규칙");
-        assertThat(postService.findAll(null, "%", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
+        assertThat(postService.findAll(null, null, "%", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -172,7 +172,7 @@ class PostServiceTest {
         String content = "가".repeat(2400) + " 스프링 " + "나".repeat(2400); // 5000자 제한 안, 255자보다 훨씬 뒤
         postService.create(EMAIL, new PostCreateRequest("FREE", "제목", content));
 
-        assertThat(postService.findAll(null, "스프링", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
+        assertThat(postService.findAll(null, null, "스프링", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
     }
 
     @Test
@@ -181,9 +181,9 @@ class PostServiceTest {
         postService.create(EMAIL, new PostCreateRequest("FREE", "wow 대박", "본문"));
         postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문에 a!% 기호"));
 
-        assertThat(postService.findAll(null, "wow!", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
+        assertThat(postService.findAll(null, null, "wow!", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("wow! 대박");
-        assertThat(postService.findAll(null, "a!%", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
+        assertThat(postService.findAll(null, null, "a!%", PostSort.LATEST, 0, 10).content()).extracting(PostSummaryResponse::title)
                 .containsExactly("제목");
     }
 
@@ -373,10 +373,10 @@ class PostServiceTest {
         postService.like(OTHER_EMAIL, liked.id());
         entityManager.clear(); // 좋아요 수는 일괄 갱신이라, 이 테스트의 한 트랜잭션에 남은 캐시를 비워야 새 값을 읽는다
 
-        assertThat(postService.findAll(null, null, PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).content())
                 .extracting(PostSummaryResponse::title, PostSummaryResponse::likeCount)
                 .containsExactly(tuple("그냥 글", 0L), tuple("좋아요 받은 글", 2L));
-        assertThat(postService.findAll(null, "좋아요", PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(null, null, "좋아요", PostSort.LATEST, 0, 10).content())
                 .extracting(PostSummaryResponse::likeCount).containsExactly(2L);
         assertThat(postService.findMine(EMAIL, 0, 10).content())
                 .extracting(PostSummaryResponse::likeCount).containsExactly(0L, 2L);
@@ -401,7 +401,7 @@ class PostServiceTest {
 
         assertThat(postService.findById(created.id()).viewCount()).isEqualTo(1);
         assertThat(postService.findById(created.id()).viewCount()).isEqualTo(2);
-        assertThat(postService.findAll(null, null, PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).content())
                 .extracting(PostSummaryResponse::viewCount).containsExactly(2L);
     }
 
@@ -431,18 +431,18 @@ class PostServiceTest {
         postService.findById(first.id());
         entityManager.clear();
 
-        assertThat(titles(postService.findAll(null, null, PostSort.LATEST, 0, 10))).containsExactly("셋째", "둘째", "첫째");
-        assertThat(titles(postService.findAll(null, null, PostSort.LIKES, 0, 10))).containsExactly("첫째", "둘째", "셋째");
-        assertThat(titles(postService.findAll(null, null, PostSort.VIEWS, 0, 10))).containsExactly("둘째", "첫째", "셋째");
+        assertThat(titles(postService.findAll(null, null, null, PostSort.LATEST, 0, 10))).containsExactly("셋째", "둘째", "첫째");
+        assertThat(titles(postService.findAll(null, null, null, PostSort.LIKES, 0, 10))).containsExactly("첫째", "둘째", "셋째");
+        assertThat(titles(postService.findAll(null, null, null, PostSort.VIEWS, 0, 10))).containsExactly("둘째", "첫째", "셋째");
 
         // 좋아요 수가 같으면 최신 글 먼저
         postService.like(OTHER_EMAIL, second.id());
         entityManager.clear();
-        assertThat(titles(postService.findAll(null, null, PostSort.LIKES, 0, 10))).containsExactly("둘째", "첫째", "셋째");
+        assertThat(titles(postService.findAll(null, null, null, PostSort.LIKES, 0, 10))).containsExactly("둘째", "첫째", "셋째");
         postService.like(EMAIL, third.id());
         postService.like(OTHER_EMAIL, third.id());
         entityManager.clear();
-        assertThat(titles(postService.findAll(null, null, PostSort.LIKES, 0, 10))).containsExactly("셋째", "둘째", "첫째");
+        assertThat(titles(postService.findAll(null, null, null, PostSort.LIKES, 0, 10))).containsExactly("셋째", "둘째", "첫째");
     }
 
     @Test
@@ -455,8 +455,8 @@ class PostServiceTest {
         postService.like(EMAIL, b.id());
         entityManager.clear();
 
-        PageResponse<PostSummaryResponse> firstPage = postService.findAll(null, "스프링", PostSort.LIKES, 0, 1);
-        PageResponse<PostSummaryResponse> secondPage = postService.findAll(null, "스프링", PostSort.LIKES, 1, 1);
+        PageResponse<PostSummaryResponse> firstPage = postService.findAll(null, null, "스프링", PostSort.LIKES, 0, 1);
+        PageResponse<PostSummaryResponse> secondPage = postService.findAll(null, null, "스프링", PostSort.LIKES, 1, 1);
 
         assertThat(firstPage.totalElements()).isEqualTo(2);
         assertThat(titles(firstPage)).containsExactly("스프링 A");

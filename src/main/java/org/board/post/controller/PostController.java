@@ -52,6 +52,7 @@ public class PostController {
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping
     public PageResponse<PostSummaryResponse> findAll(
+            Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
             @RequestParam(required = false) @Size(max = 20, message = "20자 이하여야 합니다.") String board,
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
             @RequestParam(defaultValue = "latest") String sort,
@@ -59,7 +60,8 @@ public class PostController {
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return postService.findAll(board, keyword, PostSort.from(sort), page, size);
+        return postService.findAll(principal == null ? null : principal.getName(), board, keyword,
+                PostSort.from(sort), page, size);
     }
 
     @Operation(summary = "고정 공지 (관리자가 고정한 글, 고정한 시각 최신순)")

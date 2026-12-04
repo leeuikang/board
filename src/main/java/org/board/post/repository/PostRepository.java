@@ -17,21 +17,38 @@ import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
-    /** 한 게시판의 글(docs/23). */
+    /**
+     * 목록에서 viewerEmail의 회원이 차단한 회원의 글을 뺀다(docs/30). 로그인하지 않아 viewerEmail이 null이면
+     * {@code b.blocker.email = null}이 참이 되는 행이 없어 아무 글도 빠지지 않는다. 쿼리 수는 차단 수와 무관하다.
+     */
+    String NOT_BLOCKED_BY_VIEWER = """
+            not exists (select 1 from MemberBlock b
+                        where b.blocker.email = :viewerEmail and b.blocked.id = p.member.id)
+            """;
+
+    /** 한 게시판의 글(docs/23). 관리자만 쓰는 게시판(공지)이면 서비스가 viewerEmail을 null로 넘겨 차단과 무관하게 보인다(docs/30). */
     @EntityGraph(attributePaths = {"member", "board"})
-    Page<Post> findByBoardId(Long boardId, Pageable pageable);
+    @Query("select p from Post p where p.board.id = :boardId and " + NOT_BLOCKED_BY_VIEWER)
+    Page<Post> findByBoardId(@Param("boardId") Long boardId, @Param("viewerEmail") String viewerEmail,
+                             Pageable pageable);
 
     /** board 없이 조회한 전체 목록. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
     @EntityGraph(attributePaths = {"member", "board"})
-    Page<Post> findByBoardAdminOnlyFalse(Pageable pageable);
+    @Query("select p from Post p where p.board.adminOnly = false and " + NOT_BLOCKED_BY_VIEWER)
+    Page<Post> findByBoardAdminOnlyFalse(@Param("viewerEmail") String viewerEmail, Pageable pageable);
 
     /** 내 글은 게시판과 무관하게 모두. */
     @EntityGraph(attributePaths = {"member", "board"})
     Page<Post> findByMemberEmail(String email, Pageable pageable);
 
-    /** 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). */
+    /**
+     * 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). 차단한 회원이면 공지만 남는다(docs/30).
+     */
     @EntityGraph(attributePaths = {"member", "board"})
-    Page<Post> findByMemberId(Long memberId, Pageable pageable);
+    @Query("select p from Post p where p.member.id = :memberId and (p.board.adminOnly = true or "
+            + NOT_BLOCKED_BY_VIEWER + ")")
+    Page<Post> findByMemberId(@Param("memberId") Long memberId, @Param("viewerEmail") String viewerEmail,
+                              Pageable pageable);
 
     boolean existsByBoardId(Long boardId);
 
@@ -91,8 +108,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             where p.board.id = :boardId
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
-            """)
-    Page<Post> searchInBoard(@Param("boardId") Long boardId, @Param("keyword") String keyword, Pageable pageable);
+            """ + "and " + NOT_BLOCKED_BY_VIEWER)
+    Page<Post> searchInBoard(@Param("boardId") Long boardId, @Param("keyword") String keyword,
+                             @Param("viewerEmail") String viewerEmail, Pageable pageable);
 
     /** searchInBoard와 같은 조건으로 전체 목록에서 찾는다. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
     @EntityGraph(attributePaths = {"member", "board"})
@@ -101,6 +119,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             where p.board.adminOnly = false
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
-            """)
-    Page<Post> search(@Param("keyword") String keyword, Pageable pageable);
+            """ + "and " + NOT_BLOCKED_BY_VIEWER)
+    Page<Post> search(@Param("keyword") String keyword, @Param("viewerEmail") String viewerEmail,
+                      Pageable pageable);
 }

@@ -14,6 +14,7 @@ import org.board.member.dto.MemberWithdrawRequest;
 import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
+import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.notification.repository.NotificationRepository;
@@ -48,13 +49,15 @@ public class MemberService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SecurityEventLogger securityEventLogger;
     private final EmailVerificationService emailVerificationService;
+    private final MemberBlockRepository memberBlockRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
                          NotificationRepository notificationRepository, PasswordEncoder passwordEncoder,
                          LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
                          SecurityEventLogger securityEventLogger,
-                         EmailVerificationService emailVerificationService) {
+                         EmailVerificationService emailVerificationService,
+                         MemberBlockRepository memberBlockRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -65,6 +68,7 @@ public class MemberService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.securityEventLogger = securityEventLogger;
         this.emailVerificationService = emailVerificationService;
+        this.memberBlockRepository = memberBlockRepository;
     }
 
     @Transactional
@@ -132,6 +136,7 @@ public class MemberService {
         // 스크랩은 수를 두지 않으므로 글을 잠글 필요가 없다. 회원을 잠갔으므로 새 스크랩도 생기지 않는다(docs/18).
         bookmarkRepository.deleteByMemberId(member.getId());
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
+        memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());

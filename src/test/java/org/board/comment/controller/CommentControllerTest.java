@@ -47,9 +47,9 @@ class CommentControllerTest {
     CommentService commentService;
 
     private final CommentResponse response = new CommentResponse(
-            1L, 10L, null, "댓글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now());
+            1L, 10L, null, "댓글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now());
     private final CommentThreadResponse thread = new CommentThreadResponse(
-            1L, 10L, null, "댓글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now(), 1, List.of(response));
+            1L, 10L, null, "댓글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now(), 1, List.of(response));
     private final PageResponse<CommentThreadResponse> page = new PageResponse<>(List.of(thread), 0, 10, 1, 1);
 
     @Test
@@ -69,7 +69,7 @@ class CommentControllerTest {
 
     @Test
     void 목록은_기본_page_0_size_10으로_200과_댓글_페이지를_반환한다() throws Exception {
-        given(commentService.findAllByPost(10L, 0, 10)).willReturn(page);
+        given(commentService.findAllByPost("user@test.com", 10L, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments"))
                 .andExpect(status().isOk())
@@ -84,12 +84,12 @@ class CommentControllerTest {
 
     @Test
     void 목록은_page와_size를_넘겨받는다() throws Exception {
-        given(commentService.findAllByPost(10L, 2, 5)).willReturn(page);
+        given(commentService.findAllByPost("user@test.com", 10L, 2, 5)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk());
 
-        verify(commentService).findAllByPost(10L, 2, 5);
+        verify(commentService).findAllByPost("user@test.com", 10L, 2, 5);
     }
 
     @Test
@@ -148,7 +148,7 @@ class CommentControllerTest {
 
     @Test
     void 없는_게시글의_목록은_404를_반환한다() throws Exception {
-        given(commentService.findAllByPost(99L, 0, 10)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
+        given(commentService.findAllByPost("user@test.com", 99L, 0, 10)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(get("/api/posts/99/comments"))
                 .andExpect(status().isNotFound());
@@ -239,7 +239,7 @@ class CommentControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_목록_조회는_가능하다() throws Exception {
-        given(commentService.findAllByPost(10L, 0, 10)).willReturn(page);
+        given(commentService.findAllByPost(null, 10L, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments")).andExpect(status().isOk());
     }
@@ -281,7 +281,7 @@ class CommentControllerTest {
     @Test
     void 답글_작성은_parentId를_넘기고_201과_parentId를_반환한다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now());
         given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class))).willReturn(reply);
 
         mockMvc.perform(post("/api/posts/10/comments")
@@ -312,10 +312,10 @@ class CommentControllerTest {
     @Test
     void 목록은_답글_수와_답글을_함께_반환한다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now());
         CommentThreadResponse withReplies = new CommentThreadResponse(
-                1L, 10L, null, "댓글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
-        given(commentService.findAllByPost(10L, 0, 10))
+                1L, 10L, null, "댓글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
+        given(commentService.findAllByPost("user@test.com", 10L, 0, 10))
                 .willReturn(new PageResponse<>(List.of(withReplies), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/10/comments"))
@@ -329,8 +329,8 @@ class CommentControllerTest {
     @WithAnonymousUser
     void 답글_목록은_로그인_없이_조회할_수_있고_기본_page_0_size_10이다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, LocalDateTime.now(), LocalDateTime.now());
-        given(commentService.findReplies(1L, 0, 10)).willReturn(new PageResponse<>(List.of(reply), 0, 10, 1, 1));
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, LocalDateTime.now(), LocalDateTime.now());
+        given(commentService.findReplies(null, 1L, 0, 10)).willReturn(new PageResponse<>(List.of(reply), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/comments/1/replies"))
                 .andExpect(status().isOk())
@@ -343,7 +343,7 @@ class CommentControllerTest {
         mockMvc.perform(get("/api/comments/1/replies").param("size", "101")).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/comments/1/replies").param("page", "-1")).andExpect(status().isBadRequest());
 
-        given(commentService.findReplies(999L, 0, 10)).willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        given(commentService.findReplies("user@test.com", 999L, 0, 10)).willThrow(new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         mockMvc.perform(get("/api/comments/999/replies")).andExpect(status().isNotFound());
     }
 }

@@ -81,7 +81,7 @@ class MemberPostServiceTest {
         Long qna = post(writer, "QNA", "질문").getId();
         flushAndClear();
 
-        MemberPostsResponse response = postService.findByMember(writer.getId(), 0, 10);
+        MemberPostsResponse response = postService.findByMember(null, writer.getId(), 0, 10);
 
         assertThat(response.nickname()).isEqualTo("작성자");
         assertThat(response.posts().content()).extracting(PostSummaryResponse::id).containsExactly(qna, notice, first);
@@ -94,14 +94,14 @@ class MemberPostServiceTest {
 
     @Test
     void 글이_없어도_닉네임과_빈_페이지를_돌려주고_페이지를_나눈다() {
-        assertThat(postService.findByMember(other.getId(), 0, 10).posts().content()).isEmpty();
-        assertThat(postService.findByMember(other.getId(), 0, 10).nickname()).isEqualTo("다른사람");
+        assertThat(postService.findByMember(null, other.getId(), 0, 10).posts().content()).isEmpty();
+        assertThat(postService.findByMember(null, other.getId(), 0, 10).nickname()).isEqualTo("다른사람");
 
         for (int i = 0; i < 3; i++) {
             post(writer, "FREE", "글" + i);
         }
         flushAndClear();
-        MemberPostsResponse page1 = postService.findByMember(writer.getId(), 1, 2);
+        MemberPostsResponse page1 = postService.findByMember(null, writer.getId(), 1, 2);
         assertThat(page1.posts().content()).extracting(PostSummaryResponse::title).containsExactly("글0");
         assertThat(page1.posts().totalPages()).isEqualTo(2);
     }
@@ -112,8 +112,8 @@ class MemberPostServiceTest {
         writer.withdraw("unusable");
         flushAndClear();
 
-        assertThat(errorOf(() -> postService.findByMember(999_999L, 0, 10))).isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
-        assertThat(errorOf(() -> postService.findByMember(writer.getId(), 0, 10))).isEqualTo(ErrorCode.MEMBER_WITHDRAWN);
+        assertThat(errorOf(() -> postService.findByMember(null, 999_999L, 0, 10))).isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
+        assertThat(errorOf(() -> postService.findByMember(null, writer.getId(), 0, 10))).isEqualTo(ErrorCode.MEMBER_WITHDRAWN);
     }
 
     @Test
@@ -174,7 +174,7 @@ class MemberPostServiceTest {
     private long queryCount(Statistics statistics) {
         flushAndClear();
         statistics.clear();
-        MemberPostsResponse response = postService.findByMember(writer.getId(), 0, 10);
+        MemberPostsResponse response = postService.findByMember(null, writer.getId(), 0, 10);
         assertThat(response.posts().content()).allMatch(p -> p.board() != null && p.authorId() != null);
         return statistics.getPrepareStatementCount();
     }

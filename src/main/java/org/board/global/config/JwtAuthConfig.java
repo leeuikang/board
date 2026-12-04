@@ -15,9 +15,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
@@ -61,9 +64,26 @@ public class JwtAuthConfig {
                                    RefreshTokenCookies refreshTokenCookies) {
         // 서명·만료는 디코더가, 회원 존재와 비밀번호 변경·재가입 이후 발급 여부는 CredentialsCheckFilter가 본다.
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
-        // 만료된 토큰을 계속 보내는 클라이언트도 다시 로그인하고 글을 볼 수 있도록 공개 요청에서는 토큰을 무시
-        BearerTokenResolver resolver = request ->
-                SecurityConfig.PUBLIC_ENDPOINTS.matches(request) ? null : defaultResolver.resolve(request);
+        // 만료된 토큰을 계속 보내는 클라이언트도 다시 로그인하고 글을 볼 수 있도록 공개 요청에서는 잘못된 토큰을 무시한다.
+        // 공개 조회(GET)에 붙은 올바른 토큰은 써서, 로그인한 회원의 목록에서 차단한 회원을 뺀다(docs/30).
+        // 그래서 공개 조회는 토큰을 두 번 검증한다. 가입·로그인 같은 공개 POST는 지금처럼 토큰을 보지 않는다.
+        BearerTokenResolver resolver = request -> {
+            if (!SecurityConfig.PUBLIC_ENDPOINTS.matches(request)) {
+                return defaultResolver.resolve(request);
+            }
+            if (!HttpMethod.GET.matches(request.getMethod())) {
+                return null;
+            }
+            try {
+                String token = defaultResolver.resolve(request);
+                if (token != null) {
+                    jwtDecoder.decode(token);
+                }
+                return token;
+            } catch (OAuth2AuthenticationException | JwtException e) {
+                return null;
+            }
+        };
         return (http, entryPoint) -> http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // 액세스 토큰 없이도 쿠키의 리프레시 토큰을 폐기하고 쿠키를 지운다(docs/12)

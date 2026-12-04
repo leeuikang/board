@@ -76,4 +76,5 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 - 25에서 `V15__notification_read_at_index.sql`(알림 `read_at` 인덱스, 오래된 알림 정리용)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
 - 26에서 `V16__member_suspension_record.sql`(회원 `suspended_at`·`suspended_by_id`(FK 없음)과 `(suspended, suspended_until)` 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
 - 28에서 `V17__member_token.sql`(메일 토큰 테이블 `member_token`, 회원 FK(ON DELETE 없음), `token_hash` 유일, `(member_id, type)`·`expires_at` 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 같은 토큰으로 동시에 재설정하는 경우(`PasswordResetIntegrationTest`)도 이때 실제 DB에서 확인합니다.
+- 30에서 `V19__member_block.sql`(회원 차단 테이블 `member_block`, `unique(blocker_id, blocked_id)`, 차단하는 회원 FK만 있고 대상 회원은 교착을 피하려고 FK 없음, `blocked_id` 인덱스)이 추가되었습니다. H2에서만 확인했습니다. PostgreSQL에서는 목록의 `not exists` 차단 조건(로그인한 요청과 `viewerEmail` null), 서로 동시에 차단해도 교착이 없는지(H2는 FK 확인에 잠그지 않아 잡지 못함), 목록 쿼리 계획(`EXPLAIN`)을 위 완료 기준과 함께 확인합니다.
 - 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).
