@@ -29,7 +29,7 @@ dependencies {
     // 비밀번호 재설정 메일(docs/28)
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     // API 문서(docs/19). Spring Boot 4.1.2로 빌드된 버전
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly 'com.h2database:h2'
