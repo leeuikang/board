@@ -17,6 +17,7 @@ public enum ErrorCode {
     MEMBER_WITHDRAWN(HttpStatus.NOT_FOUND, "탈퇴한 회원입니다."),
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
+    CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
     CANNOT_REPORT_OWN_POST(HttpStatus.BAD_REQUEST, "자신의 글은 신고할 수 없습니다."),
     CANNOT_REPORT_OWN_COMMENT(HttpStatus.BAD_REQUEST, "자신의 댓글은 신고할 수 없습니다."),
     PASSWORD_TOO_LONG(HttpStatus.BAD_REQUEST, "password: 비밀번호가 너무 깁니다. (최대 72바이트)"),
@@ -40,6 +41,7 @@ public enum ErrorCode {
     EMAIL_VERIFICATION_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "인증 메일을 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
     DUPLICATE_BOARD(HttpStatus.CONFLICT, "이미 있는 게시판 코드입니다."),
+    BLOCK_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "차단은 최대 1,000명까지 할 수 있습니다. 차단을 해제한 뒤 다시 시도해 주세요."),
     BOARD_NOT_EMPTY(HttpStatus.CONFLICT, "글이 있는 게시판은 삭제할 수 없습니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
     ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다.");

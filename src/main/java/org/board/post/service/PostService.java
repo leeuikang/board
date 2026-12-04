@@ -65,20 +65,26 @@ public class PostService {
         return PostResponse.from(post);
     }
 
-    /** board가 없거나 비어 있으면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). 없는 게시판은 400. */
-    public PageResponse<PostSummaryResponse> findAll(String boardCode, String keyword, PostSort sort, int page,
-                                                     int size) {
+    /**
+     * board가 없거나 비어 있으면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). 없는 게시판은 400.
+     * 로그인했으면(viewerEmail) 차단한 회원의 글을 뺀다. 공지 게시판의 글은 차단과 무관하게 보인다(docs/30).
+     */
+    public PageResponse<PostSummaryResponse> findAll(String viewerEmail, String boardCode, String keyword,
+                                                     PostSort sort, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, sort.toSort());
         boolean hasKeyword = keyword != null && !keyword.isBlank();
         Page<Post> posts;
         if (boardCode == null || boardCode.isBlank()) { // keyword처럼 빈 값(board=)은 조건 없음
-            posts = hasKeyword ? postRepository.search(escapeLike(keyword.strip()), pageable)
-                    : postRepository.findByBoardAdminOnlyFalse(pageable);
+            posts = hasKeyword ? postRepository.search(escapeLike(keyword.strip()), viewerEmail, pageable)
+                    : postRepository.findByBoardAdminOnlyFalse(viewerEmail, pageable);
         } else {
-            Long boardId = boardRepository.findByCode(boardCode)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD)).getId();
-            posts = hasKeyword ? postRepository.searchInBoard(boardId, escapeLike(keyword.strip()), pageable)
-                    : postRepository.findByBoardId(boardId, pageable);
+            Board board = boardRepository.findByCode(boardCode)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD));
+            // 공지 게시판의 글은 차단과 무관하게 보인다. 쿼리에 OR를 두지 않으려고 차단 조건을 끈다(docs/30)
+            String filterBy = board.isAdminOnly() ? null : viewerEmail;
+            posts = hasKeyword
+                    ? postRepository.searchInBoard(board.getId(), escapeLike(keyword.strip()), filterBy, pageable)
+                    : postRepository.findByBoardId(board.getId(), filterBy, pageable);
         }
         return toPageResponse(posts);
     }
@@ -90,9 +96,9 @@ public class PostService {
 
     /**
      * 회원 글 목록(docs/27). 로그인 없이 부를 수 있다. 게시판과 무관하게 모두(공지 포함), 최신순.
-     * 없는 회원은 404, 탈퇴한 회원도 404(탈퇴한 회원입니다)다.
+     * 없는 회원은 404, 탈퇴한 회원도 404(탈퇴한 회원입니다)다. 로그인한 내가 차단한 회원이면 공지만 남는다(docs/30).
      */
-    public MemberPostsResponse findByMember(Long memberId, int page, int size) {
+    public MemberPostsResponse findByMember(String viewerEmail, Long memberId, int page, int size) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         if (member.isWithdrawn()) {
@@ -100,7 +106,7 @@ public class PostService {
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return new MemberPostsResponse(member.getNickname(),
-                toPageResponse(postRepository.findByMemberId(memberId, pageable)));
+                toPageResponse(postRepository.findByMemberId(memberId, viewerEmail, pageable)));
     }
 
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts) {

@@ -14,15 +14,18 @@ public record CommentThreadResponse(
         String author,
         Long authorId,
         boolean deleted,
+        boolean blocked,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         long replyCount,
         List<CommentResponse> replies
 ) {
 
-    public static CommentThreadResponse from(Comment comment, long replyCount, List<CommentResponse> replies) {
-        CommentResponse base = CommentResponse.from(comment);
+    public static CommentThreadResponse from(Comment comment, boolean authorBlocked, long replyCount,
+                                             List<CommentResponse> replies) {
+        CommentResponse base = CommentResponse.from(comment, authorBlocked);
         return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
-                base.authorId(), base.deleted(), base.createdAt(), base.updatedAt(), replyCount, replies);
+                base.authorId(), base.deleted(), base.blocked(), base.createdAt(), base.updatedAt(), replyCount,
+                replies);
     }
 }

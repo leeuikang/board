@@ -87,7 +87,7 @@ class CommentReplyServiceTest {
         comment(EMAIL, postId, "다른 최상위", null);
 
         assertThat(first.parentId()).isEqualTo(parent.id());
-        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(postId, 0, 10);
+        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(null, postId, 0, 10);
         assertThat(list.totalElements()).isEqualTo(2); // 답글은 최상위 개수에 들지 않는다
         assertThat(list.content()).extracting(CommentThreadResponse::content).containsExactly("부모", "다른 최상위");
         CommentThreadResponse thread = list.content().get(0);
@@ -106,11 +106,11 @@ class CommentReplyServiceTest {
             comment(EMAIL, postId, "답글" + i, parent.id());
         }
 
-        CommentThreadResponse thread = commentService.findAllByPost(postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
         assertThat(thread.replyCount()).isEqualTo(5);
         assertThat(thread.replies()).extracting(CommentResponse::content).containsExactly("답글1", "답글2", "답글3");
 
-        PageResponse<CommentResponse> second = commentService.findReplies(parent.id(), 1, 2);
+        PageResponse<CommentResponse> second = commentService.findReplies(null, parent.id(), 1, 2);
         assertThat(second.content()).extracting(CommentResponse::content).containsExactly("답글3", "답글4");
         assertThat(second.totalElements()).isEqualTo(5);
         assertThat(second.totalPages()).isEqualTo(3);
@@ -120,10 +120,10 @@ class CommentReplyServiceTest {
     void 답글_API는_없는_댓글이면_404이고_답글이_없거나_답글_id면_빈_페이지다() {
         CommentResponse parent = comment(EMAIL, postId, "부모", null);
 
-        assertThat(commentService.findReplies(parent.id(), 0, 10).content()).isEmpty();
+        assertThat(commentService.findReplies(null, parent.id(), 0, 10).content()).isEmpty();
         CommentResponse reply = comment(EMAIL, postId, "답글", parent.id());
-        assertThat(commentService.findReplies(reply.id(), 0, 10).content()).isEmpty(); // 답글의 답글은 없다
-        assertThat(errorOf(() -> commentService.findReplies(999L, 0, 10))).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+        assertThat(commentService.findReplies(null, reply.id(), 0, 10).content()).isEmpty(); // 답글의 답글은 없다
+        assertThat(errorOf(() -> commentService.findReplies(null, 999L, 0, 10))).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
     }
 
     @Test
@@ -153,7 +153,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(EMAIL, parent.id());
 
-        assertThat(commentService.findAllByPost(postId, 0, 10).content()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
     }
 
     @Test
@@ -163,7 +163,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(EMAIL, parent.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
         assertThat(thread.deleted()).isTrue();
         assertThat(thread.content()).isEqualTo("삭제된 댓글입니다.");
         assertThat(thread.author()).isNull();
@@ -194,7 +194,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(ADMIN_EMAIL, parent.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
         assertThat(thread.deleted()).isTrue();
         assertThat(thread.replies()).hasSize(1);
     }
@@ -207,7 +207,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(OTHER_EMAIL, reply.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
         assertThat(thread.deleted()).isTrue();
         assertThat(thread.replyCount()).isZero();
         assertThat(thread.replies()).isEmpty();
@@ -264,7 +264,7 @@ class CommentReplyServiceTest {
         entityManager.flush();
         entityManager.clear();
         statistics.clear();
-        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(postId, 0, 10);
+        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(null, postId, 0, 10);
         assertThat(list.content()).isNotEmpty();
         return statistics.getPrepareStatementCount();
     }

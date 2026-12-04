@@ -12,6 +12,7 @@ import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
+import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
@@ -30,8 +31,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -47,11 +51,13 @@ public class CommentService {
     private final SecurityEventLogger securityEventLogger;
     private final WriteRateLimiter writeRateLimiter;
     private final NotificationRepository notificationRepository;
+    private final MemberBlockRepository memberBlockRepository;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
-                          WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository) {
+                          WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository,
+                          MemberBlockRepository memberBlockRepository) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
@@ -59,6 +65,7 @@ public class CommentService {
         this.securityEventLogger = securityEventLogger;
         this.writeRateLimiter = writeRateLimiter;
         this.notificationRepository = notificationRepository;
+        this.memberBlockRepository = memberBlockRepository;
     }
 
     @Transactional
@@ -84,20 +91,26 @@ public class CommentService {
     /**
      * 최상위 댓글은 글 작성자에게, 답글은 답한 댓글의 작성자에게 알린다(docs/22). 답글에 단 답글은 최상위 댓글에
      * 붙지만 알림은 답한 답글의 작성자가 받는다. 자기 글·댓글이거나 받는 사람이 탈퇴했으면 만들지 않는다.
+     * 받는 사람이 댓글 작성자를 차단했어도 만들지 않는다(docs/30). 차단 행은 잠그지 않고 읽으므로, 차단과 정확히 겹치면
+     * 알림 하나가 생길 수 있다(허용).
      * 글을 잠근 채 같은 트랜잭션에서 만들어 글 삭제와 겹쳐도 지워진 글의 알림이 남지 않는다.
      */
     private void notify(Comment comment, Long repliedToId) {
         Member recipient = repliedToId == null ? comment.getPost().getMember()
                 : getComment(repliedToId).getMember(); // findParent가 이미 읽어 추가 조회는 없다
-        if (recipient.getId().equals(comment.getMember().getId()) || recipient.isWithdrawn()) {
+        if (recipient.getId().equals(comment.getMember().getId()) || recipient.isWithdrawn()
+                || memberBlockRepository.existsByBlockerIdAndBlockedId(recipient.getId(), comment.getMember().getId())) {
             return;
         }
         NotificationType type = repliedToId == null ? NotificationType.COMMENT : NotificationType.REPLY;
         notificationRepository.save(new Notification(recipient, type, comment));
     }
 
-    /** 최상위 댓글을 오래된 순으로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다. */
-    public PageResponse<CommentThreadResponse> findAllByPost(Long postId, int page, int size) {
+    /**
+     * 최상위 댓글을 오래된 순으로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다.
+     * 로그인했으면(viewerEmail) 차단한 회원의 댓글·답글은 자리를 남기고 가린다(docs/30).
+     */
+    public PageResponse<CommentThreadResponse> findAllByPost(String viewerEmail, Long postId, int page, int size) {
         if (!postRepository.existsById(postId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
@@ -105,30 +118,46 @@ public class CommentService {
         Page<Comment> tops = commentRepository.findByPostIdAndParentIsNull(postId, pageable);
         List<Long> ids = tops.map(Comment::getId).getContent();
         Map<Long, Long> counts = new HashMap<>();
-        Map<Long, List<CommentResponse>> repliesByParent = new HashMap<>();
+        List<Comment> previews = new ArrayList<>();
         if (!ids.isEmpty()) {
             for (ReplyCount count : commentRepository.countRepliesByParentIds(ids)) {
                 counts.put(count.getParentId(), count.getCount());
             }
             List<Long> previewIds = commentRepository.findFirstReplyIdsByParentIds(ids, PREVIEW_REPLIES);
             if (!previewIds.isEmpty()) {
-                for (Comment reply : commentRepository.findAllWithMemberByIdIn(previewIds)) {
-                    repliesByParent.computeIfAbsent(reply.getParent().getId(), k -> new ArrayList<>())
-                            .add(CommentResponse.from(reply));
-                }
+                previews = commentRepository.findAllWithMemberByIdIn(previewIds);
             }
         }
-        return PageResponse.from(tops.map(c -> CommentThreadResponse.from(c,
+        List<Comment> shown = new ArrayList<>(tops.getContent());
+        shown.addAll(previews);
+        Set<Long> blocked = blockedAuthorIds(viewerEmail, shown);
+        Map<Long, List<CommentResponse>> repliesByParent = new HashMap<>();
+        for (Comment reply : previews) {
+            repliesByParent.computeIfAbsent(reply.getParent().getId(), k -> new ArrayList<>())
+                    .add(CommentResponse.from(reply, blocked.contains(reply.getMember().getId())));
+        }
+        return PageResponse.from(tops.map(c -> CommentThreadResponse.from(c, blocked.contains(c.getMember().getId()),
                 counts.getOrDefault(c.getId(), 0L), repliesByParent.getOrDefault(c.getId(), List.of()))));
     }
 
-    /** 한 댓글의 답글 전체를 오래된 순으로. */
-    public PageResponse<CommentResponse> findReplies(Long commentId, int page, int size) {
+    /** 한 댓글의 답글 전체를 오래된 순으로. 로그인했으면 차단한 회원의 답글은 가린다(docs/30). */
+    public PageResponse<CommentResponse> findReplies(String viewerEmail, Long commentId, int page, int size) {
         if (!commentRepository.existsById(commentId)) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
-        return PageResponse.from(commentRepository.findByParentId(commentId, pageable).map(CommentResponse::from));
+        Page<Comment> replies = commentRepository.findByParentId(commentId, pageable);
+        Set<Long> blocked = blockedAuthorIds(viewerEmail, replies.getContent());
+        return PageResponse.from(replies.map(c -> CommentResponse.from(c, blocked.contains(c.getMember().getId()))));
+    }
+
+    /** 이 댓글들의 작성자 중 로그인한 내가 차단한 회원의 id(docs/30). 차단 수와 무관하게 많아야 한 번 읽는다. */
+    private Set<Long> blockedAuthorIds(String viewerEmail, List<Comment> comments) {
+        if (viewerEmail == null || comments.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> authorIds = comments.stream().map(c -> c.getMember().getId()).collect(Collectors.toSet());
+        return new HashSet<>(memberBlockRepository.findBlockedIdsAmong(viewerEmail, authorIds));
     }
 
     public PageResponse<MyCommentResponse> findMine(String email, int page, int size) {

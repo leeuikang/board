@@ -47,24 +47,26 @@ public class CommentController {
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/api/posts/{postId}/comments")
     public PageResponse<CommentThreadResponse> findAllByPost(
+            Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 댓글을 가린다(docs/30)
             @PathVariable Long postId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return commentService.findAllByPost(postId, page, size);
+        return commentService.findAllByPost(principal == null ? null : principal.getName(), postId, page, size);
     }
 
     @Operation(summary = "답글 목록")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/api/comments/{id}/replies")
     public PageResponse<CommentResponse> findReplies(
+            Principal principal, // 공개 요청이라 로그인하지 않았으면 null(docs/30)
             @PathVariable Long id,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return commentService.findReplies(id, page, size);
+        return commentService.findReplies(principal == null ? null : principal.getName(), id, page, size);
     }
 
     @Operation(summary = "댓글 수정 (본인만)")
