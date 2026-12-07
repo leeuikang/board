@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class PostServiceTest {
 
     static final String EMAIL = "writer@test.com";
@@ -215,7 +215,7 @@ class PostServiceTest {
         assertThatThrownBy(() -> postService.update(OTHER_EMAIL, created.id(), new PostUpdateRequest(null, "해킹", "해킹")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(postService.findById(created.id()).title()).isEqualTo("제목");
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").title()).isEqualTo("제목");
     }
 
     @Test
@@ -248,7 +248,7 @@ class PostServiceTest {
         assertThatThrownBy(() -> postService.update("admin@test.com", created.id(), new PostUpdateRequest(null, "바꿈", "바꿈")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(postService.findById(created.id()).title()).isEqualTo("제목");
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").title()).isEqualTo("제목");
 
         postService.delete("admin@test.com", created.id());
 
@@ -261,7 +261,7 @@ class PostServiceTest {
 
         postService.delete(EMAIL, created.id());
 
-        assertThatThrownBy(() -> postService.findById(created.id()))
+        assertThatThrownBy(() -> postService.findById(created.id(), null, "127.0.0.1"))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -283,7 +283,7 @@ class PostServiceTest {
 
     @Test
     void 없는_글은_POST_NOT_FOUND_예외가_난다() {
-        assertThatThrownBy(() -> postService.findById(999L))
+        assertThatThrownBy(() -> postService.findById(999L, null, "127.0.0.1"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.POST_NOT_FOUND);
@@ -329,10 +329,10 @@ class PostServiceTest {
         assertThat(created.likeCount()).isZero();
 
         postService.like(OTHER_EMAIL, created.id());
-        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isEqualTo(1);
 
         postService.unlike(OTHER_EMAIL, created.id());
-        assertThat(postService.findById(created.id()).likeCount()).isZero();
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isZero();
     }
 
     @Test
@@ -342,7 +342,7 @@ class PostServiceTest {
         postService.like(OTHER_EMAIL, created.id());
         postService.like(OTHER_EMAIL, created.id());
 
-        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isEqualTo(1);
     }
 
     @Test
@@ -352,7 +352,7 @@ class PostServiceTest {
 
         postService.unlike(OTHER_EMAIL, created.id());
 
-        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(1);
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isEqualTo(1);
     }
 
     @Test
@@ -362,7 +362,7 @@ class PostServiceTest {
         postService.like(EMAIL, created.id());
         postService.like(OTHER_EMAIL, created.id());
 
-        assertThat(postService.findById(created.id()).likeCount()).isEqualTo(2);
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isEqualTo(2);
     }
 
     @Test
@@ -391,7 +391,7 @@ class PostServiceTest {
         postService.unlike(OTHER_EMAIL, created.id());
         postService.unlike(OTHER_EMAIL, created.id());
 
-        assertThat(postService.findById(created.id()).likeCount()).isZero();
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").likeCount()).isZero();
     }
 
     @Test
@@ -399,10 +399,31 @@ class PostServiceTest {
         PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
         assertThat(created.viewCount()).isZero();
 
-        assertThat(postService.findById(created.id()).viewCount()).isEqualTo(1);
-        assertThat(postService.findById(created.id()).viewCount()).isEqualTo(2);
+        assertThat(postService.findById(created.id(), null, "10.0.0.1").viewCount()).isEqualTo(1);
+        assertThat(postService.findById(created.id(), null, "10.0.0.2").viewCount()).isEqualTo(2);
         assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).content())
                 .extracting(PostSummaryResponse::viewCount).containsExactly(2L);
+    }
+
+    @Test
+    void 같은_사람이_기간_안에_다시_보면_조회수가_그대로이고_응답에_현재_값이_담긴다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+
+        assertThat(postService.findById(created.id(), OTHER_EMAIL, "10.0.0.1").viewCount()).isEqualTo(1);
+        assertThat(postService.findById(created.id(), OTHER_EMAIL, "10.0.0.9").viewCount()).isEqualTo(1); // 회원은 IP를 보지 않는다
+        assertThat(postService.findById(created.id(), null, "10.0.0.1").viewCount()).isEqualTo(2); // 같은 IP라도 비로그인은 따로
+        assertThat(postService.findById(created.id(), null, "10.0.0.1").viewCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 작성자_본인의_조회는_세지_않는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+
+        PostResponse viewed = postService.findById(created.id(), EMAIL, "10.0.0.1");
+
+        assertThat(viewed.viewCount()).isZero();
+        assertThat(viewed.title()).isEqualTo("제목");
+        assertThat(postService.findById(created.id(), OTHER_EMAIL, "10.0.0.1").viewCount()).isEqualTo(1);
     }
 
     @Test
@@ -413,7 +434,7 @@ class PostServiceTest {
         var storedBefore = postRepository.findById(created.id()).orElseThrow().getUpdatedAt(); // DB에 저장된 값 기준으로 비교한다(메모리 시각은 DB보다 정밀하다)
         entityManager.clear();
 
-        PostResponse viewed = postService.findById(created.id());
+        PostResponse viewed = postService.findById(created.id(), null, "127.0.0.1");
 
         assertThat(viewed.updatedAt()).isEqualTo(storedBefore);
     }
@@ -426,9 +447,9 @@ class PostServiceTest {
         postService.like(EMAIL, first.id());
         postService.like(OTHER_EMAIL, first.id());
         postService.like(EMAIL, second.id());
-        postService.findById(second.id());
-        postService.findById(second.id());
-        postService.findById(first.id());
+        postService.findById(second.id(), null, "10.0.0.1");
+        postService.findById(second.id(), null, "10.0.0.2");
+        postService.findById(first.id(), null, "10.0.0.1");
         entityManager.clear();
 
         assertThat(titles(postService.findAll(null, null, null, PostSort.LATEST, 0, 10))).containsExactly("셋째", "둘째", "첫째");

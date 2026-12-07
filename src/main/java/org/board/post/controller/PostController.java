@@ -3,6 +3,7 @@ package org.board.post.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -73,11 +74,12 @@ public class PostController {
         return postService.findNotices(size);
     }
 
-    @Operation(summary = "게시글 상세 (조회수 1 증가)")
+    @Operation(summary = "게시글 상세 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인 제외)")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/{id}")
-    public PostResponse findById(@PathVariable Long id) {
-        return postService.findById(id);
+    public PostResponse findById(Principal principal, HttpServletRequest request, @PathVariable Long id) {
+        // 로그인했으면 회원(이메일), 아니면 IP로 같은 사람을 가린다(docs/31). 운영은 프록시 뒤 실제 IP다(docs/12)
+        return postService.findById(id, principal == null ? null : principal.getName(), request.getRemoteAddr());
     }
 
     @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김)")

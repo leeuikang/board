@@ -210,7 +210,7 @@ class PostControllerTest {
 
     @Test
     void 상세_응답에_viewCount가_포함된다() throws Exception {
-        given(postService.findById(1L)).willReturn(response);
+        given(postService.findById(eq(1L), any(), any())).willReturn(response);
 
         mockMvc.perform(get("/api/posts/1"))
                 .andExpect(jsonPath("$.viewCount").value(7));
@@ -244,7 +244,7 @@ class PostControllerTest {
 
     @Test
     void 상세는_200과_글을_반환한다() throws Exception {
-        given(postService.findById(1L)).willReturn(response);
+        given(postService.findById(eq(1L), any(), any())).willReturn(response);
 
         mockMvc.perform(get("/api/posts/1"))
                 .andExpect(status().isOk())
@@ -288,7 +288,7 @@ class PostControllerTest {
 
     @Test
     void 없는_글이면_404를_반환한다() throws Exception {
-        given(postService.findById(99L)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
+        given(postService.findById(eq(99L), any(), any())).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(get("/api/posts/99"))
                 .andExpect(status().isNotFound())
@@ -456,7 +456,7 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_조회는_가능하다() throws Exception {
-        given(postService.findById(1L)).willReturn(response);
+        given(postService.findById(eq(1L), any(), any())).willReturn(response);
         given(postService.findAll(null, null, null, PostSort.LATEST, 0, 10)).willReturn(new PageResponse<>(List.of(summary), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/1")).andExpect(status().isOk());
@@ -526,7 +526,7 @@ class PostControllerTest {
 
     @Test
     void 글_응답에_likeCount가_포함된다() throws Exception {
-        given(postService.findById(1L)).willReturn(response);
+        given(postService.findById(eq(1L), any(), any())).willReturn(response);
 
         mockMvc.perform(get("/api/posts/1"))
                 .andExpect(jsonPath("$.likeCount").value(3));

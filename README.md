@@ -41,7 +41,7 @@ Spring Boot 게시판 프로젝트.
 | 28 | [비밀번호 재설정 (메일)](docs/28-password-reset.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 29 | [이메일 인증](docs/29-email-verification.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 30 | [회원 차단](docs/30-member-block.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
-| 31 | [조회수 중복 방지](docs/31-view-count-dedupe.md) | ⬜ 예정 |
+| 31 | [조회수 중복 방지](docs/31-view-count-dedupe.md) | ✅ 완료 |
 | 32 | [이메일 변경](docs/32-email-change.md) | ⬜ 예정 |
 | 33 | [신고 자동 숨김](docs/33-report-auto-hide.md) | ⬜ 예정 |
 
@@ -77,7 +77,7 @@ Spring Boot 게시판 프로젝트.
 | 모두 읽음 🔒 | POST | /api/members/me/notifications/read-all | 204 |
 | 게시글 작성 🔒 | POST | /api/posts | 201 (본문에 `board` 필수, 없거나 모르는 게시판은 400, 관리자 전용 게시판(공지)에 일반 회원은 403, 이메일 미인증은 403, 1분에 3개를 넘으면 429, 관리자 제외) |
 | 게시글 목록·검색 | GET | /api/posts?board=&keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `board`가 없으면 관리자 전용 게시판을 뺀 전체, 모르는 게시판은 400, `sort`는 latest·likes·views·comments, 모르는 값은 400, 로그인했으면 차단한 회원의 글 제외(관리자 전용 게시판의 글은 제외하지 않음)) |
-| 게시글 상세 | GET | /api/posts/{id} | 200 (조회수 1 증가) |
+| 게시글 상세 | GET | /api/posts/{id} | 200 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인은 세지 않음) |
 | 고정 공지 | GET | /api/posts/notices?size=3 | 200 + 글 요약 배열 (관리자가 고정한 글, 고정한 시각 최신순, `size` 1–10) |
 | 회원 글 목록 | GET | /api/members/{id}/posts?page=0&size=10 | 200 `{nickname, posts: 페이지}` (`id`는 응답의 `authorId`, 그 회원의 글을 게시판과 무관하게 공지까지 최신순, 없는 회원은 404, 탈퇴한 회원은 404 `탈퇴한 회원입니다.`, 로그인했으면 차단한 회원의 글은 공지만 남음) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403. 본문에 `board`를 주면 그 게시판으로 옮김, 관리자 전용 게시판으로는 관리자만) |
@@ -152,6 +152,8 @@ Spring Boot 게시판 프로젝트.
   - 글 상세, 관리자 전용 게시판(공지)의 글, 고정 공지는 차단과 무관하게 보입니다. 차단당한 회원도 내 글에 댓글을 달 수 있습니다.
   - 공개 목록 API는 로그인 정보가 있으면 읽습니다. JWT 모드에서는 공개 조회(GET)에 붙은 올바른 토큰을 쓰고, 잘못되거나 만료된 토큰은 지금처럼 무시합니다(401이 아님).
   - 탈퇴하면 내가 한 차단과 나를 대상으로 한 차단이 모두 지워집니다.
+- **조회수 중복 방지(31)**: 같은 사람이 같은 글을 1시간 안에 다시 보면 조회수를 올리지 않습니다(`board.view-count.dedupe-window`). 로그인했으면 회원(세션·JWT 모두), 아니면 IP(운영은 프록시가 넘긴 실제 IP)로 가리고, 회원은 IP를 보지 않습니다. 작성자 본인의 조회는 세지 않습니다. 올리지 않아도 상세는 200이고 `viewCount`는 현재 값입니다.
+  - 기록은 메모리에 있어 재시작하면 초기화되고 서버가 여러 대면 공유되지 않습니다. 같은 공유기 뒤의 비로그인 사용자는 한 사람으로 셉니다. 기록 수에는 대략의 상한(`board.view-count.max-tracked-views`, 기본 10만)이 있고, 가득 차면 처음 보는 조합은 중복 확인 없이 셉니다(조회를 막지 않음).
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요, 스크랩, 신고)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
   - 이때 `board.jwt.secret`(32바이트 이상, 환경변수 `BOARD_JWT_SECRET`)을 반드시 지정해야 합니다.

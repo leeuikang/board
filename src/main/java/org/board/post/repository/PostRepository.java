@@ -84,6 +84,17 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :id")
     int incrementViewCount(@Param("id") Long id);
 
+    /**
+     * 작성자(email)가 아니면 조회수를 올린다(docs/31). 0이면 글이 없거나 작성자 본인의 조회다.
+     * 작성자 확인을 같은 갱신문에 넣어 회원을 따로 읽지 않는다. 잠금은 {@link #incrementViewCount}와 같다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update Post p set p.viewCount = p.viewCount + 1
+            where p.id = :id and not exists (select 1 from Member m where m.id = p.member.id and m.email = :email)
+            """)
+    int incrementViewCountUnlessAuthor(@Param("id") Long id, @Param("email") String email);
+
     /** 좋아요·취소·탈퇴 때 글을 잠근 채로 부른다. 영속성 컨텍스트는 비우지 않는다(호출한 쪽이 이어서 쓴다). */
     @Modifying(flushAutomatically = true)
     @Query("update Post p set p.likeCount = p.likeCount + :delta where p.id = :id")

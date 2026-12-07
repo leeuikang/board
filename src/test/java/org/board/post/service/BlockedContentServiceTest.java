@@ -38,7 +38,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 차단한 회원의 글·댓글·알림(docs/30). 로그인한 내 요청에만 적용되고, 로그인하지 않으면 지금과 같다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class,
+@Import({PostService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class,
         JpaAuditingConfig.class})
 class BlockedContentServiceTest {
 
@@ -124,7 +124,7 @@ class BlockedContentServiceTest {
         assertThat(titles(VIEWER, "NOTICE", "공지")).containsExactly("운영 공지");
         assertThat(titles(VIEWER, "FREE", null)).isEmpty();
         assertThat(postService.findNotices(3)).extracting(PostSummaryResponse::id).containsExactly(pinned);
-        assertThat(postService.findById(pinned).title()).isEqualTo("고정한 글");
+        assertThat(postService.findById(pinned, null, "127.0.0.1").title()).isEqualTo("고정한 글");
     }
 
     @Test
