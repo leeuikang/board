@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 고정 공지(docs/24). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class PostPinServiceTest {
 

@@ -35,7 +35,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 게시판별 글 작성·목록·검색·정렬·이동(docs/23). */
 @DataJpaTest(properties = "board.write-limit.post=3") // 테스트 설정은 한도를 크게 둔다. 한도 순서 확인용으로 실제 값
-@Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class PostBoardServiceTest {
 
     static final String ADMIN = "admin@test.com";

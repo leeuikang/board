@@ -24,7 +24,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -38,16 +41,19 @@ public class PostService {
     private final SecurityEventLogger securityEventLogger;
     private final WriteRateLimiter writeRateLimiter;
     private final BoardRepository boardRepository;
+    private final ViewCountDeduplicator viewCountDeduplicator;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
-                       WriteRateLimiter writeRateLimiter, BoardRepository boardRepository) {
+                       WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
+                       ViewCountDeduplicator viewCountDeduplicator) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
         this.securityEventLogger = securityEventLogger;
         this.writeRateLimiter = writeRateLimiter;
         this.boardRepository = boardRepository;
+        this.viewCountDeduplicator = viewCountDeduplicator;
     }
 
     @Transactional
@@ -119,15 +125,32 @@ public class PostService {
     }
 
     /**
-     * 조회수를 1 올리고 올린 값을 담아 돌려준다. 글 행을 쓰므로 글을 잠근 삭제·수정이 끝날 때까지 기다리고,
-     * 그 사이 글이 지워졌다면 갱신된 행이 없어 404다(docs/14). 회원은 잠그지 않으므로 잠금 순서와 엇갈리지 않는다.
+     * 같은 사람(로그인했으면 이메일, 아니면 IP)이 기간 안에 처음 보면 조회수를 1 올리고 올린 값을 담아 돌려준다(docs/31).
+     * 작성자 본인의 조회는 세지 않는다. 올릴 때는 글 행을 쓰므로 글을 잠근 삭제·수정이 끝날 때까지 기다리고,
+     * 그 사이 글이 지워졌다면 404다(docs/14). 올리지 않을 때는 잠그지 않고 읽기만 한다. 회원은 잠그지 않는다.
      */
     @Transactional
-    public PostResponse findById(Long id) {
-        if (postRepository.incrementViewCount(id) == 0) {
-            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
+    public PostResponse findById(Long id, String viewerEmail, String clientIp) {
+        String viewer = viewerEmail != null ? "m:" + viewerEmail : "ip:" + clientIp;
+        Instant acquiredAt = viewCountDeduplicator.acquire(id, viewer);
+        if (acquiredAt == null) {
+            return PostResponse.from(getPost(id));
         }
-        return PostResponse.from(getPost(id));
+        // 글이 없어 404이거나 롤백돼 조회수가 오르지 않았으면 기록도 되돌린다(다음 조회를 세도록)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    viewCountDeduplicator.release(id, viewer, acquiredAt);
+                }
+            }
+        });
+        if (viewerEmail == null) {
+            postRepository.incrementViewCount(id);
+        } else {
+            postRepository.incrementViewCountUnlessAuthor(id, viewerEmail); // 작성자 본인이면 갱신하지 않는다
+        }
+        return PostResponse.from(getPost(id)); // 갱신이 0건이면 글이 없어 404이거나 작성자의 조회라 그대로 읽는다
     }
 
     @Transactional

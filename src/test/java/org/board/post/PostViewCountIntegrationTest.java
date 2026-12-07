@@ -1,6 +1,7 @@
 package org.board.post;
 
 import org.board.member.MemberFixtures;
+import org.board.post.service.ViewCountDeduplicator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,7 +10,10 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -25,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 조회수(docs/14): 동시 조회·삭제와의 경합·updatedAt 불변, 그리고 likeCount가 실제 좋아요 수와 같은지. */
+/** 조회수(docs/14·31): 같은 사람의 중복 조회, 동시 조회·삭제와의 경합·updatedAt 불변, 그리고 likeCount가 실제 좋아요 수와 같은지. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class PostViewCountIntegrationTest {
@@ -35,6 +39,9 @@ class PostViewCountIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    ViewCountDeduplicator viewCountDeduplicator;
 
     private MockHttpSession signUpAndLogin(String email) throws Exception {
         mockMvc.perform(post("/api/members")
@@ -68,6 +75,87 @@ class PostViewCountIntegrationTest {
         return Long.parseLong(body.replaceAll(".*\"id\":([0-9]+).*", "$1"));
     }
 
+    /** 비로그인 조회는 IP로 같은 사람을 가린다(docs/31). MockMvc의 기본 IP는 127.0.0.1이다. */
+    private static RequestPostProcessor fromIp(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
+    }
+
+    private long viewCountColumn(long postId) {
+        return jdbcTemplate.queryForObject("select view_count from post where id = ?", Long.class, postId);
+    }
+
+    @Test
+    void 같은_회원이_기간_안에_다시_보면_그대로이고_다른_회원은_따로_세며_작성자는_세지_않는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@view-dedupe.com");
+        MockHttpSession reader = signUpAndLogin("reader@view-dedupe.com");
+        MockHttpSession other = signUpAndLogin("other@view-dedupe.com");
+        long postId = createPost(writer);
+
+        mockMvc.perform(get("/api/posts/" + postId).session(writer)).andExpect(jsonPath("$.viewCount").value(0));
+        mockMvc.perform(get("/api/posts/" + postId).session(reader)).andExpect(jsonPath("$.viewCount").value(1));
+        mockMvc.perform(get("/api/posts/" + postId).session(reader).with(fromIp("10.9.9.9")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.viewCount").value(1)); // 회원은 IP를 보지 않는다
+        mockMvc.perform(get("/api/posts/" + postId).session(other)).andExpect(jsonPath("$.viewCount").value(2));
+        assertThat(viewCountColumn(postId)).isEqualTo(2);
+    }
+
+    @Test
+    void 비로그인은_IP로_같은_사람을_가린다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@view-ip.com");
+        long postId = createPost(writer);
+
+        mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.2.0.1"))).andExpect(jsonPath("$.viewCount").value(1));
+        mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.2.0.1")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.viewCount").value(1));
+        mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.2.0.2"))).andExpect(jsonPath("$.viewCount").value(2));
+    }
+
+    @Test
+    void 없는_글은_404이고_기록되지_않는다() throws Exception {
+        MockHttpSession member = signUpAndLogin("reader@view-missing.com");
+        long missingId = 987_654_321L;
+
+        mockMvc.perform(get("/api/posts/" + missingId).with(fromIp("10.3.0.1"))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/posts/" + missingId).session(member)).andExpect(status().isNotFound());
+
+        // 기록이 남았다면 null이다. 확인하며 남긴 기록은 지워 다른 테스트에 남기지 않는다
+        for (String viewer : List.of("ip:10.3.0.1", "m:reader@view-missing.com")) {
+            Instant acquiredAt = viewCountDeduplicator.acquire(missingId, viewer);
+            assertThat(acquiredAt).as(viewer).isNotNull();
+            viewCountDeduplicator.release(missingId, viewer, acquiredAt);
+        }
+    }
+
+    @Test
+    void 같은_사람이_같은_글을_동시에_여러_번_봐도_한_번만_오른다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@view-same-race.com");
+        long postId = createPost(writer);
+        int threads = 16;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.4.0.1")))
+                            .andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                assertThat(result.get(15, TimeUnit.SECONDS)).isEqualTo(200);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(viewCountColumn(postId)).isEqualTo(1);
+    }
+
     private long likeCountColumn(long postId) {
         return jdbcTemplate.queryForObject("select like_count from post where id = ?", Long.class, postId);
     }
@@ -83,8 +171,8 @@ class PostViewCountIntegrationTest {
         Object updatedAtBefore = jdbcTemplate.queryForObject("select updated_at from post where id = ?",
                 Object.class, postId);
 
-        mockMvc.perform(get("/api/posts/" + postId)).andExpect(jsonPath("$.viewCount").value(1));
-        mockMvc.perform(get("/api/posts/" + postId)).andExpect(jsonPath("$.viewCount").value(2));
+        mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.0.0.1"))).andExpect(jsonPath("$.viewCount").value(1));
+        mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.0.0.2"))).andExpect(jsonPath("$.viewCount").value(2));
 
         mockMvc.perform(get("/api/posts").param("size", "100"))
                 .andExpect(jsonPath("$.content[?(@.id == %d)].viewCount".formatted(postId)).value(2));
@@ -102,9 +190,11 @@ class PostViewCountIntegrationTest {
             CountDownLatch start = new CountDownLatch(1);
             List<Future<Integer>> results = new ArrayList<>();
             for (int i = 0; i < threads; i++) {
+                int viewer = i; // 서로 다른 사람의 조회라 모두 센다(docs/31)
                 results.add(executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(get("/api/posts/" + postId)).andReturn().getResponse().getStatus();
+                    return mockMvc.perform(get("/api/posts/" + postId).with(fromIp("10.0.1." + viewer)))
+                            .andReturn().getResponse().getStatus();
                 }));
             }
             start.countDown();
@@ -122,16 +212,24 @@ class PostViewCountIntegrationTest {
     @Test
     void 글_삭제와_조회가_겹쳐도_500이_아니고_200_또는_404다() throws Exception {
         MockHttpSession writer = signUpAndLogin("writer@view-delete.com");
+        MockHttpSession reader1 = signUpAndLogin("reader1@view-delete.com");
+        MockHttpSession reader2 = signUpAndLogin("reader2@view-delete.com");
         ExecutorService executor = Executors.newFixedThreadPool(5);
         try {
             for (int round = 0; round < 15; round++) {
                 long postId = createPost(writer);
                 CountDownLatch start = new CountDownLatch(1);
                 List<Future<Integer>> views = new ArrayList<>();
-                for (int i = 0; i < 4; i++) {
+                // 모두 다른 사람이라 올리는 경로로 겹친다: 비로그인 둘(incrementViewCount), 회원 둘(작성자 제외 갱신, docs/31)
+                List<MockHttpServletRequestBuilder> requests = List.of(
+                        get("/api/posts/" + postId).with(fromIp("10.5.0.1")),
+                        get("/api/posts/" + postId).with(fromIp("10.5.0.2")),
+                        get("/api/posts/" + postId).session(reader1),
+                        get("/api/posts/" + postId).session(reader2));
+                for (MockHttpServletRequestBuilder request : requests) {
                     views.add(executor.submit(() -> {
                         start.await();
-                        return mockMvc.perform(get("/api/posts/" + postId)).andReturn().getResponse().getStatus();
+                        return mockMvc.perform(request).andReturn().getResponse().getStatus();
                     }));
                 }
                 Future<Integer> deletion = executor.submit(() -> {

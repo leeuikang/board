@@ -33,7 +33,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 글의 댓글 수(docs/16). */
 @DataJpaTest
-@Import({PostService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class CommentCountServiceTest {
 
     static final String EMAIL = "writer@test.com";
@@ -67,7 +67,7 @@ class CommentCountServiceTest {
     private long commentCount(long postId) {
         entityManager.flush();
         entityManager.clear();
-        return postService.findById(postId).commentCount();
+        return postService.findById(postId, null, "127.0.0.1").commentCount();
     }
 
     private List<String> titles(PostSort sort, String keyword) {

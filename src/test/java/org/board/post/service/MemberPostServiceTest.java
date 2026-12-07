@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 회원 글 목록과 응답의 작성자 id(docs/27). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
 class MemberPostServiceTest {
 
     @Autowired
@@ -122,8 +122,8 @@ class MemberPostServiceTest {
         writer.withdraw("unusable");
         flushAndClear();
 
-        assertThat(postService.findById(postId).authorId()).isNull();
-        assertThat(postService.findById(postId).author()).isEqualTo("탈퇴한 회원");
+        assertThat(postService.findById(postId, null, "127.0.0.1").authorId()).isNull();
+        assertThat(postService.findById(postId, null, "127.0.0.1").author()).isEqualTo("탈퇴한 회원");
     }
 
     @Test
