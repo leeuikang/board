@@ -38,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -426,5 +427,45 @@ class EmailChangeIntegrationTest {
 
         // a의 세션 이름은 swap-a@change.com(이제 b의 이메일)이지만, 세션이 b의 변경 시각보다 먼저라 401이다
         mockMvc.perform(get("/api/members/me").session(a)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 비밀번호를_바꾸면_대기_중인_변경_링크는_400이다() throws Exception {
+        MockHttpSession session = member("pw-change@change.com");
+        requestChange(session, "pw-change-attacker@change.com").andExpect(status().isNoContent());
+        String token = mailer.awaitEmailChangeTo("pw-change-attacker@change.com").token();
+
+        mockMvc.perform(put("/api/members/me/password").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword": "password1", "newPassword": "new-password1"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        confirm(token).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(INVALID_TOKEN));
+        assertThat(emailExists("pw-change@change.com")).isTrue();
+        assertThat(emailExists("pw-change-attacker@change.com")).isFalse();
+    }
+
+    @Test
+    void 비밀번호를_재설정하면_대기_중인_변경_링크는_400이다() throws Exception {
+        MockHttpSession session = member("pw-reset@change.com");
+        requestChange(session, "pw-reset-attacker@change.com").andExpect(status().isNoContent());
+        String token = mailer.awaitEmailChangeTo("pw-reset-attacker@change.com").token();
+        mockMvc.perform(post("/api/auth/password-reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "pw-reset@change.com"}
+                                """))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/auth/password-reset/confirm")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token": "%s", "newPassword": "new-password1"}
+                                """.formatted(mailer.awaitResetTo("pw-reset@change.com").token())))
+                .andExpect(status().isNoContent());
+
+        confirm(token).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value(INVALID_TOKEN));
+        assertThat(emailExists("pw-reset@change.com")).isTrue();
     }
 }

@@ -111,6 +111,8 @@ public class PasswordResetService {
         token.use(now);
         member.changePassword(passwordEncoder.encode(request.newPassword()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), now);
+        // 요청해 둔 이메일 변경 링크도 무효(docs/32). 비밀번호를 빼앗긴 뒤 되찾는 경로이므로 특히 필요하다
+        memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.EMAIL_CHANGE);
         loginAttemptService.reset(member.getEmail());
         securityEventLogger.passwordReset(member.getId());
         if (!member.isEmailVerified()) { // 메일 링크를 열었으니 메일함을 가진 것이 확인됐다(docs/29)

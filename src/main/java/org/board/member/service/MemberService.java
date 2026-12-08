@@ -116,6 +116,7 @@ public class MemberService {
         member.changePassword(passwordEncoder.encode(request.newPassword()));
         // 회원을 잠근 뒤 토큰을 폐기한다(회원 → 토큰 순서, 재발급과 같음). 세션 모드는 토큰이 없어 바뀌는 행이 없다.
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
+        emailChangeService.cancelPendingLinks(member.getId()); // 요청해 둔 이메일 변경 링크도 무효(docs/32)
         securityEventLogger.passwordChanged(member.getId());
     }
 
