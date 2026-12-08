@@ -75,6 +75,15 @@ public class EmailChangeService {
     }
 
     /**
+     * 대기 중인 변경 링크를 무효로 한다. 비밀번호를 바꾸거나 재설정할 때, 회원을 잠근 뒤(회원 → 토큰) 부른다.
+     * 비밀번호를 알아낸 사람이 요청해 둔 링크가 주인이 비밀번호를 바꾼 뒤에도 쓰이지 않게 한다(docs/32 리뷰 후).
+     */
+    @Transactional
+    public void cancelPendingLinks(Long memberId) {
+        memberTokenRepository.deleteByMemberIdAndType(memberId, TYPE);
+    }
+
+    /**
      * 토큰으로 회원 id만 읽고, 회원을 잠근 뒤 토큰을 쓰기 잠금으로 다시 읽어 사용 처리한다(28의 재설정과 같은 순서).
      * 같은 토큰이 동시에 와도 한 번만 바뀐다. 탈퇴가 먼저 끝났으면 400이다.
      * 바꾸면 이메일이 인증되고 이전 로그인(세션·액세스·리프레시 토큰)은 모두 끊기며, 이전 이메일로 알림이 간다.
