@@ -99,7 +99,7 @@ public class EmailVerificationService {
             }
         });
         memberTokenRepository.deleteByMemberIdAndType(memberId, TYPE);
-        String token = PasswordResetService.newToken();
+        String token = MemberMails.newToken();
         memberTokenRepository.save(new MemberToken(member, TYPE, RefreshTokenService.hash(token),
                 Instant.now().plus(tokenTtl)));
         eventPublisher.publishEvent(new EmailVerificationRequestedEvent(member.getEmail(), token));

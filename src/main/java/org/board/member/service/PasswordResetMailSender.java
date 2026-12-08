@@ -4,13 +4,11 @@ import org.board.global.mail.Mailer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.Duration;
-import java.util.regex.Pattern;
 
 /**
  * 재설정 메일을 요청 트랜잭션이 커밋된 뒤 별도 스레드에서 보낸다(docs/28). 응답이 메일 서버 속도와 무관하고,
@@ -22,8 +20,6 @@ public class PasswordResetMailSender {
 
     private static final Logger log = LoggerFactory.getLogger(PasswordResetMailSender.class);
     private static final String SUBJECT = "[게시판] 비밀번호 재설정";
-    /** SMTP 서버의 오류 응답에 받는 주소가 섞여 올 수 있다(예: 550 &lt;a@b.com&gt; User unknown). */
-    private static final Pattern EMAIL = Pattern.compile("[^\\s<>\"(),;:]+@[^\\s<>\"(),;:]+");
 
     private final Mailer mailer;
     private final String frontendBaseUrl;
@@ -52,19 +48,12 @@ public class PasswordResetMailSender {
         try {
             mailer.send(event.email(), SUBJECT, text);
         } catch (RuntimeException e) {
-            log.warn("비밀번호 재설정 메일을 보내지 못했습니다: {}", describe(e));
+            log.warn("비밀번호 재설정 메일을 보내지 못했습니다: {}", MemberMails.describe(e));
         }
     }
 
     /** 본문에 적는 분. 내림하면 실제보다 짧게(30초면 0분) 적히므로 올림한다. */
     private static long minutesRoundedUp(Duration duration) {
         return (duration.toSeconds() + 59) / 60;
-    }
-
-    /** 예외와 가장 안쪽 원인의 종류·메시지. 인증 실패·TLS 오류·시간 초과를 로그만 보고 구별할 수 있게 한다. 인증 메일(docs/29)도 쓴다. */
-    static String describe(Exception e) {
-        Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
-        String text = cause == e ? String.valueOf(e) : e + " / 원인: " + cause;
-        return EMAIL.matcher(text).replaceAll("***");
     }
 }

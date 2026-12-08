@@ -43,7 +43,8 @@ import static org.mockito.Mockito.verify;
 
 @DataJpaTest
 @Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
-        EmailVerificationService.class, EmailVerificationRateLimiter.class})
+        EmailVerificationService.class, EmailVerificationRateLimiter.class,
+        EmailChangeService.class, EmailChangeRateLimiter.class})
 class MemberServiceTest {
 
     @Autowired

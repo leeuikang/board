@@ -14,7 +14,7 @@ import org.board.global.domain.BaseTimeEntity;
 
 import java.time.Instant;
 
-/** 메일로 보내는 일회용 토큰(docs/28·29). 원문이 아닌 해시만 저장하고, 한 번 쓰면 다시 쓸 수 없다. */
+/** 메일로 보내는 일회용 토큰(docs/28·29·32). 원문이 아닌 해시만 저장하고, 한 번 쓰면 다시 쓸 수 없다. */
 @Entity
 public class MemberToken extends BaseTimeEntity {
 
@@ -38,6 +38,9 @@ public class MemberToken extends BaseTimeEntity {
 
     private Instant usedAt;
 
+    /** 이메일 변경(docs/32)에서 바꿀 이메일(정규화한 값). 다른 종류는 null이다. */
+    private String newEmail;
+
     protected MemberToken() {
     }
 
@@ -48,9 +51,19 @@ public class MemberToken extends BaseTimeEntity {
         this.expiresAt = expiresAt;
     }
 
+    /** 이메일 변경 토큰(docs/32). */
+    public MemberToken(Member member, String tokenHash, Instant expiresAt, String newEmail) {
+        this(member, MemberTokenType.EMAIL_CHANGE, tokenHash, expiresAt);
+        this.newEmail = newEmail;
+    }
+
     /** 아직 쓰지 않았고 만료되지 않았다. */
     public boolean isUsable(Instant now) {
         return usedAt == null && now.isBefore(expiresAt);
+    }
+
+    public String getNewEmail() {
+        return newEmail;
     }
 
     public void use(Instant now) {
