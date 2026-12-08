@@ -48,8 +48,9 @@ public class SecurityConfig {
             // 비밀번호를 잊은 사용자가 부른다(docs/28)
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset/confirm"),
-            // 메일 링크를 다른 기기에서 열 수 있다(docs/29)
+            // 메일 링크를 다른 기기에서 열 수 있다(docs/29·32)
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/email-verification/confirm"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/email-change/confirm"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),

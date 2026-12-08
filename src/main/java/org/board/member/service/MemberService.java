@@ -6,6 +6,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.global.exception.MemberSuspendedException;
 import org.board.member.domain.Member;
 import org.board.member.domain.Role;
+import org.board.member.dto.EmailChangeRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberSuspendRequest;
@@ -50,6 +51,7 @@ public class MemberService {
     private final SecurityEventLogger securityEventLogger;
     private final EmailVerificationService emailVerificationService;
     private final MemberBlockRepository memberBlockRepository;
+    private final EmailChangeService emailChangeService;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -57,7 +59,8 @@ public class MemberService {
                          LoginAttemptService loginAttemptService, RefreshTokenRepository refreshTokenRepository,
                          SecurityEventLogger securityEventLogger,
                          EmailVerificationService emailVerificationService,
-                         MemberBlockRepository memberBlockRepository) {
+                         MemberBlockRepository memberBlockRepository,
+                         EmailChangeService emailChangeService) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -69,6 +72,7 @@ public class MemberService {
         this.securityEventLogger = securityEventLogger;
         this.emailVerificationService = emailVerificationService;
         this.memberBlockRepository = memberBlockRepository;
+        this.emailChangeService = emailChangeService;
     }
 
     @Transactional
@@ -78,7 +82,7 @@ public class MemberService {
         if (memberRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
-        checkNotWithdrawnWhileSuspended(email);
+        checkNotWithdrawnWhileSuspended(email, ErrorCode.SIGN_UP_SUSPENDED);
         Member member;
         try {
             member = memberRepository.saveAndFlush(new Member(
@@ -113,6 +117,26 @@ public class MemberService {
         // 회원을 잠근 뒤 토큰을 폐기한다(회원 → 토큰 순서, 재발급과 같음). 세션 모드는 토큰이 없어 바뀌는 행이 없다.
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.passwordChanged(member.getId());
+    }
+
+    /**
+     * 이메일 변경 요청(docs/32): 확인한 뒤 새 이메일로 링크를 보낸다. 이메일은 링크로 확인할 때 바뀐다.
+     * 정지 확인을 먼저, 비밀번호를 그다음에 보아 비밀번호를 모르면 새 이메일의 가입 여부(409)를 알 수 없게 한다.
+     */
+    @Transactional
+    public void requestEmailChange(String email, EmailChangeRequest request) {
+        Member member = getMemberForUpdate(email);
+        member.checkCanWrite(); // 정지 중에 이메일을 바꿔 탈퇴·재가입 제한(docs/21)을 피하지 못하게 한다
+        checkCurrentPassword(member, request.password());
+        String newEmail = Member.normalizeEmail(request.newEmail());
+        if (newEmail.equals(member.getEmail())) {
+            throw new BusinessException(ErrorCode.SAME_EMAIL);
+        }
+        if (memberRepository.existsByEmail(newEmail)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        checkNotWithdrawnWhileSuspended(newEmail, ErrorCode.EMAIL_CHANGE_SUSPENDED);
+        emailChangeService.sendLink(member, newEmail);
     }
 
     /**
@@ -237,10 +261,10 @@ public class MemberService {
     }
 
     /**
-     * 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없다(403, docs/21). 탈퇴·재가입을 반복했다면
-     * 아직 정지 중인 것 가운데 가장 늦게 끝나는 시각으로 알린다(영구 정지가 있으면 영구).
+     * 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없고(403, docs/21) 그 이메일로 바꿀 수도 없다(docs/32).
+     * 탈퇴·재가입을 반복했다면 아직 정지 중인 것 가운데 가장 늦게 끝나는 시각으로 알린다(영구 정지가 있으면 영구).
      */
-    private void checkNotWithdrawnWhileSuspended(String email) {
+    private void checkNotWithdrawnWhileSuspended(String email, ErrorCode errorCode) {
         Instant latest = null;
         for (Member withdrawn : memberRepository.findByWithdrawnEmailHash(Member.emailHash(email))) {
             if (!withdrawn.isSuspended()) {
@@ -248,12 +272,12 @@ public class MemberService {
             }
             Instant until = withdrawn.getSuspendedUntil();
             if (until == null) {
-                throw new MemberSuspendedException(ErrorCode.SIGN_UP_SUSPENDED, null);
+                throw new MemberSuspendedException(errorCode, null);
             }
             latest = (latest == null || until.isAfter(latest)) ? until : latest;
         }
         if (latest != null) {
-            throw new MemberSuspendedException(ErrorCode.SIGN_UP_SUSPENDED, latest);
+            throw new MemberSuspendedException(errorCode, latest);
         }
     }
 

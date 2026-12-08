@@ -39,7 +39,7 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private String nickname;
 
-    /** 이 시각보다 먼저 만들어진 로그인 상태(세션·토큰)는 무효다. 가입·비밀번호 변경 때 갱신한다. */
+    /** 이 시각보다 먼저 만들어진 로그인 상태(세션·토큰)는 무효다. 가입·비밀번호 변경·이메일 변경(docs/32) 때 갱신한다. */
     @Column(nullable = false)
     private Instant credentialsChangedAt; // 세션·토큰 시각(Instant)과 시간대 변환 없이 비교한다
 
@@ -211,6 +211,16 @@ public class Member extends BaseTimeEntity {
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
         this.credentialsChangedAt = Instant.now();
+    }
+
+    /**
+     * 메일 링크로 확인한 새 이메일로 바꾼다(docs/32). 새 이메일로 링크를 열었으므로 인증된 것으로 하고,
+     * 세션 이름과 JWT의 sub가 이메일이라 이전 로그인은 어차피 회원을 찾지 못하지만 비밀번호 변경처럼 시각도 갱신한다.
+     */
+    public void changeEmail(String newEmail, Instant now) {
+        this.email = newEmail;
+        this.emailVerifiedAt = now;
+        this.credentialsChangedAt = now;
     }
 
     /**

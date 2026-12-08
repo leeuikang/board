@@ -19,10 +19,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 
 /**
  * 메일 링크로 비밀번호 재설정(docs/28). 가입 여부를 드러내지 않도록 요청은 늘 성공(204)처럼 보이고, 가입된 회원에게만 메일을 보낸다.
@@ -32,8 +30,6 @@ import java.util.Base64;
 @Transactional(readOnly = true)
 public class PasswordResetService {
 
-    private static final int TOKEN_BYTES = 32;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int BCRYPT_MAX_BYTES = 72;
     private static final MemberTokenType TYPE = MemberTokenType.PASSWORD_RESET;
 
@@ -82,7 +78,7 @@ public class PasswordResetService {
         });
         memberRepository.findByEmailForUpdate(email).ifPresent(member -> {
             memberTokenRepository.deleteByMemberIdAndType(member.getId(), TYPE);
-            String token = newToken();
+            String token = MemberMails.newToken();
             memberTokenRepository.save(new MemberToken(member, TYPE, RefreshTokenService.hash(token),
                     Instant.now().plus(tokenTtl)));
             securityEventLogger.passwordResetRequested(member.getId());
@@ -128,12 +124,5 @@ public class PasswordResetService {
     @Transactional
     public void deleteUnusableTokens() {
         memberTokenRepository.deleteUnusable(Instant.now());
-    }
-
-    /** 메일 링크에 넣는 토큰 원문(Base64 URL). 이메일 인증(docs/29)도 쓴다. */
-    static String newToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        SECURE_RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.board.member.dto.EmailChangeRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
 import org.board.member.dto.MemberUpdateRequest;
@@ -68,6 +69,14 @@ public class MemberController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resendEmailVerification(Principal principal) {
         emailVerificationService.resend(principal.getName());
+    }
+
+    /** 새 이메일로 확인 링크를 보낸다. 이메일은 링크로 확인할 때 바뀐다(docs/32). */
+    @Operation(summary = "이메일 변경 요청 (본문에 새 이메일과 비밀번호)")
+    @PostMapping("/me/email-change")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void requestEmailChange(Principal principal, @Valid @RequestBody EmailChangeRequest request) {
+        memberService.requestEmailChange(principal.getName(), request);
     }
 
     /** 바꾼 뒤에는 로그인 상태를 끊는다(세션 모드는 세션 무효화, JWT 모드는 서버에 지울 상태가 없다). */

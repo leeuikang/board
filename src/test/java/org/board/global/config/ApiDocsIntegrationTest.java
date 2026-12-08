@@ -103,6 +103,6 @@ class ApiDocsIntegrationTest {
                 "GET /api/comments/{id}/replies", "GET /api/boards", "GET /api/posts/notices",
                 "GET /api/members/{id}/posts",
                 "POST /api/auth/password-reset", "POST /api/auth/password-reset/confirm",
-                "POST /api/auth/email-verification/confirm");
+                "POST /api/auth/email-verification/confirm", "POST /api/auth/email-change/confirm");
     }
 }

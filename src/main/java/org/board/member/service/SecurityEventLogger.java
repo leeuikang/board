@@ -49,6 +49,15 @@ public class SecurityEventLogger {
         log.info("event=EMAIL_VERIFIED memberId={} ip={}", memberId, clientIp());
     }
 
+    /** 이메일 변경 요청(docs/32). 이메일 원문은 남기지 않는다. */
+    public void emailChangeRequested(Long memberId) {
+        log.info("event=EMAIL_CHANGE_REQUESTED memberId={} ip={}", memberId, clientIp());
+    }
+
+    public void emailChanged(Long memberId) {
+        log.info("event=EMAIL_CHANGED memberId={} ip={}", memberId, clientIp());
+    }
+
     public void withdrawn(Long memberId) {
         log.info("event=WITHDRAWN memberId={} ip={}", memberId, clientIp());
     }

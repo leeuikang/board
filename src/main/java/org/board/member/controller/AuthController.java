@@ -6,12 +6,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.board.member.dto.EmailChangeConfirmRequest;
 import org.board.member.dto.EmailVerificationConfirmRequest;
 import org.board.member.dto.LoginRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.PasswordResetConfirmRequest;
 import org.board.member.dto.PasswordResetRequest;
 import org.board.member.service.AuthService;
+import org.board.member.service.EmailChangeService;
 import org.board.member.service.EmailVerificationService;
 import org.board.member.service.MemberService;
 import org.board.member.service.PasswordResetService;
@@ -33,15 +35,18 @@ public class AuthController {
     private final LoginHandler loginHandler;
     private final PasswordResetService passwordResetService;
     private final EmailVerificationService emailVerificationService;
+    private final EmailChangeService emailChangeService;
 
     public AuthController(AuthService authService, MemberService memberService, LoginHandler loginHandler,
                           PasswordResetService passwordResetService,
-                          EmailVerificationService emailVerificationService) {
+                          EmailVerificationService emailVerificationService,
+                          EmailChangeService emailChangeService) {
         this.authService = authService;
         this.memberService = memberService;
         this.loginHandler = loginHandler;
         this.passwordResetService = passwordResetService;
         this.emailVerificationService = emailVerificationService;
+        this.emailChangeService = emailChangeService;
     }
 
     /** 세션 모드는 회원 정보, JWT 모드는 토큰 + 회원 정보를 돌려준다. */
@@ -80,5 +85,16 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmEmailVerification(@Valid @RequestBody EmailVerificationConfirmRequest request) {
         emailVerificationService.confirm(request.token());
+    }
+
+    /**
+     * 메일 링크를 다른 기기에서 열 수 있으므로 로그인 없이 부른다. 바뀌면 이전 로그인은 모두 끊기고, 새 이메일로 다시 로그인한다(docs/32).
+     */
+    @Operation(summary = "이메일 변경 확인 (메일의 토큰)")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @PostMapping("/email-change/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmailChange(@Valid @RequestBody EmailChangeConfirmRequest request) {
+        emailChangeService.confirm(request.token());
     }
 }

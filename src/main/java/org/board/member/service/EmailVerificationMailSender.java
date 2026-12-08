@@ -42,20 +42,11 @@ public class EmailVerificationMailSender {
                 %s
 
                 가입하지 않았다면 이 메일을 무시해 주세요.
-                """.formatted(describeTtl(tokenTtl), link);
+                """.formatted(MemberMails.describeTtl(tokenTtl), link);
         try {
             mailer.send(event.email(), SUBJECT, text);
         } catch (RuntimeException e) {
-            log.warn("이메일 인증 메일을 보내지 못했습니다: {}", PasswordResetMailSender.describe(e));
+            log.warn("이메일 인증 메일을 보내지 못했습니다: {}", MemberMails.describe(e));
         }
-    }
-
-    /**
-     * 본문에 적는 유효 시간. 시간 단위로 나누어떨어지면 시간으로, 아니면 분(28과 같이 올림)으로 적는다.
-     * 시간으로 올림하면 30분을 1시간으로 적어 실제보다 길게 알리게 된다.
-     */
-    private static String describeTtl(Duration duration) {
-        long seconds = duration.toSeconds();
-        return seconds % 3600 == 0 ? (seconds / 3600) + "시간" : ((seconds + 59) / 60) + "분";
     }
 }
