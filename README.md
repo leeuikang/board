@@ -60,7 +60,7 @@ Spring Boot 게시판 프로젝트.
 | 비밀번호 재설정 메일 요청 | POST | /api/auth/password-reset | 204 (본문 `{email}`, 가입되지 않은 이메일도 204, 같은 이메일로 1분에 1번·1시간에 5번까지, 넘으면 429) |
 | 비밀번호 재설정 | POST | /api/auth/password-reset/confirm | 204 (본문 `{token, newPassword}`, 잘못되거나 만료·사용된 토큰은 400, 다른 기기의 로그인도 끊김) |
 | 이메일 인증 | POST | /api/auth/email-verification/confirm | 204 (본문 `{token}`, 로그인 없이 부름, 잘못되거나 만료·사용된 토큰은 400) |
-| 이메일 변경 확인 | POST | /api/auth/email-change/confirm | 204 (본문 `{token}`, 로그인 없이 부름, 이메일이 바뀌고 인증되며 모든 로그인이 끊김, 잘못되거나 만료·사용된 토큰은 400, 그 사이 다른 회원이 쓰게 된 이메일은 409, 요청 뒤 정지됐으면 403) |
+| 이메일 변경 확인 | POST | /api/auth/email-change/confirm | 204 (본문 `{token}`, 로그인 없이 부름, 이메일이 바뀌고 인증되며 모든 로그인이 끊김, 잘못되거나 만료·사용된 토큰은 400, 그 사이 다른 회원이 쓰게 된 이메일은 409, 요청 뒤 정지됐거나 그 이메일이 정지 중에 탈퇴됐으면 403) |
 | 내 정보 🔒 | GET | /api/members/me | 200 (`emailVerified`, `suspended`·`suspendedUntil`·`suspensionReason` 포함, 정지 중이 아니면 false·null·null, 영구 정지는 `suspendedUntil`이 null) |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 (정지 중이면 403, 21) |
 | 인증 메일 다시 받기 🔒 | POST | /api/members/me/email-verification | 204 (이미 인증했으면 메일 없이 204, 가입 메일 포함 1분에 1번·1시간에 5번까지, 넘으면 429) |

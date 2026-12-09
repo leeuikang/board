@@ -106,6 +106,8 @@ public class EmailChangeService {
         if (memberRepository.existsByEmail(newEmail)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
+        // 요청 뒤에 그 이메일로 가입해 정지 중에 탈퇴했으면 요청 때처럼 403. 롤백되므로 토큰은 남는다(docs/21·32)
+        MemberService.checkNotWithdrawnWhileSuspended(memberRepository, newEmail, ErrorCode.EMAIL_CHANGE_SUSPENDED);
         String oldEmail = member.getEmail();
         boolean oldEmailVerified = member.isEmailVerified();
         token.use(now);

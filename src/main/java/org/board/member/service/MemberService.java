@@ -82,7 +82,7 @@ public class MemberService {
         if (memberRepository.existsByEmail(email)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
-        checkNotWithdrawnWhileSuspended(email, ErrorCode.SIGN_UP_SUSPENDED);
+        checkNotWithdrawnWhileSuspended(memberRepository, email, ErrorCode.SIGN_UP_SUSPENDED);
         Member member;
         try {
             member = memberRepository.saveAndFlush(new Member(
@@ -136,7 +136,7 @@ public class MemberService {
         if (memberRepository.existsByEmail(newEmail)) {
             throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
         }
-        checkNotWithdrawnWhileSuspended(newEmail, ErrorCode.EMAIL_CHANGE_SUSPENDED);
+        checkNotWithdrawnWhileSuspended(memberRepository, newEmail, ErrorCode.EMAIL_CHANGE_SUSPENDED);
         emailChangeService.sendLink(member, newEmail);
     }
 
@@ -264,8 +264,10 @@ public class MemberService {
     /**
      * 정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 다시 가입할 수 없고(403, docs/21) 그 이메일로 바꿀 수도 없다(docs/32).
      * 탈퇴·재가입을 반복했다면 아직 정지 중인 것 가운데 가장 늦게 끝나는 시각으로 알린다(영구 정지가 있으면 영구).
+     * 이메일 변경 확인(EmailChangeService.confirm)도 다시 부른다: 요청 뒤에 그 이메일로 가입해 정지 중에 탈퇴했을 수 있다.
      */
-    private void checkNotWithdrawnWhileSuspended(String email, ErrorCode errorCode) {
+    static void checkNotWithdrawnWhileSuspended(MemberRepository memberRepository, String email,
+                                                ErrorCode errorCode) {
         Instant latest = null;
         for (Member withdrawn : memberRepository.findByWithdrawnEmailHash(Member.emailHash(email))) {
             if (!withdrawn.isSuspended()) {
