@@ -134,7 +134,7 @@ public class PostService {
         String viewer = viewerEmail != null ? "m:" + viewerEmail : "ip:" + clientIp;
         Instant acquiredAt = viewCountDeduplicator.acquire(id, viewer);
         if (acquiredAt == null) {
-            return PostResponse.from(getPost(id));
+            return toResponse(getPost(id), viewerEmail);
         }
         // 글이 없어 404이거나 롤백돼 조회수가 오르지 않았으면 기록도 되돌린다(다음 조회를 세도록)
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -150,7 +150,17 @@ public class PostService {
         } else {
             postRepository.incrementViewCountUnlessAuthor(id, viewerEmail); // 작성자 본인이면 갱신하지 않는다
         }
-        return PostResponse.from(getPost(id)); // 갱신이 0건이면 글이 없어 404이거나 작성자의 조회라 그대로 읽는다
+        return toResponse(getPost(id), viewerEmail); // 갱신이 0건이면 글이 없어 404이거나 작성자의 조회라 그대로 읽는다
+    }
+
+    /**
+     * 신고로 숨긴 글(docs/33)은 작성자 본인과 관리자에게만 그대로 보이고, 다른 사람에게는 제목·본문을 가린다.
+     * 관리자 여부는 숨긴 글을 남이 볼 때만 DB의 현재 역할로 읽는다(docs/13).
+     */
+    private PostResponse toResponse(Post post, String viewerEmail) {
+        boolean canSee = !post.isHidden() || viewerEmail != null && (post.isWrittenBy(viewerEmail)
+                || memberRepository.findByEmail(viewerEmail).map(Member::isAdmin).orElse(false));
+        return PostResponse.from(post, !canSee);
     }
 
     @Transactional
@@ -186,10 +196,11 @@ public class PostService {
         postRepository.delete(post);
     }
 
-    /** 고정 공지(docs/24): 고정된 글을 고정한 시각 최신순으로 size개. 게시판과 무관하다. */
+    /** 고정 공지(docs/24): 고정된 글을 고정한 시각 최신순으로 size개. 게시판과 무관하다. 신고로 숨긴 글은 빠진다(docs/33). */
     public List<PostSummaryResponse> findNotices(int size) {
         PageRequest pageable = PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "pinnedAt", "id"));
-        return postRepository.findByPinnedAtIsNotNull(pageable).stream().map(PostSummaryResponse::from).toList();
+        return postRepository.findByPinnedAtIsNotNullAndHiddenAtIsNull(pageable).stream()
+                .map(PostSummaryResponse::from).toList();
     }
 
     /**

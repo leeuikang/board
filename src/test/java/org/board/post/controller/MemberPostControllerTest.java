@@ -43,7 +43,7 @@ class MemberPostControllerTest {
     @Test
     void 로그인_없이_닉네임과_글_페이지를_돌려준다() throws Exception {
         PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("NOTICE", "공지", true), "제목",
-                "작성자", 7L, 3, 2, 5, LocalDateTime.now(), LocalDateTime.now());
+                "작성자", 7L, 3, 2, 5, LocalDateTime.now(), LocalDateTime.now(), false);
         given(postService.findByMember(null, 7L, 1, 5)).willReturn(
                 new MemberPostsResponse("작성자", new PageResponse<>(List.of(post), 1, 5, 6, 2)));
 

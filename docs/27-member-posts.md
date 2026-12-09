@@ -44,6 +44,8 @@
 - **공개 경로:** `SecurityConfig`에는 `GET /api/members/{id:\d+}/posts`(숫자 id만)를 넣습니다. `/api/members/*/posts`로 넣으면 내 글 목록(`/api/members/me/posts`)까지 공개되어, 로그인 없이 부를 때 401이 나지 않고 로그인 정보 없이 컨트롤러까지 가기 때문입니다. 숫자가 아닌 id는 공개 경로가 아니라 로그인하지 않으면 401, 로그인했으면 400입니다.
 - **구현:** `MemberPostController`(post 패키지)·`PostService.findByMember`·`PostRepository.findByMemberId`(작성자·게시판을 함께 읽음). 응답의 id는 `Member.getIdUnlessWithdrawn()`으로 채웁니다.
 
+- (33 이후) 신고로 숨긴 글은 회원 글 목록에서 빠집니다. 그 회원 본인이 봐도 빠지고, 본인은 내 글 목록에서 `hidden: true`로 봅니다(33).
+
 ## 완료 기준
 
 - [x] 글·댓글 응답에 `authorId`가 있고, 삭제 표시된 댓글은 null이다

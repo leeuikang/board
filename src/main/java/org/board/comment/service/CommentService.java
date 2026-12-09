@@ -35,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -131,13 +132,16 @@ public class CommentService {
         List<Comment> shown = new ArrayList<>(tops.getContent());
         shown.addAll(previews);
         Set<Long> blocked = blockedAuthorIds(viewerEmail, shown);
+        Predicate<Comment> canSeeHidden = hiddenVisibleTo(viewerEmail, shown);
         Map<Long, List<CommentResponse>> repliesByParent = new HashMap<>();
         for (Comment reply : previews) {
             repliesByParent.computeIfAbsent(reply.getParent().getId(), k -> new ArrayList<>())
-                    .add(CommentResponse.from(reply, blocked.contains(reply.getMember().getId())));
+                    .add(CommentResponse.from(reply, blocked.contains(reply.getMember().getId()),
+                            canSeeHidden.test(reply)));
         }
         return PageResponse.from(tops.map(c -> CommentThreadResponse.from(c, blocked.contains(c.getMember().getId()),
-                counts.getOrDefault(c.getId(), 0L), repliesByParent.getOrDefault(c.getId(), List.of()))));
+                canSeeHidden.test(c), counts.getOrDefault(c.getId(), 0L),
+                repliesByParent.getOrDefault(c.getId(), List.of()))));
     }
 
     /** 한 댓글의 답글 전체를 오래된 순으로. 로그인했으면 차단한 회원의 답글은 가린다(docs/30). */
@@ -148,7 +152,24 @@ public class CommentService {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         Page<Comment> replies = commentRepository.findByParentId(commentId, pageable);
         Set<Long> blocked = blockedAuthorIds(viewerEmail, replies.getContent());
-        return PageResponse.from(replies.map(c -> CommentResponse.from(c, blocked.contains(c.getMember().getId()))));
+        Predicate<Comment> canSeeHidden = hiddenVisibleTo(viewerEmail, replies.getContent());
+        return PageResponse.from(replies.map(c -> CommentResponse.from(c, blocked.contains(c.getMember().getId()),
+                canSeeHidden.test(c))));
+    }
+
+    /**
+     * 신고로 숨긴 댓글(docs/33)을 그대로 볼 수 있는지: 작성자 본인과 관리자만. 관리자 여부는 남의 숨긴 댓글이
+     * 화면에 있을 때만 DB의 현재 역할로 한 번 읽는다(docs/13). 숨긴 댓글이 없으면 쿼리가 늘지 않는다.
+     */
+    private Predicate<Comment> hiddenVisibleTo(String viewerEmail, List<Comment> comments) {
+        if (viewerEmail == null) {
+            return c -> false;
+        }
+        boolean othersHidden = comments.stream()
+                .anyMatch(c -> c.isHidden() && !c.isDeleted() && !c.isWrittenBy(viewerEmail));
+        boolean admin = othersHidden
+                && memberRepository.findByEmail(viewerEmail).map(Member::isAdmin).orElse(false);
+        return c -> admin || c.isWrittenBy(viewerEmail);
     }
 
     /** 이 댓글들의 작성자 중 로그인한 내가 차단한 회원의 id(docs/30). 차단 수와 무관하게 많아야 한 번 읽는다. */

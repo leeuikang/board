@@ -5,9 +5,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,18 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     Page<Comment> findByMemberEmailAndDeletedAtIsNull(String email, Pageable pageable);
 
     boolean existsByParentId(Long parentId);
+
+    /**
+     * 신고 자동 숨김·해제(docs/33). 댓글이 달린 글을 잠근 뒤 부른다. 일괄 갱신이라 updatedAt은 바뀌지 않는다.
+     * 이미 숨겼거나(숨김) 숨기지 않았으면(해제) 0이다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Comment c set c.hiddenAt = :now where c.id = :id and c.hiddenAt is null")
+    int hide(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Comment c set c.hiddenAt = null where c.id = :id and c.hiddenAt is not null")
+    int unhide(@Param("id") Long id);
 
     /** 글을 먼저 잠그려고, 댓글 자체는 읽지 않고 글 id만 얻는다. */
     @Query("select c.post.id from Comment c where c.id = :id")

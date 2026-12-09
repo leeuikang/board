@@ -113,7 +113,7 @@ class CommentReportControllerTest {
     void 신고_목록은_200과_댓글_단위_페이지다() throws Exception {
         LocalDateTime at = LocalDateTime.of(2026, 11, 26, 10, 0);
         ReportedCommentResponse row = new ReportedCommentResponse(7L, 3L, "스팸 댓글", "작성자", 2,
-                Map.of(ReportReason.SPAM, 2L, ReportReason.ABUSE, 0L, ReportReason.ILLEGAL, 0L, ReportReason.ETC, 0L), at);
+                Map.of(ReportReason.SPAM, 2L, ReportReason.ABUSE, 0L, ReportReason.ILLEGAL, 0L, ReportReason.ETC, 0L), at, true);
         given(reportService.findPendingComments("user@test.com", 1, 5))
                 .willReturn(new PageResponse<>(List.of(row), 1, 5, 6, 2));
 
@@ -125,6 +125,7 @@ class CommentReportControllerTest {
                 .andExpect(jsonPath("$.content[0].reportCount").value(2))
                 .andExpect(jsonPath("$.content[0].reasonCounts.SPAM").value(2))
                 .andExpect(jsonPath("$.content[0].lastReportedAt").value("2026-11-26T10:00:00"))
+                .andExpect(jsonPath("$.content[0].hidden").value(true))
                 .andExpect(jsonPath("$.totalElements").value(6));
     }
 

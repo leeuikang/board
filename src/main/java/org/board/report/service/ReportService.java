@@ -22,11 +22,13 @@ import org.board.report.repository.PostReportRepository;
 import org.board.report.repository.ReportReasonCount;
 import org.board.report.repository.ReportedCommentRow;
 import org.board.report.repository.ReportedPostRow;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -43,16 +45,22 @@ public class ReportService {
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
+    private final int autoHideThreshold;
+    private final Duration autoHideMinMemberAge;
 
     public ReportService(PostReportRepository reportRepository, CommentReportRepository commentReportRepository,
                          CommentRepository commentRepository, PostRepository postRepository,
-                         MemberRepository memberRepository, SecurityEventLogger securityEventLogger) {
+                         MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
+                         @Value("${board.report.auto-hide-threshold}") int autoHideThreshold,
+                         @Value("${board.report.auto-hide-min-member-age}") Duration autoHideMinMemberAge) {
         this.reportRepository = reportRepository;
         this.commentReportRepository = commentReportRepository;
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
+        this.autoHideThreshold = autoHideThreshold;
+        this.autoHideMinMemberAge = autoHideMinMemberAge;
     }
 
     /**
@@ -78,6 +86,21 @@ public class ReportService {
         }
         String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().strip();
         reportRepository.save(new PostReport(post, member, request.reason(), detail));
+        hideIfReachedThreshold(post);
+    }
+
+    /**
+     * 자동 숨김(docs/33). 처리되지 않은 신고 중 가입한 지 기준 기간이 지난 회원의 신고가 기준 수에 이르면 숨긴다.
+     * 관리자의 글은 숨기지 않는다. 글을 잠근 채라 동시 신고가 몰려도 차례로 세고, 숨김 시각은 한 번만 채워진다.
+     */
+    private void hideIfReachedThreshold(Post post) {
+        if (post.isHidden() || post.getMember().isAdmin()) {
+            return;
+        }
+        long count = reportRepository.countPendingByMembersJoinedBefore(post.getId(), joinedBefore());
+        if (count >= autoHideThreshold && postRepository.hide(post.getId(), LocalDateTime.now()) > 0) {
+            securityEventLogger.postAutoHidden(post.getId(), count);
+        }
     }
 
     /** 처리되지 않은 신고가 있는 글을 글 단위로, 가장 최근 신고 순으로 보여준다. */
@@ -95,7 +118,10 @@ public class ReportService {
                 ReportedPostResponse.from(row, reasonCounts.getOrDefault(row.postId(), zeroCounts()))));
     }
 
-    /** 문제없는 글: 그 글의 처리되지 않은 신고를 모두 처리됨으로 바꾼다. 글을 잠가 동시 신고·삭제와 겹치지 않게 한다. */
+    /**
+     * 문제없는 글: 그 글의 처리되지 않은 신고를 모두 처리됨으로 바꾸고, 신고로 숨겼으면 다시 보이게 한다(docs/33).
+     * 글을 잠가 동시 신고·삭제와 겹치지 않게 한다.
+     */
     @Transactional
     public void dismiss(String email, Long postId) {
         Member admin = requireAdmin(email);
@@ -103,6 +129,9 @@ public class ReportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         int dismissed = reportRepository.dismissPendingByPostId(postId, LocalDateTime.now());
         securityEventLogger.reportsDismissed(admin.getId(), postId, dismissed);
+        if (postRepository.unhide(postId) > 0) {
+            securityEventLogger.postUnhidden(admin.getId(), postId);
+        }
     }
 
     /**
@@ -132,6 +161,23 @@ public class ReportService {
         }
         String detail = request.detail() == null || request.detail().isBlank() ? null : request.detail().strip();
         commentReportRepository.save(new CommentReport(comment, member, request.reason(), detail));
+        hideIfReachedThreshold(comment);
+    }
+
+    /** 댓글 자동 숨김(docs/33). 글과 같은 규칙이고, 댓글이 달린 글을 잠근 채 부른다. */
+    private void hideIfReachedThreshold(Comment comment) {
+        if (comment.isHidden() || comment.getMember().isAdmin()) {
+            return;
+        }
+        long count = commentReportRepository.countPendingByMembersJoinedBefore(comment.getId(), joinedBefore());
+        if (count >= autoHideThreshold && commentRepository.hide(comment.getId(), LocalDateTime.now()) > 0) {
+            securityEventLogger.commentAutoHidden(comment.getId(), count);
+        }
+    }
+
+    /** 이 시각 이전에 가입한 회원의 신고만 센다(docs/33). 새로 만든 계정을 몰아 숨기기 어렵게 한다. */
+    private LocalDateTime joinedBefore() {
+        return LocalDateTime.now().minus(autoHideMinMemberAge);
     }
 
     /** 처리되지 않은 신고가 있는 댓글을 댓글 단위로, 가장 최근 신고 순으로 보여준다. */
@@ -149,7 +195,10 @@ public class ReportService {
                 ReportedCommentResponse.from(row, reasonCounts.getOrDefault(row.commentId(), zeroCounts()))));
     }
 
-    /** 문제없는 댓글: 처리되지 않은 신고를 모두 처리됨으로 바꾼다. 글을 잠가 동시 신고·삭제와 겹치지 않게 한다. */
+    /**
+     * 문제없는 댓글: 처리되지 않은 신고를 모두 처리됨으로 바꾸고, 신고로 숨겼으면 다시 보이게 한다(docs/33).
+     * 글을 잠가 동시 신고·삭제와 겹치지 않게 한다.
+     */
     @Transactional
     public void dismissComment(String email, Long commentId) {
         Member admin = requireAdmin(email);
@@ -159,6 +208,9 @@ public class ReportService {
         }
         int dismissed = commentReportRepository.dismissPendingByCommentId(commentId, LocalDateTime.now());
         securityEventLogger.commentReportsDismissed(admin.getId(), commentId, dismissed);
+        if (commentRepository.unhide(commentId) > 0) {
+            securityEventLogger.commentUnhidden(admin.getId(), commentId);
+        }
     }
 
     /** 댓글이 달린 글을 잠근다. 댓글이나 글이 없으면 404다. */

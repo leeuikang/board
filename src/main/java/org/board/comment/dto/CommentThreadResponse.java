@@ -14,6 +14,7 @@ public record CommentThreadResponse(
         String author,
         Long authorId,
         boolean deleted,
+        boolean hidden,
         boolean blocked,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
@@ -21,11 +22,11 @@ public record CommentThreadResponse(
         List<CommentResponse> replies
 ) {
 
-    public static CommentThreadResponse from(Comment comment, boolean authorBlocked, long replyCount,
-                                             List<CommentResponse> replies) {
-        CommentResponse base = CommentResponse.from(comment, authorBlocked);
+    public static CommentThreadResponse from(Comment comment, boolean authorBlocked, boolean canSeeHidden,
+                                             long replyCount, List<CommentResponse> replies) {
+        CommentResponse base = CommentResponse.from(comment, authorBlocked, canSeeHidden);
         return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
-                base.authorId(), base.deleted(), base.blocked(), base.createdAt(), base.updatedAt(), replyCount,
-                replies);
+                base.authorId(), base.deleted(), base.hidden(), base.blocked(), base.createdAt(), base.updatedAt(),
+                replyCount, replies);
     }
 }

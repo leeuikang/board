@@ -226,6 +226,30 @@ class EmailChangeIntegrationTest {
     }
 
     @Test
+    void 요청_뒤에_그_이메일로_가입해_정지_중에_탈퇴했으면_확인도_403이고_토큰은_남는다() throws Exception {
+        MockHttpSession session = member("early@change.com");
+        requestChange(session, "later-gone@change.com").andExpect(status().isNoContent());
+        String token = mailer.awaitEmailChangeTo("later-gone@change.com").token();
+        MockHttpSession gone = member("later-gone@change.com");
+        jdbcTemplate.update("update member set suspended = true where email = ?", "later-gone@change.com");
+        mockMvc.perform(delete("/api/members/me").session(gone)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password": "password1"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        confirm(token)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("정지 중에 탈퇴한 이메일은 정지가 끝날 때까지 쓸 수 없습니다. (영구 정지)"));
+
+        // 롤백되어 토큰은 사용 처리되지 않았고, 이메일도 그대로다
+        confirm(token).andExpect(status().isForbidden());
+        assertThat(emailExists("early@change.com")).isTrue();
+        assertThat(emailExists("later-gone@change.com")).isFalse();
+    }
+
+    @Test
     void 정지된_회원은_요청도_확인도_403() throws Exception {
         MockHttpSession session = member("suspended@change.com");
         requestChange(session, "suspended-new@change.com").andExpect(status().isNoContent());

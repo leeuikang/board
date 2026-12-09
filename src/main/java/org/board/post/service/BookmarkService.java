@@ -52,13 +52,14 @@ public class BookmarkService {
         bookmarkRepository.deleteByPostIdAndMemberId(postId, member.getId());
     }
 
-    /** 스크랩한 최신순. */
+    /** 스크랩한 최신순. 신고로 숨긴 글은 빠진다(docs/33). */
     public PageResponse<BookmarkedPostResponse> findMine(String email, int page, int size) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return PageResponse.from(
-                bookmarkRepository.findByMemberId(member.getId(), pageable).map(BookmarkedPostResponse::from));
+                bookmarkRepository.findByMemberIdAndPostHiddenAtIsNull(member.getId(), pageable)
+                        .map(BookmarkedPostResponse::from));
     }
 
     private Member getMemberForUpdate(String email) {
