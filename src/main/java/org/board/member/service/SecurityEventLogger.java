@@ -91,6 +91,24 @@ public class SecurityEventLogger {
         log.info("event=COMMENT_REPORTS_DISMISSED adminId={} commentId={} count={} ip={}", adminId, commentId, count, clientIp());
     }
 
+    /** 처리되지 않은 신고가 기준 수에 이르러 글을 숨김(docs/33). count는 센 신고 수, ip는 마지막으로 신고한 요청이다. */
+    public void postAutoHidden(Long postId, long count) {
+        log.info("event=POST_AUTO_HIDDEN postId={} count={} ip={}", postId, count, clientIp());
+    }
+
+    /** 관리자가 신고를 기각해 숨긴 글을 다시 보이게 함(docs/33). */
+    public void postUnhidden(Long adminId, Long postId) {
+        log.info("event=POST_UNHIDDEN adminId={} postId={} ip={}", adminId, postId, clientIp());
+    }
+
+    public void commentAutoHidden(Long commentId, long count) {
+        log.info("event=COMMENT_AUTO_HIDDEN commentId={} count={} ip={}", commentId, count, clientIp());
+    }
+
+    public void commentUnhidden(Long adminId, Long commentId) {
+        log.info("event=COMMENT_UNHIDDEN adminId={} commentId={} ip={}", adminId, commentId, clientIp());
+    }
+
     public void roleChanged(Long adminId, Long memberId, Role role) {
         log.info("event=ROLE_CHANGED adminId={} memberId={} role={} ip={}", adminId, memberId, role, clientIp());
     }

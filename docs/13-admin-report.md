@@ -48,7 +48,7 @@
 **미정:** 신고 사유. **제안:** `SPAM`(광고·도배), `ABUSE`(욕설·비방), `ILLEGAL`(불법 정보), `ETC`(기타) 중 하나 + 선택 설명 200자 이하. `ETC`면 설명 필수.
 **미정:** 기각된 글을 다시 신고할 수 있는지. **제안:** 기각 전에 신고한 회원은 다시 할 수 없고(unique 유지), 다른 회원의 새 신고는 다시 목록에 올라옵니다.
 **미정:** 댓글 신고도 할지. **제안:** 이번에는 글만. 관리자는 댓글도 지울 수 있으므로 글 신고에서 댓글 문제를 알게 되면 처리할 수 있습니다. (17 이후) 댓글 신고를 따로 만들었습니다(17).
-**미정:** 신고가 일정 수 이상이면 자동으로 숨길지. **제안:** 범위 밖(여럿이 짜고 멀쩡한 글을 숨길 수 있어 별도로 설계해야 함).
+**미정:** 신고가 일정 수 이상이면 자동으로 숨길지. **제안:** 범위 밖(여럿이 짜고 멀쩡한 글을 숨길 수 있어 별도로 설계해야 함). (33 이후) 가입한 지 7일이 지난 회원의 처리되지 않은 신고 5개로 자동 숨김을 만들었습니다(33).
 
 ## 결정
 
@@ -58,10 +58,10 @@
   - 관리자는 탈퇴할 수 없다(403). 강등 불가와 함께, API로는 관리자가 0명이 되지 않는다. 관리자가 탈퇴하려면 DB에서 먼저 `USER`로 바꾼다.
   - 대상 회원 행을 잠그고 바꾼다. 역할 변경은 보안 로그 `event=ROLE_CHANGED adminId= memberId= role=`로 남긴다.
 - 중복 신고는 **409**(`이미 신고한 글입니다.`).
-- 신고 사유·기각 후 재신고·댓글 신고 제외·자동 숨김 제외는 위 제안대로. (17 이후) 댓글 신고는 17에서 추가했습니다.
+- 신고 사유·기각 후 재신고·댓글 신고 제외·자동 숨김 제외는 위 제안대로. (17 이후) 댓글 신고는 17에서 추가했습니다. (33 이후) 자동 숨김은 33에서 추가했고, 기각하면 숨김도 풀립니다.
 - 신고 설명은 앞뒤 공백을 지우고, 비어 있으면 저장하지 않는다(null).
-- 신고 목록 응답: `{postId, title, author, reportCount, reasonCounts: {SPAM, ABUSE, ILLEGAL, ETC}, lastReportedAt}`. 사유별 수는 0도 포함한다. 페이지는 다른 목록처럼 `size`(1–100, 기본 10)를 받는다.
-- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다. (24 이후) 글 고정 `POST_PINNED`·해제 `POST_UNPINNED`(adminId·postId, 실제로 바뀐 경우만).
+- 신고 목록 응답: `{postId, title, author, reportCount, reasonCounts: {SPAM, ABUSE, ILLEGAL, ETC}, lastReportedAt}`. 사유별 수는 0도 포함한다. 페이지는 다른 목록처럼 `size`(1–100, 기본 10)를 받는다. (33 이후) 끝에 `hidden`(신고로 숨겨졌는지)이 들어간다.
+- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다. (24 이후) 글 고정 `POST_PINNED`·해제 `POST_UNPINNED`(adminId·postId, 실제로 바뀐 경우만). (33 이후) 신고 자동 숨김 `POST_AUTO_HIDDEN`(postId·센 수), 기각으로 숨김 해제 `POST_UNHIDDEN`(adminId·postId, 실제로 풀린 경우만).
 - 코드는 `report/` 패키지(신고 도메인·관리자 신고 API)와 `member/`(역할, 역할 변경 API)에 둔다. 스키마는 `V4__admin_report.sql`.
 
 ## 완료 기준

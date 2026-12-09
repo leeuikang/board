@@ -12,35 +12,42 @@ public record CommentResponse(
         String author,
         Long authorId,
         boolean deleted,
+        boolean hidden,
         boolean blocked,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
 
     static final String DELETED_CONTENT = "삭제된 댓글입니다.";
+    static final String HIDDEN_CONTENT = "신고로 숨겨진 댓글입니다.";
     static final String BLOCKED_CONTENT = "차단한 회원의 댓글입니다.";
 
-    /** 작성·수정 응답처럼 차단과 무관한 자리. */
+    /** 작성·수정 응답처럼 작성자 본인이 받는 자리. 차단과 무관하고, 신고로 숨겨졌어도 그대로 보인다. */
     public static CommentResponse from(Comment comment) {
-        return from(comment, false);
+        return from(comment, false, true);
     }
 
     /**
      * 삭제 표시된 댓글은 내용과 작성자(authorId 포함)를 비운다. 탈퇴한 작성자의 authorId도 null이다(docs/27).
-     * 로그인한 내가 작성자를 차단했으면(authorBlocked) 같은 방식으로 가린다(docs/30). 삭제 표시가 먼저다.
+     * 신고로 숨긴 댓글은 hidden이고, 작성자 본인·관리자가 아니면(canSeeHidden이 아니면) 같은 방식으로 가린다(docs/33).
+     * 로그인한 내가 작성자를 차단했으면(authorBlocked) 같은 방식으로 가린다(docs/30). 삭제 표시 → 숨김 → 차단 순이다.
      */
-    public static CommentResponse from(Comment comment, boolean authorBlocked) {
+    public static CommentResponse from(Comment comment, boolean authorBlocked, boolean canSeeHidden) {
         boolean deleted = comment.isDeleted();
-        boolean blocked = !deleted && authorBlocked;
-        boolean hidden = deleted || blocked;
+        boolean hidden = !deleted && comment.isHidden();
+        boolean maskedHidden = hidden && !canSeeHidden;
+        boolean blocked = !deleted && !maskedHidden && authorBlocked;
+        boolean masked = deleted || maskedHidden || blocked;
         return new CommentResponse(
                 comment.getId(),
                 comment.getPost().getId(),
                 comment.getParent() == null ? null : comment.getParent().getId(),
-                deleted ? DELETED_CONTENT : blocked ? BLOCKED_CONTENT : comment.getContent(),
-                hidden ? null : comment.getMember().getNickname(),
-                hidden ? null : comment.getMember().getIdUnlessWithdrawn(),
+                deleted ? DELETED_CONTENT : maskedHidden ? HIDDEN_CONTENT : blocked ? BLOCKED_CONTENT
+                        : comment.getContent(),
+                masked ? null : comment.getMember().getNickname(),
+                masked ? null : comment.getMember().getIdUnlessWithdrawn(),
                 deleted,
+                hidden,
                 blocked,
                 comment.getCreatedAt(),
                 comment.getUpdatedAt()

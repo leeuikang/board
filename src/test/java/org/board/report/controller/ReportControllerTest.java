@@ -121,7 +121,7 @@ class ReportControllerTest {
     void 신고_목록은_200과_글_단위_페이지다() throws Exception {
         LocalDateTime at = LocalDateTime.of(2026, 11, 25, 10, 0);
         ReportedPostResponse row = new ReportedPostResponse(7L, "스팸 글", "작성자", 2,
-                Map.of(ReportReason.SPAM, 2L, ReportReason.ABUSE, 0L, ReportReason.ILLEGAL, 0L, ReportReason.ETC, 0L), at);
+                Map.of(ReportReason.SPAM, 2L, ReportReason.ABUSE, 0L, ReportReason.ILLEGAL, 0L, ReportReason.ETC, 0L), at, true);
         given(reportService.findPending("user@test.com", 1, 5)).willReturn(new PageResponse<>(List.of(row), 1, 5, 6, 2));
 
         mockMvc.perform(get("/api/admin/reports").param("page", "1").param("size", "5"))
@@ -132,6 +132,7 @@ class ReportControllerTest {
                 .andExpect(jsonPath("$.content[0].reportCount").value(2))
                 .andExpect(jsonPath("$.content[0].reasonCounts.SPAM").value(2))
                 .andExpect(jsonPath("$.content[0].lastReportedAt").value("2026-11-25T10:00:00"))
+                .andExpect(jsonPath("$.content[0].hidden").value(true))
                 .andExpect(jsonPath("$.totalElements").value(6));
     }
 

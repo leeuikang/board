@@ -42,6 +42,9 @@ public class Comment extends BaseTimeEntity {
 
     private LocalDateTime deletedAt; // 답글이 달린 댓글을 지운 표시
 
+    /** 신고로 숨긴 시각(docs/33). null이면 보인다. 글을 잠근 채 CommentRepository의 일괄 갱신으로 바꾼다. */
+    private LocalDateTime hiddenAt;
+
     protected Comment() {
     }
 
@@ -66,6 +69,10 @@ public class Comment extends BaseTimeEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
     }
 
     public void markDeleted() {

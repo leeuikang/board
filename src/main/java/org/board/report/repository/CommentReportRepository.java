@@ -19,10 +19,10 @@ public interface CommentReportRepository extends JpaRepository<CommentReport, Lo
     /** 처리되지 않은 신고가 있는 댓글, 가장 최근 신고 순. 정렬은 쿼리에 고정되어 있으니 Pageable에 정렬을 넣지 않는다. */
     @Query(value = """
             select new org.board.report.repository.ReportedCommentRow(
-                c.id, c.post.id, c.content, m.nickname, count(r), max(r.createdAt))
+                c.id, c.post.id, c.content, m.nickname, count(r), max(r.createdAt), c.hiddenAt)
             from CommentReport r join r.comment c join c.member m
             where r.dismissedAt is null
-            group by c.id, c.post.id, c.content, m.nickname
+            group by c.id, c.post.id, c.content, m.nickname, c.hiddenAt
             order by max(r.createdAt) desc, c.id desc
             """,
             countQuery = "select count(distinct r.comment.id) from CommentReport r where r.dismissedAt is null")
@@ -35,6 +35,14 @@ public interface CommentReportRepository extends JpaRepository<CommentReport, Lo
             group by r.comment.id, r.reason
             """)
     List<CommentReportReasonCount> countPendingByReason(@Param("commentIds") Collection<Long> commentIds);
+
+    /** 자동 숨김 기준과 비교할 수(docs/33). {@link PostReportRepository#countPendingByMembersJoinedBefore}와 같다. */
+    @Query("""
+            select count(r) from CommentReport r
+            where r.comment.id = :commentId and r.dismissedAt is null and r.member.createdAt <= :joinedBefore
+            """)
+    long countPendingByMembersJoinedBefore(@Param("commentId") Long commentId,
+                                           @Param("joinedBefore") LocalDateTime joinedBefore);
 
     /** 벌크 갱신이라 auditing이 돌지 않으므로 수정 시각도 직접 넣는다. 영속성 컨텍스트는 비우지 않는다(호출한 쪽이 이어서 쓴다). */
     @Modifying(flushAutomatically = true)

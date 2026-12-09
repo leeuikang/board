@@ -30,6 +30,8 @@
 - 목록 응답: `{commentId, postId, content, author, reportCount, reasonCounts, lastReportedAt}`. 신고자는 보여주지 않는다. 기각은 보안 로그 `COMMENT_REPORTS_DISMISSED adminId= commentId= count=`로 남긴다(댓글 내용은 남기지 않음).
 - 잠금: 신고는 **회원 → 글** 순서로 잠근 뒤 댓글을 읽는다. 기각은 글만 잠근다(글 신고 기각과 같음). 없는 댓글은 404.
 
+- (33 이후) 처리되지 않은 댓글 신고가 기준(가입 7일이 지난 회원의 신고 5개)에 이르면 댓글을 숨기고, 기각하면 숨김이 풀립니다. 신고 목록에 `hidden`이 들어갑니다. 자동 숨김은 `COMMENT_AUTO_HIDDEN`, 기각으로 풀리면 `COMMENT_UNHIDDEN`으로 남깁니다(33).
+
 ## 완료 기준
 
 - [x] 댓글 신고·목록·기각이 위 표대로 응답한다

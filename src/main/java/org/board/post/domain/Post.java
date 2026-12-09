@@ -50,6 +50,12 @@ public class Post extends BaseTimeEntity {
     /** 관리자가 고정한 시각(docs/24). null이면 고정되지 않은 글. PostRepository에서 일괄 갱신으로 바꿔 updatedAt을 건드리지 않는다. */
     private LocalDateTime pinnedAt;
 
+    /**
+     * 신고로 숨긴 시각(docs/33). null이면 보인다. 글을 잠근 채 PostRepository의 일괄 갱신으로 바꿔 updatedAt을 건드리지 않는다.
+     * 엔티티로 바꾸지 않는다.
+     */
+    private LocalDateTime hiddenAt;
+
     protected Post() {
     }
 
@@ -62,6 +68,10 @@ public class Post extends BaseTimeEntity {
 
     public boolean isWrittenBy(String email) {
         return member.getEmail().equals(email);
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
     }
 
     public void update(String title, String content) {

@@ -45,7 +45,7 @@ class MyActivityControllerTest {
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
-        PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 0, 0, 0, LocalDateTime.now(), LocalDateTime.now());
+        PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 0, 0, 0, LocalDateTime.now(), LocalDateTime.now(), false);
         given(postService.findMine("user@test.com", 0, 10)).willReturn(new PageResponse<>(List.of(post), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/posts"))
@@ -67,7 +67,7 @@ class MyActivityControllerTest {
     @Test
     void 내_댓글_목록은_200과_게시글_제목을_포함한_페이지를_반환한다() throws Exception {
         MyCommentResponse comment = new MyCommentResponse(
-                7L, 3L, null, "글 제목", "댓글", LocalDateTime.now(), LocalDateTime.now());
+                7L, 3L, null, "글 제목", "댓글", false, LocalDateTime.now(), LocalDateTime.now());
         given(commentService.findMine("user@test.com", 0, 10))
                 .willReturn(new PageResponse<>(List.of(comment), 0, 10, 1, 1));
 

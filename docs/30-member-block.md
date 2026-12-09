@@ -58,6 +58,8 @@
 - **남는 한계:** 대상 회원을 잠그지 않으므로, 내가 B를 차단하는 요청과 B의 탈퇴가 정확히 겹치면(B가 아직 탈퇴 전이라고 읽은 뒤 B의 탈퇴가 먼저 커밋) 탈퇴한 B를 대상으로 한 차단 행이 남을 수 있습니다. 탈퇴한 회원의 글만 가릴 뿐이고 한도 1개를 차지합니다(해제는 404라 지울 수 없음). 22의 알림과 같은 종류의 한계로 허용합니다.
 - **구현:** `MemberBlock`(member 패키지, `V19__member_block.sql`, `unique(blocker_id, blocked_id)`, `blocked_id` 인덱스)·`MemberBlockRepository`·`MemberBlockService`·`MemberBlockController`(`/api/members`). 오류 코드 `CANNOT_BLOCK_SELF`(400)·`BLOCK_LIMIT_EXCEEDED`(409). 탈퇴는 `MemberBlockRepository.deleteAllByMemberId`로 양쪽 방향을 지웁니다.
 
+- (33 이후) 신고로 숨긴 댓글·답글은 `hidden: true`이고 작성자 본인·관리자가 아니면 "신고로 숨겨진 댓글입니다."로 가립니다(`author`·`authorId` null). 표시 순서는 삭제 표시 → 숨김 → 차단입니다. 숨긴 댓글을 볼 수 있는 관리자가 작성자를 차단했으면 차단으로 가립니다(33).
+
 ## 완료 기준
 
 - [x] 차단·해제가 되고 멱등이며, 자기 자신은 400, 없는·탈퇴한 회원은 404, 한도를 넘으면 409

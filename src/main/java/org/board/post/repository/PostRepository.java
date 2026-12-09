@@ -26,35 +26,35 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                         where b.blocker.email = :viewerEmail and b.blocked.id = p.member.id)
             """;
 
-    /** 한 게시판의 글(docs/23). 관리자만 쓰는 게시판(공지)이면 서비스가 viewerEmail을 null로 넘겨 차단과 무관하게 보인다(docs/30). */
+    /** 한 게시판의 글(docs/23). 신고로 숨긴 글은 빠진다(docs/33). 관리자만 쓰는 게시판(공지)이면 서비스가 viewerEmail을 null로 넘겨 차단과 무관하게 보인다(docs/30). */
     @EntityGraph(attributePaths = {"member", "board"})
-    @Query("select p from Post p where p.board.id = :boardId and " + NOT_BLOCKED_BY_VIEWER)
+    @Query("select p from Post p where p.board.id = :boardId and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER)
     Page<Post> findByBoardId(@Param("boardId") Long boardId, @Param("viewerEmail") String viewerEmail,
                              Pageable pageable);
 
-    /** board 없이 조회한 전체 목록. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
+    /** board 없이 조회한 전체 목록. 관리자만 쓰는 게시판(공지)의 글과 신고로 숨긴 글(docs/33)은 빠진다(docs/23). */
     @EntityGraph(attributePaths = {"member", "board"})
-    @Query("select p from Post p where p.board.adminOnly = false and " + NOT_BLOCKED_BY_VIEWER)
+    @Query("select p from Post p where p.board.adminOnly = false and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER)
     Page<Post> findByBoardAdminOnlyFalse(@Param("viewerEmail") String viewerEmail, Pageable pageable);
 
-    /** 내 글은 게시판과 무관하게 모두. */
+    /** 내 글은 게시판과 무관하게 모두. 신고로 숨긴 글도 나온다(docs/33). */
     @EntityGraph(attributePaths = {"member", "board"})
     Page<Post> findByMemberEmail(String email, Pageable pageable);
 
     /**
-     * 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). 차단한 회원이면 공지만 남는다(docs/30).
+     * 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). 차단한 회원이면 공지만 남는다(docs/30). 신고로 숨긴 글은 빠진다(docs/33).
      */
     @EntityGraph(attributePaths = {"member", "board"})
-    @Query("select p from Post p where p.member.id = :memberId and (p.board.adminOnly = true or "
+    @Query("select p from Post p where p.member.id = :memberId and p.hiddenAt is null and (p.board.adminOnly = true or "
             + NOT_BLOCKED_BY_VIEWER + ")")
     Page<Post> findByMemberId(@Param("memberId") Long memberId, @Param("viewerEmail") String viewerEmail,
                               Pageable pageable);
 
     boolean existsByBoardId(Long boardId);
 
-    /** 고정 공지(docs/24). 게시판과 무관하게 고정된 글. 정렬·개수는 Pageable로 준다. */
+    /** 고정 공지(docs/24). 게시판과 무관하게 고정된 글. 신고로 숨긴 글은 빠진다(docs/33). 정렬·개수는 Pageable로 준다. */
     @EntityGraph(attributePaths = {"member", "board"})
-    List<Post> findByPinnedAtIsNotNull(Pageable pageable);
+    List<Post> findByPinnedAtIsNotNullAndHiddenAtIsNull(Pageable pageable);
 
     /**
      * 고정·해제(docs/24). 글을 잠근 뒤 부른다. 일괄 갱신이라 updatedAt(글 수정 시각)은 바뀌지 않는다.
@@ -67,6 +67,18 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Post p set p.pinnedAt = null where p.id = :id and p.pinnedAt is not null")
     int unpin(@Param("id") Long id);
+
+    /**
+     * 신고 자동 숨김·해제(docs/33). 글을 잠근 뒤 부른다. 일괄 갱신이라 updatedAt(글 수정 시각)은 바뀌지 않는다.
+     * 이미 숨겼거나(숨김) 숨기지 않았으면(해제) 바뀌는 행이 없어 0이다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Post p set p.hiddenAt = :now where p.id = :id and p.hiddenAt is null")
+    int hide(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Post p set p.hiddenAt = null where p.id = :id and p.hiddenAt is not null")
+    int unhide(@Param("id") Long id);
 
     /**
      * 글 행을 잠그고 읽는다. 삭제·좋아요·댓글 작성처럼 글에 딸린 데이터를 바꾸는 요청을 글 단위로 줄 세워
@@ -116,7 +128,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @EntityGraph(attributePaths = {"member", "board"})
     @Query("""
             select p from Post p
-            where p.board.id = :boardId
+            where p.board.id = :boardId and p.hiddenAt is null
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
             """ + "and " + NOT_BLOCKED_BY_VIEWER)
@@ -127,7 +139,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @EntityGraph(attributePaths = {"member", "board"})
     @Query("""
             select p from Post p
-            where p.board.adminOnly = false
+            where p.board.adminOnly = false and p.hiddenAt is null
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
             """ + "and " + NOT_BLOCKED_BY_VIEWER)
