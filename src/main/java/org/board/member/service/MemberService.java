@@ -20,6 +20,7 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.notification.repository.NotificationRepository;
 import org.board.post.repository.BookmarkRepository;
+import org.board.post.repository.PostDraftRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,6 +53,7 @@ public class MemberService {
     private final EmailVerificationService emailVerificationService;
     private final MemberBlockRepository memberBlockRepository;
     private final EmailChangeService emailChangeService;
+    private final PostDraftRepository postDraftRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -60,7 +62,7 @@ public class MemberService {
                          SecurityEventLogger securityEventLogger,
                          EmailVerificationService emailVerificationService,
                          MemberBlockRepository memberBlockRepository,
-                         EmailChangeService emailChangeService) {
+                         EmailChangeService emailChangeService, PostDraftRepository postDraftRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -73,6 +75,7 @@ public class MemberService {
         this.emailVerificationService = emailVerificationService;
         this.memberBlockRepository = memberBlockRepository;
         this.emailChangeService = emailChangeService;
+        this.postDraftRepository = postDraftRepository;
     }
 
     @Transactional
@@ -160,6 +163,7 @@ public class MemberService {
         postLikeRepository.deleteByMemberId(member.getId());
         // 스크랩은 수를 두지 않으므로 글을 잠글 필요가 없다. 회원을 잠갔으므로 새 스크랩도 생기지 않는다(docs/18).
         bookmarkRepository.deleteByMemberId(member.getId());
+        postDraftRepository.deleteByMemberId(member.getId()); // 임시 글(docs/35)
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));

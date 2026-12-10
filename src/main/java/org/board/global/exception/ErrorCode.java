@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다."),
+    DRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "임시 글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     BOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "게시판을 찾을 수 없습니다."),
     INVALID_BOARD(HttpStatus.BAD_REQUEST, "board: 없는 게시판입니다."),
@@ -20,6 +21,8 @@ public enum ErrorCode {
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "period: day, week, month 중 하나여야 합니다."),
+    EMPTY_DRAFT(HttpStatus.BAD_REQUEST, "title: 제목이나 본문 중 하나는 있어야 합니다."),
+    INVALID_DRAFT(HttpStatus.BAD_REQUEST, "게시할 수 없는 임시 글입니다."),
     CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
     CANNOT_REPORT_OWN_POST(HttpStatus.BAD_REQUEST, "자신의 글은 신고할 수 없습니다."),
     CANNOT_REPORT_OWN_COMMENT(HttpStatus.BAD_REQUEST, "자신의 댓글은 신고할 수 없습니다."),
@@ -47,6 +50,7 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
     DUPLICATE_BOARD(HttpStatus.CONFLICT, "이미 있는 게시판 코드입니다."),
     BLOCK_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "차단은 최대 1,000명까지 할 수 있습니다. 차단을 해제한 뒤 다시 시도해 주세요."),
+    DRAFT_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "임시 저장은 20개까지 할 수 있습니다."),
     BOARD_NOT_EMPTY(HttpStatus.CONFLICT, "글이 있는 게시판은 삭제할 수 없습니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
     ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다.");
