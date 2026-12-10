@@ -59,6 +59,7 @@
 - **구현:** `MemberBlock`(member 패키지, `V19__member_block.sql`, `unique(blocker_id, blocked_id)`, `blocked_id` 인덱스)·`MemberBlockRepository`·`MemberBlockService`·`MemberBlockController`(`/api/members`). 오류 코드 `CANNOT_BLOCK_SELF`(400)·`BLOCK_LIMIT_EXCEEDED`(409). 탈퇴는 `MemberBlockRepository.deleteAllByMemberId`로 양쪽 방향을 지웁니다.
 
 - (33 이후) 신고로 숨긴 댓글·답글은 `hidden: true`이고 작성자 본인·관리자가 아니면 "신고로 숨겨진 댓글입니다."로 가립니다(`author`·`authorId` null). 표시 순서는 삭제 표시 → 숨김 → 차단입니다. 숨긴 댓글을 볼 수 있는 관리자가 작성자를 차단했으면 차단으로 가립니다(33).
+- (34 이후) 인기 글(`GET /api/posts/popular`)도 로그인했으면 차단한 회원의 글을 뺍니다. 공지 게시판의 글은 인기 글에 들지 않습니다(34).
 
 ## 완료 기준
 

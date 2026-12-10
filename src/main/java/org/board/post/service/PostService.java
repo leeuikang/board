@@ -11,6 +11,7 @@ import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
+import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.MemberPostsResponse;
 import org.board.post.dto.PostCreateRequest;
@@ -200,6 +201,16 @@ public class PostService {
     public List<PostSummaryResponse> findNotices(int size) {
         PageRequest pageable = PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "pinnedAt", "id"));
         return postRepository.findByPinnedAtIsNotNullAndHiddenAtIsNull(pageable).stream()
+                .map(PostSummaryResponse::from).toList();
+    }
+
+    /**
+     * 인기 글(docs/34): 기간 안에 작성된 글을 좋아요 수 순으로 size개. 같으면 최신 글 먼저. 좋아요가 0인 글은 빠진다.
+     * 로그인했으면(viewerEmail) 차단한 회원의 글을 뺀다(docs/30).
+     */
+    public List<PostSummaryResponse> findPopular(String viewerEmail, PostPeriod period, int size) {
+        PageRequest pageable = PageRequest.of(0, size, PostSort.LIKES.toSort());
+        return postRepository.findPopular(period.since(LocalDateTime.now()), viewerEmail, pageable).stream()
                 .map(PostSummaryResponse::from).toList();
     }
 
