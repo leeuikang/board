@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.board.global.dto.PageResponse;
+import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -72,6 +73,18 @@ public class PostController {
             @RequestParam(defaultValue = "3") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 10, message = "10 이하여야 합니다.") int size) {
         return postService.findNotices(size);
+    }
+
+    @Operation(summary = "인기 글 (period: day, week, month 안에 작성된 글을 좋아요순으로)",
+            description = "좋아요가 없는 글과 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
+    @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @GetMapping("/popular")
+    public List<PostSummaryResponse> findPopular(
+            Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
+            @RequestParam(defaultValue = "week") String period,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 50, message = "50 이하여야 합니다.") int size) {
+        return postService.findPopular(principal == null ? null : principal.getName(), PostPeriod.from(period), size);
     }
 
     @Operation(summary = "게시글 상세 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인 제외)")

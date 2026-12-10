@@ -19,6 +19,7 @@ public enum ErrorCode {
     MEMBER_WITHDRAWN(HttpStatus.NOT_FOUND, "탈퇴한 회원입니다."),
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
+    INVALID_PERIOD(HttpStatus.BAD_REQUEST, "period: day, week, month 중 하나여야 합니다."),
     CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),
     CANNOT_REPORT_OWN_POST(HttpStatus.BAD_REQUEST, "자신의 글은 신고할 수 없습니다."),
     CANNOT_REPORT_OWN_COMMENT(HttpStatus.BAD_REQUEST, "자신의 댓글은 신고할 수 없습니다."),

@@ -57,6 +57,7 @@
 - **관리자의 글·댓글:** 작성자의 현재 역할이 관리자면 세지도 숨기지도 않습니다. 신고는 쌓입니다.
 - **저장·잠금:** `V21__report_auto_hide.sql`(`post.hidden_at`, `comment.hidden_at`, 인덱스 없음). 숨김·해제는 글 고정(24)처럼 `where hidden_at is null`/`is not null` 조건의 일괄 갱신(`PostRepository.hide`·`unhide`, `CommentRepository.hide`·`unhide`)이라 `updatedAt`이 바뀌지 않고, 이미 숨긴 글이면 0행이라 로그도 한 번만 남습니다. 신고는 지금처럼 회원 → 글 순서로 잠근 뒤 저장하고, 같은 잠금 안에서 세고 숨깁니다. 기각은 글을 잠근 채 신고 처리 → 숨김 해제 순서입니다. 엔티티를 고칠 때(글·댓글 수정, 삭제 표시) 모두 글을 잠근 뒤 읽으므로 예전 `hidden_at`으로 덮어쓰지 않습니다.
 - **로그:** `POST_AUTO_HIDDEN postId count`, `COMMENT_AUTO_HIDDEN commentId count`(ip는 기준을 채운 신고의 요청), `POST_UNHIDDEN adminId postId`, `COMMENT_UNHIDDEN adminId commentId`.
+- (34 이후) 숨긴 글은 인기 글(`GET /api/posts/popular`)에서도 빠집니다(34).
 
 ## 완료 기준
 

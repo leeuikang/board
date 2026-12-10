@@ -6,6 +6,7 @@ import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -184,6 +185,41 @@ class PostControllerTest {
         mockMvc.perform(get("/api/posts/notices").param("size", "10")).andExpect(status().isOk());
         verify(postService).findNotices(3);
         verify(postService).findNotices(10);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 인기_글은_로그인_없이_200이고_기본은_일주일_10개다() throws Exception {
+        given(postService.findPopular(null, PostPeriod.WEEK, 10)).willReturn(List.of(summary));
+
+        mockMvc.perform(get("/api/posts/popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].board.code").value("FREE"));
+        verify(postService).findPopular(null, PostPeriod.WEEK, 10);
+    }
+
+    @Test
+    void 인기_글은_period와_size를_고를_수_있고_로그인했으면_이메일을_넘긴다() throws Exception {
+        mockMvc.perform(get("/api/posts/popular").param("period", "day").param("size", "50"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts/popular").param("period", "month").param("size", "1"))
+                .andExpect(status().isOk());
+        verify(postService).findPopular("user@test.com", PostPeriod.DAY, 50);
+        verify(postService).findPopular("user@test.com", PostPeriod.MONTH, 1);
+    }
+
+    @Test
+    void 인기_글의_모르는_period나_1에서_50을_벗어난_size는_400이다() throws Exception {
+        mockMvc.perform(get("/api/posts/popular").param("period", "year"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("period: day, week, month 중 하나여야 합니다."));
+        mockMvc.perform(get("/api/posts/popular").param("period", "DAY")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts/popular").param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts/popular").param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size: 50 이하여야 합니다."));
+        verifyNoInteractions(postService);
     }
 
     @Test

@@ -50,6 +50,16 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Page<Post> findByMemberId(@Param("memberId") Long memberId, @Param("viewerEmail") String viewerEmail,
                               Pageable pageable);
 
+    /**
+     * 인기 글(docs/34): since 뒤에 작성되고 좋아요가 있는 글. 전체 목록(23)처럼 공지 게시판의 글·숨긴 글(33)·차단한 회원의 글(30)은
+     * 빠진다. 정렬·개수는 Pageable로 준다.
+     */
+    @EntityGraph(attributePaths = {"member", "board"})
+    @Query("select p from Post p where p.createdAt >= :since and p.likeCount > 0 and p.board.adminOnly = false"
+            + " and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER)
+    List<Post> findPopular(@Param("since") LocalDateTime since, @Param("viewerEmail") String viewerEmail,
+                           Pageable pageable);
+
     boolean existsByBoardId(Long boardId);
 
     /** 고정 공지(docs/24). 게시판과 무관하게 고정된 글. 신고로 숨긴 글은 빠진다(docs/33). 정렬·개수는 Pageable로 준다. */
