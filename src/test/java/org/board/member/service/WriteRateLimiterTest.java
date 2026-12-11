@@ -18,7 +18,7 @@ import static org.board.member.service.WriteRateLimiter.Target.POST;
 class WriteRateLimiterTest {
 
     LoginAttemptServiceTest.MutableClock clock = new LoginAttemptServiceTest.MutableClock();
-    WriteRateLimiter limiter = new WriteRateLimiter(3, 10, Duration.ofMinutes(1), clock);
+    WriteRateLimiter limiter = new WriteRateLimiter(3, 10, 5, Duration.ofMinutes(1), clock);
 
     Member alice = member(1L);
     Member bob = member(2L);

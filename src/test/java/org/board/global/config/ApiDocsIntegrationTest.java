@@ -27,7 +27,7 @@ class ApiDocsIntegrationTest {
             "/api/members", "/api/members/me", "/api/members/me/password",
             "/api/members/me/posts", "/api/members/me/comments", "/api/members/me/bookmarks",
             "/api/auth/login", "/api/auth/logout",
-            "/api/posts", "/api/posts/{id}", "/api/posts/{id}/likes", "/api/posts/{id}/bookmarks",
+            "/api/posts", "/api/posts/{id}", "/api/posts/{id}/likes", "/api/posts/{id}/bookmarks", "/api/posts/{id}/revisions",
             "/api/posts/{postId}/comments", "/api/posts/{postId}/reports",
             "/api/comments/{id}", "/api/comments/{id}/replies", "/api/comments/{commentId}/reports",
             "/api/admin/members/role", "/api/admin/reports", "/api/admin/reports/comments",

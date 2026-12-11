@@ -21,6 +21,8 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
@@ -52,7 +54,10 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/email-verification/confirm"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/email-change/confirm"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
+            // 글 수정 이력(docs/36)은 작성자·관리자만 보므로 로그인이 필요하다
+            new AndRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/**"),
+                    new NegatedRequestMatcher(
+                            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/*/revisions"))),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/boards"),
             // 회원 글 목록(docs/27). 숫자 id만: /api/members/me/posts(내 글)는 로그인이 필요하다

@@ -13,6 +13,7 @@ import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostRevisionResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.service.PostService;
@@ -95,11 +96,23 @@ public class PostController {
         return postService.findById(id, principal == null ? null : principal.getName(), request.getRemoteAddr());
     }
 
-    @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김)")
+    @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김, 제목·본문이 바뀌면 이전 내용을 이력으로 남김)")
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {
         return postService.update(principal.getName(), id, request);
+    }
+
+    @Operation(summary = "글 수정 이력 (작성자·관리자만, 최신 수정순)",
+            description = "글을 고칠 때마다 바뀌기 전 제목·본문이 남는다. editedAt은 그 내용이 다음 내용으로 바뀐 시각이다.")
+    @GetMapping("/{id}/revisions")
+    public PageResponse<PostRevisionResponse> findRevisions(
+            Principal principal, @PathVariable Long id,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return postService.findRevisions(principal.getName(), id, page, size);
     }
 
     @Operation(summary = "좋아요")

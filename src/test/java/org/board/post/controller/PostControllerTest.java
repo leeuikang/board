@@ -6,10 +6,12 @@ import org.board.global.config.PermitAllLoginStateChecker;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
+import org.board.global.exception.RateLimitException;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostRevisionResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.service.PostService;
@@ -36,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -566,5 +569,67 @@ class PostControllerTest {
 
         mockMvc.perform(get("/api/posts/1"))
                 .andExpect(jsonPath("$.likeCount").value(3));
+    }
+
+    @Test
+    void 수정_이력은_200과_페이지를_반환한다() throws Exception {
+        LocalDateTime editedAt = LocalDateTime.of(2026, 12, 1, 9, 30);
+        given(postService.findRevisions("user@test.com", 1L, 0, 10)).willReturn(new PageResponse<>(
+                List.of(new PostRevisionResponse(5L, "이전 제목", "이전 본문", editedAt)), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/posts/1/revisions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.content[0].title").value("이전 제목"))
+                .andExpect(jsonPath("$.content[0].content").value("이전 본문"))
+                .andExpect(jsonPath("$.content[0].editedAt").value("2026-12-01T09:30:00"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void 수정_이력의_페이지_값이_범위를_벗어나면_400이다() throws Exception {
+        mockMvc.perform(get("/api/posts/1/revisions").param("page", "-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts/1/revisions").param("size", "0")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/posts/1/revisions").param("size", "101")).andExpect(status().isBadRequest());
+        verifyNoInteractions(postService);
+    }
+
+    @Test
+    void 수정_이력을_볼_수_없으면_403_없는_글이면_404다() throws Exception {
+        given(postService.findRevisions("user@test.com", 1L, 0, 10))
+                .willThrow(new BusinessException(ErrorCode.FORBIDDEN));
+        given(postService.findRevisions("user@test.com", 99L, 0, 10))
+                .willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
+
+        mockMvc.perform(get("/api/posts/1/revisions"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+        mockMvc.perform(get("/api/posts/99/revisions"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인_없이_수정_이력을_보면_401이다() throws Exception {
+        mockMvc.perform(get("/api/posts/1/revisions"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+        verifyNoInteractions(postService);
+    }
+
+    @Test
+    void 글_수정이_속도_제한에_걸리면_429와_Retry_After를_준다() throws Exception {
+        given(postService.update(eq("user@test.com"), eq(1L), any(PostUpdateRequest.class)))
+                .willThrow(new RateLimitException(ErrorCode.POST_EDIT_RATE_LIMITED, 30));
+
+        mockMvc.perform(put("/api/posts/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "30"))
+                .andExpect(jsonPath("$.message").value("글을 너무 자주 수정했습니다. 잠시 후 다시 시도해 주세요."));
     }
 }

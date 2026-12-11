@@ -44,6 +44,7 @@ public enum ErrorCode {
     PASSWORD_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호를 너무 많이 틀렸습니다. 잠시 후 다시 시도해 주세요."),
     POST_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "글을 너무 자주 작성했습니다. 잠시 후 다시 시도해 주세요."),
     COMMENT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "댓글을 너무 자주 작성했습니다. 잠시 후 다시 시도해 주세요."),
+    POST_EDIT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "글을 너무 자주 수정했습니다. 잠시 후 다시 시도해 주세요."),
     PASSWORD_RESET_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "비밀번호 재설정 메일을 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요."),
     EMAIL_VERIFICATION_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "인증 메일을 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요."),
     EMAIL_CHANGE_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "이메일 변경을 너무 자주 요청했습니다. 잠시 후 다시 시도해 주세요."),
