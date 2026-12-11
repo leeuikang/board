@@ -84,7 +84,7 @@ JSON을 주고받는 REST API로 만들고, DB는 설치가 필요 없는 H2 내
 | webmvc-test, data-jpa-test, security-test | 컨트롤러·리포지토리·로그인 테스트 | 추가함 (security-test는 04) |
 | spring-boot-starter-security | 로그인·권한 | 추가함 (04) |
 | spring-boot-starter-oauth2-resource-server | JWT 모드 토큰 발급·검증 | 추가함 (04) |
-| postgresql, spring-boot-starter-flyway·flyway-database-postgresql, (테스트) spring-boot-testcontainers·testcontainers-postgresql | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 추가함 (11) |
+| postgresql, spring-boot-starter-flyway·flyway-database-postgresql, (테스트) spring-boot-testcontainers·testcontainers-junit-jupiter·testcontainers-postgresql | 운영 DB 접속·스키마 마이그레이션·실제 DB 테스트 | 추가함 (11) |
 | spring-boot-starter-actuator | 상태 확인(`/actuator/health`만 공개) | 추가함 (12) |
 | springdoc-openapi-starter-webmvc-ui | API 문서(Swagger UI, `prod`에서는 끔) | 추가함 (19, 3.2.0) |
 | spring-boot-starter-mail | 비밀번호 재설정·이메일 인증 메일 발송 | 추가함 (28) |

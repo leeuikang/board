@@ -69,7 +69,7 @@ Spring Boot 게시판 프로젝트.
 | 인증 메일 다시 받기 🔒 | POST | /api/members/me/email-verification | 204 (이미 인증했으면 메일 없이 204, 가입 메일 포함 1분에 1번·1시간에 5번까지, 넘으면 429) |
 | 이메일 변경 요청 🔒 | POST | /api/members/me/email-change | 204 (본문 `{newEmail, password}`, 새 이메일로 확인 링크 발송, 비밀번호 틀림·지금 이메일과 같음은 400, 이미 가입된 이메일은 409, 정지된 회원·정지 중에 탈퇴한 이메일은 403, 1분에 1번·1시간에 5번까지, 넘으면 429) |
 | 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김, 요청해 둔 이메일 변경 링크도 무효) |
-| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩·받은 알림·차단(내가 한 것과 나를 대상으로 한 것)은 지워짐, 관리자는 403) |
+| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩·받은 알림·차단(내가 한 것과 나를 대상으로 한 것)·임시 글은 지워짐, 관리자는 403) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 (신고로 숨긴 글도 `hidden: true`로 나옴) |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외, 신고로 숨긴 댓글은 `hidden: true`, 신고로 숨긴 남의 글이면 제목을 가림) |
 | 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순, 신고로 숨긴 글 제외) |

@@ -23,7 +23,7 @@
 - 글 응답에 **`bookmarked`를 넣지 않는다**(07의 `liked`와 같음). **스크랩 수도 보여주지 않는다.**
 - 저장은 새 테이블 `bookmark`(`V9__bookmark.sql`). `unique(post_id, member_id)`, 글 FK `ON DELETE CASCADE`, 목록용 인덱스 `(member_id, id)`.
 - 코드는 `post/` 패키지(`Bookmark`·`BookmarkRepository`·`BookmarkService`·`BookmarkController`)에 두고, 내 스크랩 목록은 06의 내 글·댓글 목록과 같은 `MyActivityController`에 둔다.
-- 내 스크랩 목록 응답: `{id, title, author, likeCount, commentCount, viewCount, createdAt, updatedAt, bookmarkedAt}`(글 요약 + 스크랩한 시각). 글과 작성자를 함께 읽어 쿼리 수가 일정하다. 스크랩한 최신순(스크랩 id 큰 순). (27 이후) `author` 뒤에 `authorId`(탈퇴한 작성자면 null)가 들어갑니다.
+- 내 스크랩 목록 응답: `{id, title, author, likeCount, commentCount, viewCount, createdAt, updatedAt, bookmarkedAt}`(글 요약 + 스크랩한 시각). 글과 작성자를 함께 읽어 쿼리 수가 일정하다. 스크랩한 최신순(스크랩 id 큰 순). (27 이후) `author` 뒤에 `authorId`(탈퇴한 작성자면 null)가 들어갑니다. (23 이후) `id` 뒤에 `board`(`{code, name, adminOnly}`)가 들어갑니다.
 - 페이지 범위는 다른 목록과 같다(`page` 0–10,000,000, `size` 1–100, 벗어나면 400).
 
 - (33 이후) 신고로 숨긴 글은 스크랩 목록에서 빠집니다(스크랩 행은 그대로, 숨김이 풀리면 다시 보임)(33).
