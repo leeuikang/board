@@ -67,9 +67,9 @@ Spring Boot 게시판 프로젝트.
 | 내 정보 🔒 | GET | /api/members/me | 200 (`emailVerified`, `suspended`·`suspendedUntil`·`suspensionReason` 포함, 정지 중이 아니면 false·null·null, 영구 정지는 `suspendedUntil`이 null) |
 | 닉네임 수정 🔒 | PATCH | /api/members/me | 200 (정지 중이면 403, 21) |
 | 인증 메일 다시 받기 🔒 | POST | /api/members/me/email-verification | 204 (이미 인증했으면 메일 없이 204, 가입 메일 포함 1분에 1번·1시간에 5번까지, 넘으면 429) |
-| 이메일 변경 요청 🔒 | POST | /api/members/me/email-change | 204 (본문 `{newEmail, password}`, 새 이메일로 확인 링크 발송, 비밀번호 틀림·지금 이메일과 같음은 400, 이미 가입된 이메일은 409, 정지된 회원·정지 중에 탈퇴한 이메일은 403, 1분에 1번·1시간에 5번까지, 넘으면 429) |
-| 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김, 요청해 둔 이메일 변경 링크도 무효) |
-| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩·받은 알림·차단(내가 한 것과 나를 대상으로 한 것)·임시 글은 지워짐, 관리자는 403) |
+| 이메일 변경 요청 🔒 | POST | /api/members/me/email-change | 204 (본문 `{newEmail, password}`, 새 이메일로 확인 링크 발송, 비밀번호 틀림·지금 이메일과 같음은 400, 현재 비밀번호를 3번 연속 틀리면 로그인처럼 5분간 429, 이미 가입된 이메일은 409, 정지된 회원·정지 중에 탈퇴한 이메일은 403, 1분에 1번·1시간에 5번까지, 넘으면 429) |
+| 비밀번호 변경 🔒 | PUT | /api/members/me/password | 204 (다른 기기의 로그인도 끊김, 요청해 둔 이메일 변경 링크도 무효, 현재 비밀번호를 3번 연속 틀리면 로그인처럼 5분간 429) |
+| 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요·스크랩·받은 알림·차단(내가 한 것과 나를 대상으로 한 것)·임시 글은 지워짐, 관리자는 403, 현재 비밀번호를 3번 연속 틀리면 로그인처럼 5분간 429) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 (신고로 숨긴 글도 `hidden: true`로 나옴) |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외, 신고로 숨긴 댓글은 `hidden: true`, 신고로 숨긴 남의 글이면 제목을 가림) |
 | 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순, 신고로 숨긴 글 제외) |
@@ -92,7 +92,7 @@ Spring Boot 게시판 프로젝트.
 | 회원 글 목록 | GET | /api/members/{id}/posts?page=0&size=10 | 200 `{nickname, posts: 페이지}` (`id`는 응답의 `authorId`, 그 회원의 글을 게시판과 무관하게 공지까지 최신순, 없는 회원은 404, 탈퇴한 회원은 404 `탈퇴한 회원입니다.`, 로그인했으면 차단한 회원의 글은 공지만 남음, 신고로 숨긴 글 제외) |
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403. 본문에 `board`를 주면 그 게시판으로 옮김, 관리자 전용 게시판으로는 관리자만. 제목·본문이 바뀌면 이전 내용을 이력으로 남기고, 그런 수정이 1분에 5번을 넘으면 429, 관리자 제외) |
 | 글 수정 이력 🔒 | GET | /api/posts/{id}/revisions?page=0&size=10 | 200 + 페이지 (`{id, title, content, editedAt}`, 최신 수정순, 작성자·관리자만, 아니면 403, 없는 글은 404) |
-| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 댓글·좋아요·신고·스크랩·알림·수정 이력도 함께 삭제) |
+| 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 글에 딸린 데이터도 함께 삭제, 무엇이 지워지는지는 [연쇄 삭제](docs/00-overview.md#동시-요청-처리)) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 스크랩 🔒 | POST | /api/posts/{id}/bookmarks | 204 (이미 스크랩했어도 204) |
@@ -143,7 +143,7 @@ Spring Boot 게시판 프로젝트.
   - 첫 관리자는 DB에서 직접 만듭니다: `update member set role = 'ADMIN' where email = '...';` 그 뒤로는 역할 변경 API로 관리자를 추가합니다. 관리자끼리는 강등할 수 없으므로, 관리자를 해제할 때도 DB에서 `role = 'USER'`로 바꿉니다. 관리자는 탈퇴할 수 없으므로 먼저 해제합니다.
   - (29 이후) 관리자는 이메일 인증을 확인하지 않으므로 미인증 관리자가 있을 수 있습니다(DB에서 만들었거나, 인증 전에 역할 변경 API로 올린 경우). DB에서 관리자를 해제할 때는 인증 시각도 함께 채웁니다: `update member set role = 'USER', email_verified_at = coalesce(email_verified_at, current_timestamp) where email = '...';` 그러지 않으면 해제 뒤 글·댓글 작성과 신고가 403입니다.
   - 관리자는 회원을 정지할 수 있습니다(21). 정지된 회원은 글·댓글·답글 작성, 글·댓글 수정, 신고, 닉네임 수정, 이메일 변경(32)이 403(`정지된 회원입니다. (끝 시각 까지)`)이고, 로그인·읽기·알림 읽음·좋아요·스크랩·자기 글·댓글 삭제·탈퇴는 됩니다. 요청마다 DB를 보므로 이미 로그인한 세션·토큰에도 바로 적용됩니다. 관리자는 정지할 수 없습니다. 정지 중에 탈퇴하면 정지가 끝날 때까지 같은 이메일로 다시 가입하거나 그 이메일로 바꿀 수 없습니다(403). 지금 정지 중인 회원은 관리자가 목록으로 볼 수 있습니다(26, 정지한 시각·관리자 id 포함).
-  - 관리자 삭제·신고 기각(글·댓글)·역할 변경·정지·해제·글 고정·해제(24)·숨김 해제(33)와 신고 자동 숨김(33)은 `board.security` 로그에 남습니다.
+  - 관리자의 삭제·신고 기각·역할 변경·정지·해제·글 고정·해제·숨김 해제와 신고 자동 숨김은 `board.security` 로그에 남습니다(남기는 이벤트 전체는 [12의 보안 이벤트 목록](docs/12-production-security.md#보안-이벤트-목록)).
 - **작성 속도 제한(20)**: 회원마다 최근 1분 동안 글은 3개, 댓글·답글은 10개까지 쓸 수 있습니다(`board.write-limit.post`·`comment`·`window`). 넘으면 429와 `Retry-After`(다시 쓸 수 있을 때까지 남은 초)를 돌려줍니다.
   - 성공한 작성만 세고(400·404로 끝난 요청은 세지 않음), 글을 지워도 한도는 돌아오지 않습니다. 수정·삭제·좋아요·신고는 제한하지 않고, 관리자도 제한하지 않습니다.
   - (36 이후) 글 수정도 회원마다 최근 1분에 5번까지입니다(`board.write-limit.post-edit`, 작성과 따로 셈). 제목·본문이 바뀌어 이력을 남긴 수정만 세고, 같은 값으로 고치거나 게시판만 옮기면 세지 않습니다. 댓글 수정·삭제·좋아요·신고는 그대로 제한하지 않습니다.
@@ -195,7 +195,7 @@ Spring Boot 게시판 프로젝트.
 | `spring.mail.*`, `board.mail.from` | `BOARD_MAIL_HOST`, `BOARD_MAIL_PORT`(기본 587), `BOARD_MAIL_USERNAME`, `BOARD_MAIL_PASSWORD`, `BOARD_MAIL_FROM` | 비밀번호 재설정(28)·이메일 인증(29)·이메일 변경(32) 메일. SMTP 인증·STARTTLS 필수. 포트 말고는 기본값 없음, 없으면 시작 실패 |
 | `board.frontend.base-url` | `BOARD_FRONTEND_BASE_URL` | 메일 링크의 프런트엔드 주소(예: `https://app.example.com`). 기본값 없음, 없으면 시작 실패 |
 
-HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 비밀번호 재설정 요청·재설정(28, 가입된 회원만), 이메일 인증(29), 이메일 변경 요청·변경(32), 탈퇴, 관리자 삭제·신고 기각·역할 변경·회원 정지·해제·글 고정·해제, 신고 자동 숨김·숨김 해제(33) 같은 보안 이벤트는 `board.security` 로거로 남습니다.
+HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴, 관리자 작업 같은 보안 이벤트는 `board.security` 로거로 남습니다(전체 목록은 [12의 보안 이벤트 목록](docs/12-production-security.md#보안-이벤트-목록)).
 로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.
 
 ## Stack
@@ -220,3 +220,5 @@ Windows PowerShell에서는 `.\gradlew`를 사용합니다.
 
 Claude Code 작업 규칙은 `CLAUDE.md`와 `.claude/skills/karpathy-guidelines/SKILL.md`에 있습니다.
 출처: [forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills) (MIT).
+
+문서 규칙: 여러 단계가 함께 늘리는 목록(API·상태 코드·🔒, 보안 로그 이벤트, 연쇄 삭제, 마이그레이션)은 한 곳에만 두고 나머지는 링크합니다. 기준 문서는 [`docs/00-overview.md`의 "문서 규칙"](docs/00-overview.md#문서-규칙)에 있고, `DocsConsistencyTest`가 `./gradlew test`에서 기준 문서와 코드를 맞춰 봅니다.

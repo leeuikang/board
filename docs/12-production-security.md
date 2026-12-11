@@ -88,11 +88,36 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 ### 보안 이벤트 로그
 지금은 처리되지 않은 예외(500)만 로그에 남습니다(`GlobalExceptionHandler`). 공격을 알아차리고 사고 후 추적할 수 있게 아래를 남깁니다.
 - 로그인 성공·실패, 로그인 차단(429), 비밀번호 변경, 탈퇴, (2번 이후) 리프레시 토큰 재사용 감지.
-- (13 이후) 관리자의 남의 글·댓글 삭제(`ADMIN_DELETE_POST`·`ADMIN_DELETE_COMMENT`), 신고 기각(`REPORTS_DISMISSED`, (17 이후) 댓글은 `COMMENT_REPORTS_DISMISSED`), 역할 변경(`ROLE_CHANGED`, 실제로 바뀐 경우만). 관리자 id(`adminId`)와 대상 id를 남깁니다. (21 이후) 회원 정지(`MEMBER_SUSPENDED`, `until` 포함·영구면 `PERMANENT`)·해제(`MEMBER_UNSUSPENDED`, 실제로 해제된 경우만). 정지 사유는 남기지 않습니다. (24 이후) 글 고정·해제(`POST_PINNED`·`POST_UNPINNED`, adminId·postId, 실제로 바뀐 경우만). (28 이후) 비밀번호 재설정 메일 요청(`PASSWORD_RESET_REQUESTED`, 가입된 회원일 때만)·재설정(`PASSWORD_RESET`), memberId만 남기고 토큰·이메일은 남기지 않습니다. (29 이후) 이메일 인증(`EMAIL_VERIFIED`, memberId만, 토큰은 남기지 않음). (32 이후) 이메일 변경 요청·변경(`EMAIL_CHANGE_REQUESTED`·`EMAIL_CHANGED`, memberId만). (33 이후) 신고 자동 숨김(`POST_AUTO_HIDDEN`·`COMMENT_AUTO_HIDDEN`, 대상 id·신고 수)과 기각으로 인한 숨김 해제(`POST_UNHIDDEN`·`COMMENT_UNHIDDEN`, adminId·대상 id).
+- (13 이후) 이후 단계에서 더한 이벤트(관리자 작업, 비밀번호 재설정, 이메일 인증·변경, 신고 자동 숨김 등)는 아래 "보안 이벤트 목록"에 모읍니다.
 - 남기는 값: 회원 id(있으면), 클라이언트 IP, 결과. **비밀번호·토큰·세션 id는 절대 남기지 않습니다.**
 - **결정:** 회원은 id로만 남기고, 가입되지 않은 이메일(로그인 실패·차단)은 마스킹해 남깁니다(`a***@example.com`). 도메인의 영문·숫자·`.`·`-` 외 문자는 `?`로 바꿔, 줄바꿈 등으로 가짜 로그 줄을 끼워 넣지 못하게 합니다.
 - 로그는 별도 로거 `board.security`로 남겨(`SecurityEventLogger`), 운영에서 따로 모으거나 알림을 걸 수 있게 합니다. 형식: `event=LOGIN_FAILURE memberId=3 ip=10.0.0.5`.
 - 비밀번호 변경·탈퇴의 현재 비밀번호 확인 실패는 이번 범위(위 목록)에 넣지 않았습니다.
+
+#### 보안 이벤트 목록
+
+지금 남기는 이벤트 전체입니다. **이 표가 기준**이고(README 등에서는 여기로 링크), `SecurityEventLogger`의 모든 이벤트가 여기 있는지는 `DocsConsistencyTest`가 확인합니다. 모든 줄에 `ip`가 붙습니다. 회원은 id로 남기고, 가입되지 않은 이메일만 마스킹해 남깁니다.
+
+| 이벤트 | 언제 | 남기는 값 | 단계 |
+| --- | --- | --- | --- |
+| `LOGIN_SUCCESS` | 로그인 성공 | memberId | 12 |
+| `LOGIN_FAILURE` | 로그인 실패 | memberId 또는 마스킹한 이메일 | 12 |
+| `LOGIN_BLOCKED` | 실패 횟수 초과로 막힘(429) | memberId 또는 마스킹한 이메일 | 12 |
+| `PASSWORD_CHANGED` | 비밀번호 변경 | memberId | 12 |
+| `WITHDRAWN` | 탈퇴 | memberId | 12 |
+| `REFRESH_TOKEN_REUSE` | 폐기된 리프레시 토큰 재사용 감지 | memberId | 12 |
+| `ADMIN_DELETE_POST`·`ADMIN_DELETE_COMMENT` | 관리자가 남의 글·댓글 삭제 | adminId, postId·commentId | 13 |
+| `REPORTS_DISMISSED`·`COMMENT_REPORTS_DISMISSED` | 글·댓글 신고 기각 | adminId, postId·commentId, count | 13, 17 |
+| `ROLE_CHANGED` | 역할 변경(실제로 바뀐 경우만) | adminId, memberId, role | 13 |
+| `MEMBER_SUSPENDED`·`MEMBER_UNSUSPENDED` | 회원 정지·해제(해제는 실제로 풀린 경우만, 사유는 남기지 않음) | adminId, memberId, (정지) until 또는 `PERMANENT` | 21 |
+| `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(실제로 바뀐 경우만) | adminId, postId | 24 |
+| `PASSWORD_RESET_REQUESTED`·`PASSWORD_RESET` | 재설정 메일 요청(가입된 회원만)·재설정 | memberId | 28 |
+| `EMAIL_VERIFIED` | 이메일 인증 | memberId | 29 |
+| `EMAIL_CHANGE_REQUESTED`·`EMAIL_CHANGED` | 이메일 변경 요청·변경(이메일 원문은 남기지 않음) | memberId | 32 |
+| `POST_AUTO_HIDDEN`·`COMMENT_AUTO_HIDDEN` | 신고 자동 숨김 | postId·commentId, count | 33 |
+| `POST_UNHIDDEN`·`COMMENT_UNHIDDEN` | 기각으로 숨김 해제 | adminId, postId·commentId | 33 |
+
+토큰·비밀번호·세션 id는 어떤 이벤트에도 남기지 않습니다.
 
 ### 의존성 취약점 점검
 저장소가 GitHub에 있으므로 Dependabot(`.github/dependabot.yml`, `gradle` 생태계, 주 1회)으로 취약한 의존성의 업데이트 PR을 받습니다. 코드 변경은 없습니다.

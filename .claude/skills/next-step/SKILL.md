@@ -31,6 +31,6 @@ Work through exactly ONE step from `docs/`. Never start the following step in th
 
 ## 5. Close out
 - Check off satisfied items in the step doc's "완료 기준" and the step in `00-overview.md`. Leave unmet items unchecked and say why.
-- Update docs: record decisions in the step doc, update README (progress, API table, rules), and add `(NN 이후)` notes to earlier step docs whose behavior changed. Then run the `doc-sync-checker` agent and fix the gaps it reports.
+- Update docs: record decisions in the step doc, update README (progress, API table, rules), and add `(NN 이후)` notes to earlier step docs whose behavior changed. Lists that many steps extend (endpoints/status codes/🔒, security log events, post-delete cascade, migrations) are updated only in their canonical place from `00-overview.md` "문서 규칙" — never re-list them in the step doc or other docs, link instead. `DocsConsistencyTest` (part of `./gradlew test`) fails if the canonical docs drift from the code. Then run the `doc-sync-checker` agent and fix the gaps it reports.
 - Show the user a summary (files changed, tests added, open questions).
 - Never run `git commit` — the user commits. Only suggest the files to stage and a commit message following recent history (e.g. `-feat : 01 공통 예외 처리`).
