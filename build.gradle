@@ -44,4 +44,7 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // DocsConsistencyTest reads these, so a docs-only change must re-run the tests
+    inputs.file('README.md').withPropertyName('readme')
+    inputs.dir('docs').withPropertyName('docs')
 }

@@ -15,7 +15,7 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 
 지금 코드가 H2라서 문제없던 곳입니다. 구현할 때 하나씩 확인합니다.
 
-- **글 본문(`@Lob`) 매핑과 검색.** `Post.content`는 `@Lob`이고, 검색은 `lower(cast(p.content as String))`로 비교합니다(05).
+- **글 본문(`@Lob`) 매핑과 검색.** `Post.content`는 `@Lob`이고, 검색은 `lower(cast(p.content as String))`로 비교합니다(05). (결정) `Post.content`는 PostgreSQL에서 `oid`가 되지 않도록 `@Lob` 대신 `text` 컬럼(`columnDefinition = "text"`)으로 매핑했습니다.
   - PostgreSQL에서 Hibernate는 `@Lob String`을 `oid`(대용량 객체)로 매핑할 수 있어, `lower()`·`like` 검색이 깨질 수 있습니다. 이 경우 `text` 컬럼으로 매핑을 바꾸고 cast도 정리합니다.
   - MySQL은 `longtext`가 되어 그대로 동작할 가능성이 높습니다. 어느 쪽이든 검색 테스트(대소문자, 와일드카드 이스케이프, 긴 본문 뒷부분)로 확인합니다.
 - **외래키 확인 잠금.** H2는 FK를 확인할 때 부모 행을 잠그지 않습니다(00). 운영 DB는 공유 잠금을 겁니다. 10에서 "회원 → 글" 순서로 맞춰 두었으므로 교착이 없어야 하고, 이 단계에서 동시성 테스트로 처음 실제로 확인합니다.
@@ -66,15 +66,11 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
 - 이 PC에 Docker를 설치할 수 없어 `*PostgresTest`는 모두 건너뜁니다. 실제 DB에 대한 완료 기준은 Docker가 있는 환경에서 `./gradlew test`로 확인할 때까지 체크하지 않습니다.
 - 확인한 것(H2): Flyway `V1__init.sql`로 스키마 생성 + `ddl-auto=validate` 통과, 기존 테스트 전체 통과. `prod` 프로필은 `BOARD_DB_URL`이 없으면 시작에 실패합니다(수동 확인).
 - 검색의 `cast(p.content as String)`은 길이 없는 `varchar`로 렌더링되어 긴 본문이 잘리지 않습니다(H2에서 확인).
-- 12에서 `V3__refresh_token.sql`(리프레시 토큰 테이블)이 추가되었습니다. V2(시간대 있는 시각)·V3도 H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
-- 15에서 `V6__comment_reply.sql`(댓글 `parent_id`·`deleted_at`, 자기 참조 FK `ON DELETE CASCADE`)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인(`PostPostgresTest`의 답글 CASCADE 포함)은 위 완료 기준과 함께 합니다.
-- 16에서 `V7__comment_count.sql`(글 `comment_count`와 정렬 인덱스, 기존 댓글로 채우기), 17에서 `V8__comment_report.sql`(댓글 신고 테이블, 댓글 FK `ON DELETE CASCADE`), 18에서 `V9__bookmark.sql`(스크랩 테이블, 글 FK `ON DELETE CASCADE`)이 추가되었습니다. 모두 H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
-- 21에서 `V10__member_suspension.sql`(회원 정지 여부·끝 시각(시간대 있는 시각)·사유)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. `V11__withdrawn_email_hash.sql`(정지 중 탈퇴한 회원의 이메일 해시와 인덱스)도 같습니다.
-- 22에서 `V12__notification.sql`(알림 테이블, 글·댓글 FK `ON DELETE CASCADE`, 받는 회원은 교착을 피하려고 FK 없음)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 실제 DB 동시성 테스트에 "받는 회원의 탈퇴(그 글에 좋아요한 상태)와 댓글 작성이 겹쳐도 교착·500이 없다"를 추가할 것.
-- 23에서 `V13__board.sql`(게시판 테이블과 처음 게시판 NOTICE·FREE·QNA, 글 `board_id`(기존 글은 FREE)와 게시판별 정렬 인덱스)이 추가되었습니다. H2에서만 확인했고(`BoardMigrationTest`), PostgreSQL 확인은 위 완료 기준과 함께 합니다. 게시판 공유 잠금(`FOR SHARE`)은 H2에서 `FOR UPDATE`로 바뀌므로 `BoardDeleteConcurrencyPostgresTest`도 이때 확인합니다.
-- 24에서 `V14__post_pinned.sql`(글 `pinned_at`(고정한 시각, null이면 고정 아님)과 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 고정·해제와 글 삭제가 겹치는 경우(`PostPinConcurrencyIntegrationTest`)도 이때 실제 DB에서 확인합니다.
-- 25에서 `V15__notification_read_at_index.sql`(알림 `read_at` 인덱스, 오래된 알림 정리용)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
-- 26에서 `V16__member_suspension_record.sql`(회원 `suspended_at`·`suspended_by_id`(FK 없음)과 `(suspended, suspended_until)` 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다.
-- 28에서 `V17__member_token.sql`(메일 토큰 테이블 `member_token`, 회원 FK(ON DELETE 없음), `token_hash` 유일, `(member_id, type)`·`expires_at` 인덱스)이 추가되었습니다. H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 같은 토큰으로 동시에 재설정하는 경우(`PasswordResetIntegrationTest`)도 이때 실제 DB에서 확인합니다.
-- 30에서 `V19__member_block.sql`(회원 차단 테이블 `member_block`, `unique(blocker_id, blocked_id)`, 차단하는 회원 FK만 있고 대상 회원은 교착을 피하려고 FK 없음, `blocked_id` 인덱스)이 추가되었습니다. H2에서만 확인했습니다. PostgreSQL에서는 목록의 `not exists` 차단 조건(로그인한 요청과 `viewerEmail` null), 서로 동시에 차단해도 교착이 없는지(H2는 FK 확인에 잠그지 않아 잡지 못함), 목록 쿼리 계획(`EXPLAIN`)을 위 완료 기준과 함께 확인합니다.
+- **마이그레이션 목록의 기준은 `src/main/resources/db/migration` 폴더입니다**(여기에 따로 적지 않음). V2 이후의 마이그레이션은 모두 H2에서만 확인했고, PostgreSQL 확인은 위 완료 기준과 함께 합니다. 그때 함께 확인할 것:
+  - 답글의 자기 참조 FK `ON DELETE CASCADE`(V6, `PostPostgresTest`).
+  - 받는 회원의 탈퇴(그 글에 좋아요한 상태)와 댓글 작성이 겹쳐도 교착·500이 없는지(V12 알림, 실제 DB 동시성 테스트에 추가할 것).
+  - 게시판 공유 잠금(`FOR SHARE`, H2에서는 `FOR UPDATE`로 바뀜)과 기존 글을 FREE로 옮기는 마이그레이션(V13, `BoardDeleteConcurrencyPostgresTest`, `BoardMigrationTest`).
+  - 고정·해제와 글 삭제가 겹치는 경우(V14, `PostPinConcurrencyIntegrationTest`).
+  - 같은 토큰으로 동시에 재설정하는 경우(V17, `PasswordResetIntegrationTest`).
+  - 목록의 `not exists` 차단 조건(로그인한 요청과 `viewerEmail` null), 서로 동시에 차단해도 교착이 없는지(H2는 FK 확인에 잠그지 않아 잡지 못함), 목록 쿼리 계획(`EXPLAIN`)(V19).
 - 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).
