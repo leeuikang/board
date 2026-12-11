@@ -154,6 +154,28 @@ class JwtAuthFlowIntegrationTest {
     }
 
     @Test
+    void 글_수정_이력은_공개_GET이_아니라_잘못된_토큰이면_401이다() throws Exception {
+        signUp("revision@jwt.com", "이력");
+        String token = login("revision@jwt.com");
+        String created = mockMvc.perform(post("/api/posts").header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long postId = Long.parseLong(created.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mockMvc.perform(get("/api/posts/" + postId + "/revisions").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts/" + postId + "/revisions").header(HttpHeaders.AUTHORIZATION, bearer("not.a.jwt")))
+                .andExpect(status().isUnauthorized());
+        // 같은 글의 상세는 공개라 잘못된 토큰을 무시한다
+        mockMvc.perform(get("/api/posts/" + postId).header(HttpHeaders.AUTHORIZATION, bearer("not.a.jwt")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void 공개_요청은_잘못된_토큰이_붙어도_통과한다() throws Exception {
         signUp("relogin@jwt.com", "재로그인");
 

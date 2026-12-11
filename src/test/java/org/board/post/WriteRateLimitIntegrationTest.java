@@ -27,10 +27,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 글·댓글 작성 속도 제한(docs/20). 기준 시간이 지나는 경우는 WriteRateLimiterTest에서 확인한다. */
+/** 글·댓글 작성 속도 제한(docs/20)과 글 수정 속도 제한(docs/36). 기준 시간이 지나는 경우는 WriteRateLimiterTest에서 확인한다. */
 @SpringBootTest(properties = {
         "board.write-limit.post=3",
         "board.write-limit.comment=10",
+        "board.write-limit.post-edit=5",
         "board.write-limit.window=1m"
 })
 @AutoConfigureMockMvc
@@ -79,6 +80,19 @@ class WriteRateLimitIntegrationTest {
                 .content("""
                         {"content": "%s"}
                         """.formatted(content)));
+    }
+
+    private ResultActions editPost(MockHttpSession session, long postId, String title) throws Exception {
+        return mockMvc.perform(put("/api/posts/" + postId).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title": "%s", "content": "본문"}
+                        """.formatted(title)));
+    }
+
+    private long revisionsBy(String email) {
+        return jdbcTemplate.queryForObject("select count(*) from post_revision r join post p on r.post_id = p.id"
+                + " join member m on p.member_id = m.id where m.email = ?", Long.class, email);
     }
 
     private static long idOf(String body) {
@@ -158,10 +172,14 @@ class WriteRateLimitIntegrationTest {
         for (int i = 0; i < 12; i++) {
             writeComment(admin, postId, "공지 댓글").andExpect(status().isCreated());
         }
+        for (int i = 0; i < 7; i++) {
+            editPost(admin, postId, "공지 수정" + i).andExpect(status().isOk());
+        }
     }
 
     @Test
-    void 한도에_닿아도_수정_삭제_좋아요는_제한받지_않는다() throws Exception {
+    void 작성_한도에_닿아도_수정_삭제_좋아요는_작성_한도에_걸리지_않는다() throws Exception {
+        // 글 수정은 작성 한도와 따로 센다(docs/36, 아래 수정 한도 테스트)
         MockHttpSession writer = signUpAndLogin("writer@limit-other-ops.com");
         MockHttpSession fan = signUpAndLogin("fan@limit-other-ops.com");
         long postId = createPost(writer);
@@ -291,5 +309,68 @@ class WriteRateLimitIntegrationTest {
         assertThat(statuses).filteredOn(s -> s == 201).hasSize(10);
         assertThat(jdbcTemplate.queryForObject("select count(*) from comment where post_id = ?", Long.class, postId))
                 .isEqualTo(10);
+    }
+
+    @Test
+    void 한도만큼_글을_고치면_다음_수정은_429이고_이력을_남기지_않는_수정은_세지_않는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@limit-edit.com");
+        long postId = createPost(writer);
+        long otherPostId = createPost(writer);
+        // 같은 값으로 고치거나 게시판만 옮기면 이력이 남지 않아 세지 않는다
+        for (int i = 0; i < 3; i++) {
+            editPost(writer, postId, "제목").andExpect(status().isOk());
+        }
+        mockMvc.perform(put("/api/posts/" + postId).session(writer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "QNA", "title": "제목", "content": "본문"}
+                                """))
+                .andExpect(status().isOk());
+        for (int i = 0; i < 5; i++) { // 두 글을 합쳐 센다(회원 단위)
+            editPost(writer, i % 2 == 0 ? postId : otherPostId, "수정" + i).andExpect(status().isOk());
+        }
+
+        String retryAfter = editPost(writer, otherPostId, "한도 초과")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.message").value("글을 너무 자주 수정했습니다. 잠시 후 다시 시도해 주세요."))
+                .andReturn().getResponse().getHeader("Retry-After");
+
+        assertThat(Long.parseLong(retryAfter)).isBetween(1L, 60L);
+        assertThat(revisionsBy("writer@limit-edit.com")).isEqualTo(5);
+        // 한도에 닿아도 바뀐 것이 없는 수정은 그대로 되고, 글 작성 한도는 따로 센다
+        editPost(writer, otherPostId, "수정3").andExpect(status().isOk());
+        writePost(writer).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 동시에_여러_글을_한도보다_많이_고쳐도_한도만큼만_이력이_남는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@limit-edit-race.com");
+        long[] postIds = {createPost(writer), createPost(writer), createPost(writer)};
+        int threads = 12;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        List<Integer> statuses = new ArrayList<>();
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                long postId = postIds[i % postIds.length];
+                String title = "수정" + i;
+                results.add(executor.submit(() -> {
+                    start.await();
+                    return editPost(writer, postId, title).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                statuses.add(result.get(10, TimeUnit.SECONDS));
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(statuses).containsOnly(200, 429);
+        assertThat(statuses).filteredOn(s -> s == 200).hasSize(5);
+        assertThat(revisionsBy("writer@limit-edit-race.com")).isEqualTo(5);
     }
 }

@@ -12,14 +12,17 @@ import org.board.member.service.WriteRateLimiter;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.domain.PostPeriod;
+import org.board.post.domain.PostRevision;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.MemberPostsResponse;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostRevisionResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.repository.PostRevisionRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -43,11 +46,13 @@ public class PostService {
     private final WriteRateLimiter writeRateLimiter;
     private final BoardRepository boardRepository;
     private final ViewCountDeduplicator viewCountDeduplicator;
+    private final PostRevisionRepository postRevisionRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
-                       ViewCountDeduplicator viewCountDeduplicator) {
+                       ViewCountDeduplicator viewCountDeduplicator,
+                       PostRevisionRepository postRevisionRepository) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -55,6 +60,7 @@ public class PostService {
         this.writeRateLimiter = writeRateLimiter;
         this.boardRepository = boardRepository;
         this.viewCountDeduplicator = viewCountDeduplicator;
+        this.postRevisionRepository = postRevisionRepository;
     }
 
     @Transactional
@@ -164,21 +170,45 @@ public class PostService {
         return PostResponse.from(post, !canSee);
     }
 
+    /**
+     * 제목이나 본문이 바뀌면 바뀌기 전 값을 이력으로 남긴다(docs/36). 이력을 남기는 수정만 속도 제한으로 센다.
+     * 회원 → 글 순서로 잠가(docs/10) 같은 회원의 동시 수정도 한도까지만, 같은 글의 동시 수정은 차례로 이력이 남는다.
+     */
     @Transactional
     public PostResponse update(String email, Long id, PostUpdateRequest request) {
+        Member member = getMemberForUpdate(email);
         Post post = getOwnedPost(email, id);
-        post.getMember().checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
+        member.checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
         // 빼거나 비우면(목록의 board=와 같게) 옮기지 않는다
         if (request.board() != null && !request.board().isBlank()
                 && !request.board().equals(post.getBoard().getCode())) {
             // 글 → 게시판 순서. 게시판을 먼저 잠그고 글을 잠그는 경로는 없다(docs/23)
             Board target = getBoardForShare(request.board());
-            checkCanWriteIn(target, post.getMember()); // 옮길 게시판 기준. 공지로는 관리자만 옮긴다
+            checkCanWriteIn(target, member); // 옮길 게시판 기준. 공지로는 관리자만 옮긴다
             post.moveTo(target);
         }
-        post.update(request.title(), request.content());
+        boolean edited = !request.title().equals(post.getTitle()) || !request.content().equals(post.getContent());
+        if (edited) {
+            writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST_EDIT, member);
+            postRevisionRepository.save(new PostRevision(post));
+            post.update(request.title(), request.content());
+            writeRateLimiter.record(WriteRateLimiter.Target.POST_EDIT, member);
+        }
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return PostResponse.from(post);
+    }
+
+    /**
+     * 글 수정 이력(docs/36), 최신 수정순. 작성자 본인과 관리자(DB의 현재 역할, docs/13)만 본다. 숨긴 글(docs/33)도 같다.
+     * 잠그지 않는다.
+     */
+    public PageResponse<PostRevisionResponse> findRevisions(String email, Long id, int page, int size) {
+        Post post = getPost(id);
+        if (!post.isWrittenBy(email)) {
+            getAdmin(email);
+        }
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return PageResponse.from(postRevisionRepository.findByPostId(id, pageable).map(PostRevisionResponse::from));
     }
 
     /** 작성자나 관리자가 지운다(docs/13). 관리자가 남의 글을 지우면 보안 로그에 남긴다. */
@@ -269,7 +299,7 @@ public class PostService {
     }
 
     /**
-     * 회원을 가리키는 행을 만드는 쓰기(글 작성, 좋아요·취소)용. 탈퇴처럼 회원을 먼저 잠그고 글은 그다음에 잠근다(docs/10).
+     * 회원을 가리키는 행을 만드는 쓰기(글 작성, 좋아요·취소)와 글 수정(속도 제한, docs/36)용. 탈퇴처럼 회원을 먼저 잠그고 글은 그다음에 잠근다(docs/10).
      * 탈퇴가 끝나길 기다린 요청은 이메일이 바뀌어 회원을 찾지 못하므로 401이 되고, 탈퇴한 회원의 데이터가 남지 않는다.
      */
     private Member getMemberForUpdate(String email) {

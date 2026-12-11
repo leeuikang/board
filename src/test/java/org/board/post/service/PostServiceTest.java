@@ -16,10 +16,12 @@ import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
+import org.board.post.dto.PostRevisionResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.repository.PostRevisionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,9 @@ class PostServiceTest {
 
     @Autowired
     MemberRepository memberRepository;
+
+    @Autowired
+    PostRevisionRepository postRevisionRepository;
 
     Member writer;
 
@@ -216,6 +221,74 @@ class PostServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
         assertThat(postService.findById(created.id(), null, "127.0.0.1").title()).isEqualTo("제목");
+    }
+
+    @Test
+    void 제목이나_본문을_고치면_바뀌기_전_내용이_이력에_최신_수정순으로_남는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목1", "본문1"));
+
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "제목2", "본문1"));
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "제목2", "본문2"));
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "제목3", "본문3"));
+
+        PageResponse<PostRevisionResponse> revisions = postService.findRevisions(EMAIL, created.id(), 0, 10);
+        assertThat(revisions.content()).extracting(PostRevisionResponse::title, PostRevisionResponse::content)
+                .containsExactly(tuple("제목2", "본문2"), tuple("제목2", "본문1"), tuple("제목1", "본문1"));
+        assertThat(revisions.content()).allSatisfy(r -> assertThat(r.editedAt()).isNotNull());
+        assertThat(revisions.totalElements()).isEqualTo(3);
+        // 지금 내용은 이력에 넣지 않는다
+        assertThat(postService.findById(created.id(), null, "127.0.0.1").title()).isEqualTo("제목3");
+    }
+
+    @Test
+    void 같은_값으로_고치거나_게시판만_옮기면_이력이_남지_않는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "제목", "본문"));
+        PostResponse moved = postService.update(EMAIL, created.id(), new PostUpdateRequest("QNA", "제목", "본문"));
+
+        assertThat(moved.board().code()).isEqualTo("QNA");
+        assertThat(postRevisionRepository.count()).isZero();
+    }
+
+    @Test
+    void 관리자는_남의_글_이력을_보고_다른_회원은_FORBIDDEN_없는_글은_POST_NOT_FOUND다() {
+        Member admin = verified(new Member("admin@test.com", "encoded", "관리자"));
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "새 제목", "본문"));
+
+        assertThat(postService.findRevisions("admin@test.com", created.id(), 0, 10).content())
+                .extracting(PostRevisionResponse::title).containsExactly("제목");
+        assertThatThrownBy(() -> postService.findRevisions(OTHER_EMAIL, created.id(), 0, 10))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> postService.findRevisions(EMAIL, 999L, 0, 10))
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.POST_NOT_FOUND);
+    }
+
+    @Test
+    void 남의_글을_고치려다_FORBIDDEN이면_이력이_남지_않는다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+
+        assertThatThrownBy(() -> postService.update(OTHER_EMAIL, created.id(), new PostUpdateRequest(null, "해킹", "해킹")))
+                .isInstanceOf(BusinessException.class);
+
+        assertThat(postRevisionRepository.count()).isZero();
+    }
+
+    @Test
+    void 글을_지우면_이력도_지워진다() {
+        PostResponse created = postService.create(EMAIL, new PostCreateRequest("FREE", "제목", "본문"));
+        postService.update(EMAIL, created.id(), new PostUpdateRequest(null, "새 제목", "본문"));
+        postRepository.flush();
+
+        postService.delete(EMAIL, created.id());
+        postRepository.flush();
+
+        assertThat(postRevisionRepository.count()).isZero();
     }
 
     @Test
