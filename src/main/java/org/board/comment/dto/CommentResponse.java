@@ -14,6 +14,7 @@ public record CommentResponse(
         boolean deleted,
         boolean hidden,
         boolean blocked,
+        long likeCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -49,6 +50,7 @@ public record CommentResponse(
                 deleted,
                 hidden,
                 blocked,
+                comment.getLikeCount(), // 가려진 댓글도 그대로 보여 준다(docs/37)
                 comment.getCreatedAt(),
                 comment.getUpdatedAt()
         );

@@ -1,11 +1,13 @@
 package org.board.comment.service;
 
 import org.board.comment.domain.Comment;
+import org.board.comment.domain.CommentLike;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.dto.MyCommentResponse;
+import org.board.comment.repository.CommentLikeRepository;
 import org.board.comment.repository.CommentRepository;
 import org.board.comment.repository.CommentRepository.ReplyCount;
 import org.board.global.dto.PageResponse;
@@ -53,12 +55,14 @@ public class CommentService {
     private final WriteRateLimiter writeRateLimiter;
     private final NotificationRepository notificationRepository;
     private final MemberBlockRepository memberBlockRepository;
+    private final CommentLikeRepository commentLikeRepository;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
                           WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository,
-                          MemberBlockRepository memberBlockRepository) {
+                          MemberBlockRepository memberBlockRepository,
+                          CommentLikeRepository commentLikeRepository) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
@@ -67,6 +71,7 @@ public class CommentService {
         this.writeRateLimiter = writeRateLimiter;
         this.notificationRepository = notificationRepository;
         this.memberBlockRepository = memberBlockRepository;
+        this.commentLikeRepository = commentLikeRepository;
     }
 
     @Transactional
@@ -216,6 +221,46 @@ public class CommentService {
             notificationRepository.deleteByCommentId(id); // 실제로 지울 때처럼 알림도 지운다(docs/22)
         } else {
             commentRepository.delete(comment);
+        }
+    }
+
+    /**
+     * 댓글 좋아요(docs/37). 이미 좋아요한 댓글이면 아무 일도 하지 않는다(멱등). 회원을 먼저, 댓글의 글을 그다음에 잠근다(docs/10).
+     * 나에게 가려 보이는 댓글에는 누를 수 없다(404): 삭제 표시(docs/15), 신고로 숨김(작성자·관리자가 아닐 때, docs/33),
+     * 내가 작성자를 차단함(docs/30).
+     */
+    @Transactional
+    public void like(String email, Long id) {
+        Member member = memberRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Comment comment = getCommentWithPostLocked(id); // 삭제 표시된 댓글은 여기서 404
+        Long authorId = comment.getMember().getId();
+        boolean maskedHidden = comment.isHidden() && !authorId.equals(member.getId()) && !member.isAdmin();
+        if (maskedHidden || memberBlockRepository.existsByBlockerIdAndBlockedId(member.getId(), authorId)) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        if (!commentLikeRepository.existsByCommentIdAndMemberId(id, member.getId())) {
+            commentLikeRepository.save(new CommentLike(comment, member));
+            commentRepository.addLikeCount(id, 1); // 글을 잠근 채라 좋아요 수가 어긋나지 않는다
+        }
+    }
+
+    /**
+     * 좋아요 취소(docs/37). 좋아요하지 않았어도 204(멱등). 가려진 댓글도 취소할 수 있어, 가려지기 전에 누른 좋아요를 거둘 수 있다.
+     * 글을 잠가 댓글·글 삭제(좋아요 연쇄 삭제)와 겹치지 않게 한다.
+     */
+    @Transactional
+    public void unlike(String email, Long id) {
+        Member member = memberRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Long postId = commentRepository.findPostIdById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        // 잠금을 기다리는 동안 댓글이 지워졌으면 늦게 온 요청이라 404다(docs/01)
+        if (postRepository.findByIdForUpdate(postId).isEmpty() || !commentRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        if (commentLikeRepository.deleteByCommentIdAndMemberId(id, member.getId()) > 0) {
+            commentRepository.addLikeCount(id, -1);
         }
     }
 

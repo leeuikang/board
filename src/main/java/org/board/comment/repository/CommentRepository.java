@@ -40,6 +40,20 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("update Comment c set c.hiddenAt = null where c.id = :id and c.hiddenAt is not null")
     int unhide(@Param("id") Long id);
 
+    /** 좋아요·취소 때 댓글의 글을 잠근 채로 부른다(docs/37). 일괄 갱신이라 updatedAt은 바뀌지 않는다. */
+    @Modifying(flushAutomatically = true)
+    @Query("update Comment c set c.likeCount = c.likeCount + :delta where c.id = :id")
+    void addLikeCount(@Param("id") Long id, @Param("delta") long delta);
+
+    /**
+     * 탈퇴용: 이 회원이 좋아요한 댓글의 좋아요 수를 하나씩 줄인다. 그 댓글들의 글을 모두 잠근 뒤, 좋아요를 지우기 전에 부른다.
+     * 영속성 컨텍스트는 비우지 않는다(호출한 쪽이 이어서 회원을 바꾼다).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("update Comment c set c.likeCount = c.likeCount - 1 "
+            + "where c.id in (select l.comment.id from CommentLike l where l.member.id = :memberId)")
+    void decrementLikeCountLikedBy(@Param("memberId") Long memberId);
+
     /** 글을 먼저 잠그려고, 댓글 자체는 읽지 않고 글 id만 얻는다. */
     @Query("select c.post.id from Comment c where c.id = :id")
     Optional<Long> findPostIdById(@Param("id") Long id);
