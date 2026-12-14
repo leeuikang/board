@@ -31,6 +31,10 @@ public interface MemberBlockRepository extends JpaRepository<MemberBlock, Long> 
     List<Long> findBlockedIdsAmong(@Param("blockerEmail") String blockerEmail,
                                    @Param("memberIds") Collection<Long> memberIds);
 
+    /** 멘션 알림용(docs/38): memberIds 중 이 회원을 차단한 회원의 id. 멘션 수와 무관하게 한 번에 읽는다. */
+    @Query("select b.blocker.id from MemberBlock b where b.blocked.id = :blockedId and b.blocker.id in :memberIds")
+    List<Long> findBlockerIdsAmong(@Param("blockedId") Long blockedId, @Param("memberIds") Collection<Long> memberIds);
+
     /** 탈퇴용. 그 회원이 한 차단과 그 회원을 대상으로 한 차단을 모두 지운다. 이미 읽어 둔 회원 엔티티를 이어서 쓰므로 비우지 않는다. */
     @Modifying(flushAutomatically = true)
     @Query("delete from MemberBlock b where b.blocker.id = :memberId or b.blocked.id = :memberId")

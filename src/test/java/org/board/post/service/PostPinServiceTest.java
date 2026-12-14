@@ -1,6 +1,7 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.notification.service.MentionNotifier;
 import org.board.board.repository.BoardRepository;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.exception.BusinessException;
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 고정 공지(docs/24). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class PostPinServiceTest {
 

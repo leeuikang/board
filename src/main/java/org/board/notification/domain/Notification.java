@@ -43,8 +43,8 @@ public class Notification extends BaseTimeEntity {
     @OnDelete(action = OnDeleteAction.CASCADE) // 글을 지우면 DB가 함께 지운다
     private Post post;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "comment_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "comment_id") // 글에서 부른 멘션(docs/38)이면 null
     @OnDelete(action = OnDeleteAction.CASCADE) // 댓글을 지우면 DB가 함께 지운다
     private Comment comment;
 
@@ -64,6 +64,14 @@ public class Notification extends BaseTimeEntity {
         this.post = comment.getPost();
         this.comment = comment;
         this.actor = comment.getMember();
+    }
+
+    /** 글에서 부른 멘션(docs/38). 글을 쓴 회원이 행동한 회원이고 댓글은 없다. */
+    public Notification(Member recipient, Post post) {
+        this.recipient = recipient;
+        this.type = NotificationType.MENTION;
+        this.post = post;
+        this.actor = post.getMember();
     }
 
     public Long getId() {

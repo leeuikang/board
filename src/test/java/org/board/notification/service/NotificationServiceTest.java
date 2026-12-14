@@ -36,7 +36,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 알림(docs/22). 알림은 댓글 작성에서 만들어지므로 CommentService로 만든다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({NotificationService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class,
+@Import({NotificationService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class NotificationServiceTest {
 
