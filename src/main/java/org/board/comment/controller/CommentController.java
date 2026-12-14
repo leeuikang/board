@@ -76,6 +76,20 @@ public class CommentController {
         return commentService.update(principal.getName(), id, request);
     }
 
+    @Operation(summary = "댓글 좋아요 (이미 눌렀어도 204)")
+    @PostMapping("/api/comments/{id}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void like(Principal principal, @PathVariable Long id) {
+        commentService.like(principal.getName(), id);
+    }
+
+    @Operation(summary = "댓글 좋아요 취소 (누르지 않았어도 204)")
+    @DeleteMapping("/api/comments/{id}/likes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unlike(Principal principal, @PathVariable Long id) {
+        commentService.unlike(principal.getName(), id);
+    }
+
     @Operation(summary = "댓글 삭제 (본인·관리자, 답글이 있으면 삭제 표시)")
     @DeleteMapping("/api/comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

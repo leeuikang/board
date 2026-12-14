@@ -1,5 +1,7 @@
 package org.board.member.service;
 
+import org.board.comment.repository.CommentLikeRepository;
+import org.board.comment.repository.CommentRepository;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -33,6 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 
 @Service
@@ -54,6 +60,8 @@ public class MemberService {
     private final MemberBlockRepository memberBlockRepository;
     private final EmailChangeService emailChangeService;
     private final PostDraftRepository postDraftRepository;
+    private final CommentRepository commentRepository;
+    private final CommentLikeRepository commentLikeRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -62,7 +70,8 @@ public class MemberService {
                          SecurityEventLogger securityEventLogger,
                          EmailVerificationService emailVerificationService,
                          MemberBlockRepository memberBlockRepository,
-                         EmailChangeService emailChangeService, PostDraftRepository postDraftRepository) {
+                         EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
+                         CommentRepository commentRepository, CommentLikeRepository commentLikeRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -76,6 +85,8 @@ public class MemberService {
         this.memberBlockRepository = memberBlockRepository;
         this.emailChangeService = emailChangeService;
         this.postDraftRepository = postDraftRepository;
+        this.commentRepository = commentRepository;
+        this.commentLikeRepository = commentLikeRepository;
     }
 
     @Transactional
@@ -154,13 +165,22 @@ public class MemberService {
             throw new BusinessException(ErrorCode.ADMIN_CANNOT_WITHDRAW);
         }
         checkCurrentPassword(member, request.password());
-        for (Long postId : postLikeRepository.findPostIdsByMemberId(member.getId())) {
+        List<Long> likedPostIds = postLikeRepository.findPostIdsByMemberId(member.getId());
+        // 좋아요한 글과 좋아요한 댓글의 글(docs/37)을 합쳐 오름차순으로 잠근다. 모든 탈퇴가 같은 순서라 서로 교착하지 않는다.
+        // 회원을 잠갔으므로 그 사이 이 회원의 좋아요가 새로 생기지 않는다.
+        Set<Long> postIdsToLock = new TreeSet<>(likedPostIds);
+        postIdsToLock.addAll(commentLikeRepository.findPostIdsByMemberId(member.getId()));
+        Set<Long> likedPostIdSet = new HashSet<>(likedPostIds);
+        for (Long postId : postIdsToLock) {
             // 그 사이 지워진 글이면 좋아요도 이미 지워졌으므로 줄일 것이 없다. 글을 잠근 채로 좋아요 수를 줄인다.
-            if (postRepository.findByIdForUpdate(postId).isPresent()) {
+            if (postRepository.findByIdForUpdate(postId).isPresent() && likedPostIdSet.contains(postId)) {
                 postRepository.addLikeCount(postId, -1);
             }
         }
         postLikeRepository.deleteByMemberId(member.getId());
+        // 글을 모두 잠근 뒤라 남은 댓글 좋아요는 지워지지 않는다. 수를 먼저 줄이고 좋아요를 지운다.
+        commentRepository.decrementLikeCountLikedBy(member.getId());
+        commentLikeRepository.deleteByMemberId(member.getId());
         // 스크랩은 수를 두지 않으므로 글을 잠글 필요가 없다. 회원을 잠갔으므로 새 스크랩도 생기지 않는다(docs/18).
         bookmarkRepository.deleteByMemberId(member.getId());
         postDraftRepository.deleteByMemberId(member.getId()); // 임시 글(docs/35)

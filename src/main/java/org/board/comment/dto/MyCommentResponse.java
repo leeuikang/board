@@ -17,6 +17,7 @@ public record MyCommentResponse(
         String postTitle,
         String content,
         boolean hidden,
+        long likeCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -32,6 +33,7 @@ public record MyCommentResponse(
                 maskTitle ? PostResponse.HIDDEN_CONTENT : post.getTitle(),
                 comment.getContent(),
                 comment.isHidden(),
+                comment.getLikeCount(),
                 comment.getCreatedAt(),
                 comment.getUpdatedAt()
         );

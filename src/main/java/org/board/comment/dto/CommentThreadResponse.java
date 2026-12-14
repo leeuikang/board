@@ -16,6 +16,7 @@ public record CommentThreadResponse(
         boolean deleted,
         boolean hidden,
         boolean blocked,
+        long likeCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         long replyCount,
@@ -26,7 +27,8 @@ public record CommentThreadResponse(
                                              long replyCount, List<CommentResponse> replies) {
         CommentResponse base = CommentResponse.from(comment, authorBlocked, canSeeHidden);
         return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
-                base.authorId(), base.deleted(), base.hidden(), base.blocked(), base.createdAt(), base.updatedAt(),
+                base.authorId(), base.deleted(), base.hidden(), base.blocked(), base.likeCount(), base.createdAt(),
+                base.updatedAt(),
                 replyCount, replies);
     }
 }

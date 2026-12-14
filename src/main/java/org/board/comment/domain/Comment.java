@@ -45,6 +45,10 @@ public class Comment extends BaseTimeEntity {
     /** 신고로 숨긴 시각(docs/33). null이면 보인다. 글을 잠근 채 CommentRepository의 일괄 갱신으로 바꾼다. */
     private LocalDateTime hiddenAt;
 
+    /** 좋아요·취소·탈퇴 때 댓글의 글을 잠근 채로 CommentRepository에서 바꾼다(docs/37). 엔티티로 바꾸지 않는다. */
+    @Column(nullable = false)
+    private long likeCount;
+
     protected Comment() {
     }
 
@@ -93,6 +97,10 @@ public class Comment extends BaseTimeEntity {
 
     public Member getMember() {
         return member;
+    }
+
+    public long getLikeCount() {
+        return likeCount;
     }
 
     public Comment getParent() {
