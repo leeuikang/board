@@ -221,6 +221,11 @@ public class CommentService {
             notificationRepository.deleteByCommentId(id); // 실제로 지울 때처럼 알림도 지운다(docs/22)
         } else {
             commentRepository.delete(comment);
+            // 삭제 표시된 부모의 마지막 답글이면 부모도 지운다. 글을 잠근 채라 답글 작성과 겹치지 않는다(docs/15)
+            Comment parent = comment.getParent();
+            if (parent != null && parent.isDeleted() && !commentRepository.existsByParentId(parent.getId())) {
+                commentRepository.delete(parent);
+            }
         }
     }
 

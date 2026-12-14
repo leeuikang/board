@@ -127,4 +127,22 @@ class PostLikeIntegrationTest {
         mockMvc.perform(post("/api/posts/1/likes")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/posts/1/likes")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void 신고로_숨긴_글은_작성자와_관리자만_좋아요할_수_있고_취소는_된다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("hidden-writer@like.com", "작성자");
+        MockHttpSession other = signUpAndLogin("hidden-other@like.com", "다른");
+        MockHttpSession admin = signUpAndLogin("hidden-admin@like.com", "관리자");
+        jdbcTemplate.update("update member set role = 'ADMIN' where email = ?", "hidden-admin@like.com");
+        long postId = createPost(writer, "숨길 글");
+        mockMvc.perform(post("/api/posts/" + postId + "/likes").session(other)).andExpect(status().isNoContent());
+        jdbcTemplate.update("update post set hidden_at = current_timestamp where id = ?", postId);
+
+        mockMvc.perform(post("/api/posts/" + postId + "/likes").session(other)).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/posts/" + postId + "/likes").session(writer)).andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/posts/" + postId + "/likes").session(admin)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/posts/" + postId + "/likes").session(other)).andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/posts/" + postId)).andExpect(jsonPath("$.likeCount").value(2));
+    }
 }
