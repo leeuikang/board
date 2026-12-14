@@ -200,17 +200,29 @@ class CommentReplyServiceTest {
     }
 
     @Test
-    void 마지막_답글을_지워도_삭제_표시된_부모는_그대로_남는다() {
+    void 마지막_답글을_지우면_삭제_표시된_부모도_지워진다() {
+        CommentResponse parent = comment(EMAIL, postId, "부모", null);
+        CommentResponse first = comment(OTHER_EMAIL, postId, "답글1", parent.id());
+        CommentResponse second = comment(OTHER_EMAIL, postId, "답글2", parent.id());
+        commentService.delete(EMAIL, parent.id());
+
+        commentService.delete(OTHER_EMAIL, first.id());
+        assertThat(commentService.findAllByPost(null, postId, 0, 10).content().get(0).deleted()).isTrue();
+
+        commentService.delete(OTHER_EMAIL, second.id());
+        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from comment", Long.class)).isZero();
+    }
+
+    @Test
+    void 삭제_표시되지_않은_부모는_마지막_답글을_지워도_남는다() {
         CommentResponse parent = comment(EMAIL, postId, "부모", null);
         CommentResponse reply = comment(OTHER_EMAIL, postId, "답글", parent.id());
-        commentService.delete(EMAIL, parent.id());
 
         commentService.delete(OTHER_EMAIL, reply.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
-        assertThat(thread.deleted()).isTrue();
-        assertThat(thread.replyCount()).isZero();
-        assertThat(thread.replies()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, 0, 10).content())
+                .extracting(CommentThreadResponse::content).containsExactly("부모");
     }
 
     @Test

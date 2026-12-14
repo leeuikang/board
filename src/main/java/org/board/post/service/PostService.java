@@ -277,11 +277,17 @@ public class PostService {
         return member;
     }
 
-    /** 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다. */
+    /**
+     * 이미 좋아요한 글이면 아무 일도 하지 않는다(멱등). 글을 잠가 같은 회원의 동시 요청도 한 번만 저장된다.
+     * 신고로 숨긴 남의 글에는 누를 수 없다(404). 작성자 본인과 관리자는 된다(docs/33, 댓글과 같음 docs/37).
+     */
     @Transactional
     public void like(String email, Long id) {
         Member member = getMemberForUpdate(email);
         Post post = getPostForUpdate(id);
+        if (post.isHidden() && !post.getMember().getId().equals(member.getId()) && !member.isAdmin()) {
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND);
+        }
         if (!postLikeRepository.existsByPostIdAndMemberId(id, member.getId())) {
             postLikeRepository.save(new PostLike(post, member));
             postRepository.addLikeCount(id, 1); // 글을 잠근 채라 좋아요 수가 어긋나지 않는다

@@ -99,7 +99,7 @@ Spring Boot 게시판 프로젝트.
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403. 본문에 `board`를 주면 그 게시판으로 옮김, 관리자 전용 게시판으로는 관리자만. 제목·본문이 바뀌면 이전 내용을 이력으로 남기고, 그런 수정이 1분에 5번을 넘으면 429, 관리자 제외) |
 | 글 수정 이력 🔒 | GET | /api/posts/{id}/revisions?page=0&size=10 | 200 + 페이지 (`{id, title, content, editedAt}`, 최신 수정순, 작성자·관리자만, 아니면 403, 없는 글은 404) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 글에 딸린 데이터도 함께 삭제, 무엇이 지워지는지는 [연쇄 삭제](docs/00-overview.md#동시-요청-처리)) |
-| 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈) |
+| 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈. 신고로 숨긴 남의 글(관리자 제외)은 404) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 스크랩 🔒 | POST | /api/posts/{id}/bookmarks | 204 (이미 스크랩했어도 204) |
 | 스크랩 취소 🔒 | DELETE | /api/posts/{id}/bookmarks | 204 (스크랩하지 않았어도 204) |
@@ -109,7 +109,7 @@ Spring Boot 게시판 프로젝트.
 | 댓글 목록 | GET | /api/posts/{postId}/comments?page=0&size=10 | 200 + 페이지 (최상위 댓글 오래된 순, 답글 수와 처음 3개 답글 포함, 신고로 숨긴 댓글·답글은 `hidden: true`이고 작성자 본인·관리자가 아니면 "신고로 숨겨진 댓글입니다."로 가림, 로그인했으면 차단한 회원의 댓글·답글은 "차단한 회원의 댓글입니다."로 가리고 `blocked: true`) |
 | 답글 목록 | GET | /api/comments/{id}/replies?page=0&size=10 | 200 + 페이지 (오래된 순, 신고로 숨긴 답글과 로그인했으면 차단한 회원의 답글은 가림) |
 | 댓글 수정 🔒 | PUT | /api/comments/{id} | 200 (본인 댓글만) |
-| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자, 답글이 있으면 "삭제된 댓글입니다."로 남음) |
+| 댓글 삭제 🔒 | DELETE | /api/comments/{id} | 204 (본인 댓글 또는 관리자, 답글이 있으면 "삭제된 댓글입니다."로 남고 마지막 답글이 지워지면 함께 지워짐) |
 | 댓글 좋아요 🔒 | POST | /api/comments/{id}/likes | 204 (답글도 됨, 이미 눌렀어도 204, 한 번만 셈. 삭제 표시된 댓글, 신고로 숨긴 남의 댓글(관리자 제외), 내가 차단한 회원의 댓글은 404) |
 | 댓글 좋아요 취소 🔒 | DELETE | /api/comments/{id}/likes | 204 (누르지 않았어도 204, 가려진 댓글도 취소 가능) |
 | 신고 목록 (관리자) 🔒 | GET | /api/admin/reports?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 글 단위로, 최근 신고 순, 신고로 숨겨졌는지 `hidden`) |
