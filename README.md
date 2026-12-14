@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-35 / 36 단계 완료
+35 / 42 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -47,6 +47,12 @@ Spring Boot 게시판 프로젝트.
 | 34 | [인기 글 (기간별)](docs/34-popular-posts.md) | ✅ 완료 |
 | 35 | [임시 저장](docs/35-post-draft.md) | ✅ 완료 |
 | 36 | [글 수정 이력](docs/36-post-revision.md) | ✅ 완료 |
+| 37 | [댓글 좋아요](docs/37-comment-like.md) | ⬜ 예정 |
+| 38 | [멘션 알림](docs/38-mention.md) | ⬜ 예정 |
+| 39 | [알림 설정](docs/39-notification-settings.md) | ⬜ 예정 |
+| 40 | [관리자 작업 기록 (감사 로그)](docs/40-admin-audit-log.md) | ⬜ 예정 |
+| 41 | [신고 처리 확장 (승인)](docs/41-report-resolve.md) | ⬜ 예정 |
+| 42 | [이미지·파일 첨부](docs/42-attachment.md) | ⬜ 예정 |
 
 ## 구현된 API
 
