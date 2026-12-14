@@ -22,7 +22,7 @@ public record NotificationResponse(
                 notification.getId(),
                 notification.getType(),
                 notification.getPost().getId(),
-                notification.getComment().getId(),
+                notification.getComment() == null ? null : notification.getComment().getId(), // 글 멘션(docs/38)
                 notification.getActor().getNickname(),
                 notification.getActor().getIdUnlessWithdrawn(),
                 notification.getCreatedAt(),

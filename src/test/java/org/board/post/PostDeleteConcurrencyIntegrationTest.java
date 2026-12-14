@@ -87,6 +87,9 @@ class PostDeleteConcurrencyIntegrationTest {
         for (int i = 0; i < MEMBERS; i++) {
             members.add(signUpAndLogin("member" + i + "@delete-race.com"));
         }
+        // 댓글마다 다른 회원들을 멘션해, 멘션 알림(docs/38)도 지워진 글에 남지 않는지 본다
+        String mentionIds = jdbcTemplate.queryForList("select id from member where email like 'member%@delete-race.com'",
+                Long.class).toString();
         ExecutorService executor = Executors.newFixedThreadPool(MEMBERS * 2 + 1);
         try {
             for (int round = 0; round < ROUNDS; round++) {
@@ -99,8 +102,8 @@ class PostDeleteConcurrencyIntegrationTest {
                     tasks.add(() -> mockMvc.perform(post("/api/posts/" + postId + "/comments").session(member)
                                     .contentType(MediaType.APPLICATION_JSON)
                                     .content("""
-                                            {"content": "댓글"}
-                                            """))
+                                            {"content": "댓글", "mentionIds": %s}
+                                            """.formatted(mentionIds)))
                             .andReturn().getResponse().getStatus());
                 }
                 Future<Integer> deletion = executor.submit(() -> {

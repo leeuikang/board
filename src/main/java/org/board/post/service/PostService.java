@@ -9,6 +9,7 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.notification.service.MentionNotifier;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.domain.PostPeriod;
@@ -47,12 +48,13 @@ public class PostService {
     private final BoardRepository boardRepository;
     private final ViewCountDeduplicator viewCountDeduplicator;
     private final PostRevisionRepository postRevisionRepository;
+    private final MentionNotifier mentionNotifier;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
                        ViewCountDeduplicator viewCountDeduplicator,
-                       PostRevisionRepository postRevisionRepository) {
+                       PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -61,6 +63,7 @@ public class PostService {
         this.boardRepository = boardRepository;
         this.viewCountDeduplicator = viewCountDeduplicator;
         this.postRevisionRepository = postRevisionRepository;
+        this.mentionNotifier = mentionNotifier;
     }
 
     @Transactional
@@ -74,6 +77,7 @@ public class PostService {
         // 회원 행을 잠근 채 확인·기록하므로 같은 회원의 동시 작성도 한도까지만 저장된다(docs/20)
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST, member);
         Post post = postRepository.save(new Post(request.title(), request.content(), member, board));
+        mentionNotifier.notifyFromPost(post, request.mentionIds()); // 멘션 알림(docs/38)
         writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
         return PostResponse.from(post);
     }

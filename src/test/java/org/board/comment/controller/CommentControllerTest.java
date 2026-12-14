@@ -189,6 +189,46 @@ class CommentControllerTest {
     }
 
     @Test
+    void 멘션이_5명을_넘거나_id가_양수가_아니면_400이고_올바르면_그대로_넘긴다() throws Exception {
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글", "mentionIds": [1, 2, 3, 4, 5, 6]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds: 멘션은 5명까지 할 수 있습니다."));
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글", "mentionIds": [0]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds[0]: 멘션할 회원 id가 올바르지 않습니다."));
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글", "mentionIds": [null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds[0]: 멘션할 회원 id가 올바르지 않습니다."));
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글", "mentionIds": ["a"]}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class))).willReturn(response);
+        mockMvc.perform(post("/api/posts/10/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"content": "댓글", "mentionIds": [3, 4]}
+                                """))
+                .andExpect(status().isCreated());
+        verify(commentService).create("user@test.com", 10L, new CommentCreateRequest("댓글", null, List.of(3L, 4L)));
+    }
+
+    @Test
     void 본문이_500자를_넘으면_400을_반환한다() throws Exception {
         mockMvc.perform(put("/api/comments/1")
                         .contentType(MediaType.APPLICATION_JSON)

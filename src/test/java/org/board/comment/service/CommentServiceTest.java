@@ -1,5 +1,6 @@
 package org.board.comment.service;
 
+import org.board.notification.service.MentionNotifier;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
 import org.board.comment.dto.CommentCreateRequest;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class CommentServiceTest {
 
     @Autowired

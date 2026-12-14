@@ -93,6 +93,47 @@ class PostControllerTest {
     }
 
     @Test
+    void 멘션이_5명을_넘거나_id가_양수가_아니면_400이다() throws Exception {
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문", "mentionIds": [1, 2, 3, 4, 5, 6]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds: 멘션은 5명까지 할 수 있습니다."));
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문", "mentionIds": [-1]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds[0]: 멘션할 회원 id가 올바르지 않습니다."));
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문", "mentionIds": ["a"]}
+                                """))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문", "mentionIds": [null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("mentionIds[0]: 멘션할 회원 id가 올바르지 않습니다."));
+        verifyNoInteractions(postService);
+    }
+
+    @Test
+    void 멘션은_서비스로_그대로_넘긴다() throws Exception {
+        given(postService.create(eq("user@test.com"), any(PostCreateRequest.class))).willReturn(response);
+
+        mockMvc.perform(post("/api/posts").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"board": "FREE", "title": "제목", "content": "본문", "mentionIds": [3, 4]}
+                                """))
+                .andExpect(status().isCreated());
+
+        verify(postService).create("user@test.com", new PostCreateRequest("FREE", "제목", "본문", List.of(3L, 4L)));
+    }
+
+    @Test
     void 공지에_일반_회원이_쓰거나_모르는_게시판이면_403_400이다() throws Exception {
         willThrow(new BusinessException(ErrorCode.ADMIN_ONLY_BOARD)).given(postService)
                 .create("user@test.com", new PostCreateRequest("NOTICE", "제목", "본문"));

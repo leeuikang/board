@@ -21,6 +21,7 @@ import org.board.member.service.WriteRateLimiter;
 import org.board.notification.domain.Notification;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.repository.NotificationRepository;
+import org.board.notification.service.MentionNotifier;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.repository.CommentReportRepository;
@@ -56,13 +57,14 @@ public class CommentService {
     private final NotificationRepository notificationRepository;
     private final MemberBlockRepository memberBlockRepository;
     private final CommentLikeRepository commentLikeRepository;
+    private final MentionNotifier mentionNotifier;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
                           WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository,
                           MemberBlockRepository memberBlockRepository,
-                          CommentLikeRepository commentLikeRepository) {
+                          CommentLikeRepository commentLikeRepository, MentionNotifier mentionNotifier) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
@@ -72,6 +74,7 @@ public class CommentService {
         this.notificationRepository = notificationRepository;
         this.memberBlockRepository = memberBlockRepository;
         this.commentLikeRepository = commentLikeRepository;
+        this.mentionNotifier = mentionNotifier;
     }
 
     @Transactional
@@ -89,7 +92,8 @@ public class CommentService {
         Comment parent = findParent(post, request.parentId());
         Comment comment = commentRepository.save(new Comment(post, request.content(), member, parent));
         postRepository.addCommentCount(post.getId(), 1); // 글을 잠근 채라 댓글 수가 어긋나지 않는다
-        notify(comment, request.parentId());
+        Long notifiedId = notify(comment, request.parentId());
+        mentionNotifier.notifyFromComment(comment, request.mentionIds(), notifiedId);
         writeRateLimiter.record(WriteRateLimiter.Target.COMMENT, member);
         return CommentResponse.from(comment);
     }
@@ -100,16 +104,18 @@ public class CommentService {
      * 받는 사람이 댓글 작성자를 차단했어도 만들지 않는다(docs/30). 차단 행은 잠그지 않고 읽으므로, 차단과 정확히 겹치면
      * 알림 하나가 생길 수 있다(허용).
      * 글을 잠근 채 같은 트랜잭션에서 만들어 글 삭제와 겹쳐도 지워진 글의 알림이 남지 않는다.
+     * 알림을 받을 자리의 회원 id를 돌려준다(만들지 않았어도). 그 회원에게는 멘션 알림을 따로 보내지 않는다(docs/38).
      */
-    private void notify(Comment comment, Long repliedToId) {
+    private Long notify(Comment comment, Long repliedToId) {
         Member recipient = repliedToId == null ? comment.getPost().getMember()
                 : getComment(repliedToId).getMember(); // findParent가 이미 읽어 추가 조회는 없다
         if (recipient.getId().equals(comment.getMember().getId()) || recipient.isWithdrawn()
                 || memberBlockRepository.existsByBlockerIdAndBlockedId(recipient.getId(), comment.getMember().getId())) {
-            return;
+            return recipient.getId();
         }
         NotificationType type = repliedToId == null ? NotificationType.COMMENT : NotificationType.REPLY;
         notificationRepository.save(new Notification(recipient, type, comment));
+        return recipient.getId();
     }
 
     /**

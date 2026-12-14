@@ -1,6 +1,7 @@
 package org.board.report.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.notification.service.MentionNotifier;
 import org.board.board.repository.BoardRepository;
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentResponse;
@@ -58,7 +59,7 @@ import static org.board.member.MemberFixtures.verified;
  */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Import({ReportService.class, PostService.class, ViewCountDeduplicator.class, CommentService.class,
-        BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+        BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class ReportAutoHideServiceTest {
 
     static final String WRITER = "writer@test.com";

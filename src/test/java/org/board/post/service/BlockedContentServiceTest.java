@@ -1,6 +1,7 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.notification.service.MentionNotifier;
 import org.board.board.repository.BoardRepository;
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentCreateRequest;
@@ -38,7 +39,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 차단한 회원의 글·댓글·알림(docs/30). 로그인한 내 요청에만 적용되고, 로그인하지 않으면 지금과 같다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class,
+@Import({PostService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class BlockedContentServiceTest {
 

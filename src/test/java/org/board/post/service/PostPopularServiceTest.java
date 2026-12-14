@@ -1,6 +1,7 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.notification.service.MentionNotifier;
 import org.board.board.repository.BoardRepository;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.member.domain.Member;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 인기 글(docs/34). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, JpaAuditingConfig.class})
+@Import({PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostPopularServiceTest {
 
     static final String VIEWER = "viewer@test.com";
