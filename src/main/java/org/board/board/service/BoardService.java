@@ -65,7 +65,8 @@ public class BoardService {
         String name = request.name().strip();
         if (!board.getName().equals(name) || board.isAdminOnly() != request.adminOnly()) {
             board.update(name, request.adminOnly());
-            adminAuditLogService.record(admin, AdminAuditAction.BOARD_UPDATED, code, name);
+            adminAuditLogService.record(admin, AdminAuditAction.BOARD_UPDATED, code,
+                    name + ", adminOnly=" + request.adminOnly()); // 무엇이 바뀌었는지 알 수 있게 둘 다 남긴다
         }
         boardRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해
         return BoardResponse.from(board);

@@ -46,8 +46,14 @@ public class AdminAuditLogService {
      * 새로 잠그는 행은 없다.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(Member admin, AdminAuditAction action, Object targetId, String detail) {
-        adminAuditLogRepository.save(new AdminAuditLog(admin, action, String.valueOf(targetId), detail));
+    public void record(Member admin, AdminAuditAction action, Long targetId, String detail) {
+        adminAuditLogRepository.save(new AdminAuditLog(admin, action, targetId.toString(), detail));
+    }
+
+    /** 게시판처럼 코드로 가리키는 대상. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(Member admin, AdminAuditAction action, String targetId, String detail) {
+        adminAuditLogRepository.save(new AdminAuditLog(admin, action, targetId, detail));
     }
 
     /** 최신순. adminId·action이 null이면 거르지 않는다. 조회라 잠그지 않는다. */
