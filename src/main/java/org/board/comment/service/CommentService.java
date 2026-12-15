@@ -1,5 +1,7 @@
 package org.board.comment.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.domain.Comment;
 import org.board.comment.domain.CommentLike;
 import org.board.comment.dto.CommentCreateRequest;
@@ -60,6 +62,7 @@ public class CommentService {
     private final CommentLikeRepository commentLikeRepository;
     private final MentionNotifier mentionNotifier;
     private final NotificationSettingRepository notificationSettingRepository;
+    private final AdminAuditLogService adminAuditLogService;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
@@ -67,7 +70,8 @@ public class CommentService {
                           WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository,
                           MemberBlockRepository memberBlockRepository,
                           CommentLikeRepository commentLikeRepository, MentionNotifier mentionNotifier,
-                          NotificationSettingRepository notificationSettingRepository) {
+                          NotificationSettingRepository notificationSettingRepository,
+                          AdminAuditLogService adminAuditLogService) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
@@ -79,6 +83,7 @@ public class CommentService {
         this.commentLikeRepository = commentLikeRepository;
         this.mentionNotifier = mentionNotifier;
         this.notificationSettingRepository = notificationSettingRepository;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     @Transactional
@@ -224,6 +229,7 @@ public class CommentService {
                 throw new BusinessException(ErrorCode.FORBIDDEN);
             }
             securityEventLogger.adminDeletedComment(admin.getId(), id);
+            adminAuditLogService.record(admin, AdminAuditAction.COMMENT_DELETED, id, null);
         }
         postRepository.addCommentCount(comment.getPost().getId(), -1); // 지우든 삭제 표시하든 세지 않는다
         if (comment.getParent() == null && commentRepository.existsByParentId(id)) {

@@ -1,5 +1,7 @@
 package org.board.member.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.repository.CommentLikeRepository;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.dto.PageResponse;
@@ -64,6 +66,7 @@ public class MemberService {
     private final CommentRepository commentRepository;
     private final CommentLikeRepository commentLikeRepository;
     private final NotificationSettingRepository notificationSettingRepository;
+    private final AdminAuditLogService adminAuditLogService;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -74,7 +77,8 @@ public class MemberService {
                          MemberBlockRepository memberBlockRepository,
                          EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
                          CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
-                         NotificationSettingRepository notificationSettingRepository) {
+                         NotificationSettingRepository notificationSettingRepository,
+                         AdminAuditLogService adminAuditLogService) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -91,6 +95,7 @@ public class MemberService {
         this.commentRepository = commentRepository;
         this.commentLikeRepository = commentLikeRepository;
         this.notificationSettingRepository = notificationSettingRepository;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     @Transactional
@@ -221,6 +226,7 @@ public class MemberService {
         }
         target.changeRole(request.role());
         securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());
+        adminAuditLogService.record(admin, AdminAuditAction.ROLE_CHANGED, target.getId(), request.role().name());
     }
 
     /** 관리자가 회원을 정지한다(docs/21). 관리자는 정지할 수 없다. 이미 정지 중이면 끝 시각과 사유를 새 값으로 바꾼다. */
@@ -234,6 +240,8 @@ public class MemberService {
         Instant until = request.days() == null ? null : Instant.now().plus(Duration.ofDays(request.days()));
         target.suspend(until, request.reason().strip(), admin.getId());
         securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
+        adminAuditLogService.record(admin, AdminAuditAction.MEMBER_SUSPENDED, target.getId(),
+                until == null ? "PERMANENT" : until.toString());
     }
 
     @Transactional
@@ -245,6 +253,7 @@ public class MemberService {
         }
         target.unsuspend();
         securityEventLogger.memberUnsuspended(admin.getId(), target.getId());
+        adminAuditLogService.record(admin, AdminAuditAction.MEMBER_UNSUSPENDED, target.getId(), null);
     }
 
     /**

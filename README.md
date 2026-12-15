@@ -50,7 +50,7 @@ Spring Boot 게시판 프로젝트.
 | 37 | [댓글 좋아요](docs/37-comment-like.md) | ✅ 완료 |
 | 38 | [멘션 알림](docs/38-mention.md) | ✅ 완료 |
 | 39 | [알림 설정](docs/39-notification-settings.md) | ✅ 완료 |
-| 40 | [관리자 작업 기록 (감사 로그)](docs/40-admin-audit-log.md) | ⬜ 예정 |
+| 40 | [관리자 작업 기록 (감사 로그)](docs/40-admin-audit-log.md) | ✅ 완료 |
 | 41 | [신고 처리 확장 (승인)](docs/41-report-resolve.md) | ⬜ 예정 |
 | 42 | [이미지·파일 첨부](docs/42-attachment.md) | ⬜ 예정 |
 
@@ -128,6 +128,7 @@ Spring Boot 게시판 프로젝트.
 | 게시판 삭제 (관리자) 🔒 | DELETE | /api/admin/boards/{code} | 204 (글이 있는 게시판은 409) |
 | 글 고정 (관리자) 🔒 | PUT | /api/admin/posts/{id}/pin | 204 (이미 고정됐어도 204, 어느 게시판의 글이든) |
 | 고정 해제 (관리자) 🔒 | DELETE | /api/admin/posts/{id}/pin | 204 (고정되지 않았어도 204) |
+| 작업 기록 (관리자) 🔒 | GET | /api/admin/audit-logs?adminId=&action=&page=0&size=10 | 200 + 페이지 (`{id, adminId, adminNickname, action, targetType, targetId, detail, createdAt}`, 최신순, `adminId`·`action`으로 거름, 모르는 `action`·숫자가 아닌 `adminId`는 400, 관리자가 아니면 403, 40) |
 | 상태 확인 | GET | /actuator/health | 200 `{"status":"UP"}` |
 
 목록은 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100). 게시글 목록은 `sort`로 정렬하고(기본 최신순), 댓글 목록은 오래된 순, 신고 목록은 최근 신고 순, 정지 회원 목록은 끝 시각이 빠른 순(영구 정지는 맨 뒤), 나머지는 최신순입니다. 고정 공지는 페이지 없이 `size` 1–10(기본 3)이고 고정한 시각 최신순입니다. 인기 글(34)도 페이지 없이 `size` 1–50(기본 10)입니다. 임시 글 목록(35)은 최근 저장순, 글 수정 이력(36)은 최신 수정순입니다.
@@ -154,6 +155,7 @@ Spring Boot 게시판 프로젝트.
   - (29 이후) 관리자는 이메일 인증을 확인하지 않으므로 미인증 관리자가 있을 수 있습니다(DB에서 만들었거나, 인증 전에 역할 변경 API로 올린 경우). DB에서 관리자를 해제할 때는 인증 시각도 함께 채웁니다: `update member set role = 'USER', email_verified_at = coalesce(email_verified_at, current_timestamp) where email = '...';` 그러지 않으면 해제 뒤 글·댓글 작성과 신고가 403입니다.
   - 관리자는 회원을 정지할 수 있습니다(21). 정지된 회원은 글·댓글·답글 작성, 글·댓글 수정, 신고, 닉네임 수정, 이메일 변경(32)이 403(`정지된 회원입니다. (끝 시각 까지)`)이고, 로그인·읽기·알림 읽음·알림 설정·좋아요·스크랩·자기 글·댓글 삭제·탈퇴는 됩니다. 요청마다 DB를 보므로 이미 로그인한 세션·토큰에도 바로 적용됩니다. 관리자는 정지할 수 없습니다. 정지 중에 탈퇴하면 정지가 끝날 때까지 같은 이메일로 다시 가입하거나 그 이메일로 바꿀 수 없습니다(403). 지금 정지 중인 회원은 관리자가 목록으로 볼 수 있습니다(26, 정지한 시각·관리자 id 포함).
   - 관리자의 삭제·신고 기각·역할 변경·정지·해제·글 고정·해제·숨김 해제와 신고 자동 숨김은 `board.security` 로그에 남습니다(남기는 이벤트 전체는 [12의 보안 이벤트 목록](docs/12-production-security.md#보안-이벤트-목록)).
+  - (40 이후) 관리자 작업은 DB에도 남고 `GET /api/admin/audit-logs`로 조회합니다(남기는 작업 전체는 [40의 남기는 작업](docs/40-admin-audit-log.md#남기는-작업)). 바뀌지 않은 요청·실패한 작업·관리자가 자기 글·댓글을 지운 것은 남지 않고, 대상을 지워도 기록은 남습니다. 1년이 지난 기록은 매일 새벽 예약 작업이 지웁니다(`board.admin-audit-log.retention`·`cleanup-cron`).
 - **작성 속도 제한(20)**: 회원마다 최근 1분 동안 글은 3개, 댓글·답글은 10개까지 쓸 수 있습니다(`board.write-limit.post`·`comment`·`window`). 넘으면 429와 `Retry-After`(다시 쓸 수 있을 때까지 남은 초)를 돌려줍니다.
   - 성공한 작성만 세고(400·404로 끝난 요청은 세지 않음), 글을 지워도 한도는 돌아오지 않습니다. 수정·삭제·좋아요·신고는 제한하지 않고, 관리자도 제한하지 않습니다.
   - (36 이후) 글 수정도 회원마다 최근 1분에 5번까지입니다(`board.write-limit.post-edit`, 작성과 따로 셈). 제목·본문이 바뀌어 이력을 남긴 수정만 세고, 같은 값으로 고치거나 게시판만 옮기면 세지 않습니다. 댓글 수정·삭제·좋아요·신고는 그대로 제한하지 않습니다.
@@ -231,4 +233,4 @@ Windows PowerShell에서는 `.\gradlew`를 사용합니다.
 Claude Code 작업 규칙은 `CLAUDE.md`와 `.claude/skills/karpathy-guidelines/SKILL.md`에 있습니다.
 출처: [forrestchang/andrej-karpathy-skills](https://github.com/forrestchang/andrej-karpathy-skills) (MIT).
 
-문서 규칙: 여러 단계가 함께 늘리는 목록(API·상태 코드·🔒, 보안 로그 이벤트, 연쇄 삭제, 마이그레이션)은 한 곳에만 두고 나머지는 링크합니다. 기준 문서는 [`docs/00-overview.md`의 "문서 규칙"](docs/00-overview.md#문서-규칙)에 있고, `DocsConsistencyTest`가 `./gradlew test`에서 기준 문서와 코드를 맞춰 봅니다.
+문서 규칙: 여러 단계가 함께 늘리는 목록(API·상태 코드·🔒, 보안 로그 이벤트, 관리자 작업 기록의 action, 연쇄 삭제, 마이그레이션)은 한 곳에만 두고 나머지는 링크합니다. 기준 문서는 [`docs/00-overview.md`의 "문서 규칙"](docs/00-overview.md#문서-규칙)에 있고, `DocsConsistencyTest`가 `./gradlew test`에서 기준 문서와 코드를 맞춰 봅니다.

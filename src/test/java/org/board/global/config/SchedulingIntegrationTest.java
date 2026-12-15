@@ -67,6 +67,7 @@ public class SchedulingIntegrationTest {
     }
 
     public static final String NOTIFICATION_CLEANUP = "org.board.notification.service.NotificationService.deleteOldRead";
+    public static final String AUDIT_LOG_CLEANUP = "org.board.audit.service.AdminAuditLogService.deleteOld";
     public static final String REFRESH_TOKEN_CLEANUP = "org.board.member.service.RefreshTokenService.deleteExpired";
     public static final String MEMBER_TOKEN_CLEANUP = "org.board.member.service.PasswordResetService.deleteUnusableTokens";
 
@@ -75,6 +76,7 @@ public class SchedulingIntegrationTest {
         assertThat(cronTasks(scheduledTaskHolder))
                 .containsEntry(NOTIFICATION_CLEANUP, "0 15 2 * * *")
                 .containsEntry(MEMBER_TOKEN_CLEANUP, "0 0 5 * * *") // 메일 토큰 정리(docs/28)
+                .containsEntry(AUDIT_LOG_CLEANUP, "0 45 4 * * *") // 관리자 작업 기록 정리(docs/40)
                 .doesNotContainKey(REFRESH_TOKEN_CLEANUP);
     }
 

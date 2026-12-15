@@ -1,5 +1,7 @@
 package org.board.report.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.dto.PageResponse;
@@ -45,12 +47,14 @@ public class ReportService {
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
+    private final AdminAuditLogService adminAuditLogService;
     private final int autoHideThreshold;
     private final Duration autoHideMinMemberAge;
 
     public ReportService(PostReportRepository reportRepository, CommentReportRepository commentReportRepository,
                          CommentRepository commentRepository, PostRepository postRepository,
                          MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
+                         AdminAuditLogService adminAuditLogService,
                          @Value("${board.report.auto-hide-threshold}") int autoHideThreshold,
                          @Value("${board.report.auto-hide-min-member-age}") Duration autoHideMinMemberAge) {
         this.reportRepository = reportRepository;
@@ -59,6 +63,7 @@ public class ReportService {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
+        this.adminAuditLogService = adminAuditLogService;
         this.autoHideThreshold = autoHideThreshold;
         this.autoHideMinMemberAge = autoHideMinMemberAge;
     }
@@ -129,9 +134,12 @@ public class ReportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
         int dismissed = reportRepository.dismissPendingByPostId(postId, LocalDateTime.now());
         securityEventLogger.reportsDismissed(admin.getId(), postId, dismissed);
-        if (postRepository.unhide(postId) > 0) {
+        boolean unhidden = postRepository.unhide(postId) > 0;
+        if (unhidden) {
             securityEventLogger.postUnhidden(admin.getId(), postId);
         }
+        adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_DISMISSED, postId,
+                dismissedDetail(dismissed, unhidden));
     }
 
     /**
@@ -208,9 +216,17 @@ public class ReportService {
         }
         int dismissed = commentReportRepository.dismissPendingByCommentId(commentId, LocalDateTime.now());
         securityEventLogger.commentReportsDismissed(admin.getId(), commentId, dismissed);
-        if (commentRepository.unhide(commentId) > 0) {
+        boolean unhidden = commentRepository.unhide(commentId) > 0;
+        if (unhidden) {
             securityEventLogger.commentUnhidden(admin.getId(), commentId);
         }
+        adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_DISMISSED, commentId,
+                dismissedDetail(dismissed, unhidden));
+    }
+
+    /** 작업 기록(docs/40)의 detail: 기각한 신고 수, 신고로 숨긴 것을 풀었으면 unhidden. */
+    private static String dismissedDetail(int dismissed, boolean unhidden) {
+        return "count=" + dismissed + (unhidden ? ", unhidden" : "");
     }
 
     /** 댓글이 달린 글을 잠근다. 댓글이나 글이 없으면 404다. */

@@ -1,5 +1,7 @@
 package org.board.board.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
 import org.board.board.dto.BoardCreateRequest;
 import org.board.board.dto.BoardResponse;
@@ -24,12 +26,14 @@ public class BoardService {
     private final BoardRepository boardRepository;
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
+    private final AdminAuditLogService adminAuditLogService;
 
     public BoardService(BoardRepository boardRepository, PostRepository postRepository,
-                        MemberRepository memberRepository) {
+                        MemberRepository memberRepository, AdminAuditLogService adminAuditLogService) {
         this.boardRepository = boardRepository;
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     /** 만든 순서. */
@@ -39,24 +43,30 @@ public class BoardService {
 
     @Transactional
     public BoardResponse create(String adminEmail, BoardCreateRequest request) {
-        checkAdmin(adminEmail);
+        Member admin = getAdmin(adminEmail);
         if (boardRepository.findByCode(request.code()).isPresent()) {
             throw new BusinessException(ErrorCode.DUPLICATE_BOARD);
         }
+        Board board;
         try {
-            return BoardResponse.from(boardRepository.saveAndFlush(
-                    new Board(request.code(), request.name().strip(), request.adminOnly())));
+            board = boardRepository.saveAndFlush(new Board(request.code(), request.name().strip(), request.adminOnly()));
         } catch (DataIntegrityViolationException e) { // 동시에 같은 코드로 만들어 unique 제약에 걸린 경우
             throw new BusinessException(ErrorCode.DUPLICATE_BOARD);
         }
+        adminAuditLogService.record(admin, AdminAuditAction.BOARD_CREATED, board.getCode(), board.getName());
+        return BoardResponse.from(board);
     }
 
-    /** 게시판 행을 잠가, 진행 중인 글 작성·이동이 끝난 뒤 바꾼다. */
+    /** 게시판 행을 잠가, 진행 중인 글 작성·이동이 끝난 뒤 바꾼다. 이름·관리자 전용이 실제로 바뀌었을 때만 작업 기록에 남긴다(docs/40). */
     @Transactional
     public BoardResponse update(String adminEmail, String code, BoardUpdateRequest request) {
-        checkAdmin(adminEmail);
+        Member admin = getAdmin(adminEmail);
         Board board = getBoardForUpdate(code);
-        board.update(request.name().strip(), request.adminOnly());
+        String name = request.name().strip();
+        if (!board.getName().equals(name) || board.isAdminOnly() != request.adminOnly()) {
+            board.update(name, request.adminOnly());
+            adminAuditLogService.record(admin, AdminAuditAction.BOARD_UPDATED, code, name);
+        }
         boardRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해
         return BoardResponse.from(board);
     }
@@ -67,20 +77,22 @@ public class BoardService {
      */
     @Transactional
     public void delete(String adminEmail, String code) {
-        checkAdmin(adminEmail);
+        Member admin = getAdmin(adminEmail);
         Board board = getBoardForUpdate(code);
         if (postRepository.existsByBoardId(board.getId())) {
             throw new BusinessException(ErrorCode.BOARD_NOT_EMPTY);
         }
         boardRepository.delete(board);
+        adminAuditLogService.record(admin, AdminAuditAction.BOARD_DELETED, code, board.getName());
     }
 
-    private void checkAdmin(String email) {
+    private Member getAdmin(String email) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         if (!member.isAdmin()) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
+        return member;
     }
 
     private Board getBoardForUpdate(String code) {

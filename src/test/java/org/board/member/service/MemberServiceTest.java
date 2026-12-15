@@ -1,5 +1,6 @@
 package org.board.member.service;
 
+import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @DataJpaTest
-@Import({MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
+@Import({AdminAuditLogService.class, MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
         EmailVerificationService.class, EmailVerificationRateLimiter.class,
         EmailChangeService.class, EmailChangeRateLimiter.class})
 class MemberServiceTest {

@@ -1,5 +1,6 @@
 package org.board.global.config;
 
+import org.board.audit.domain.AdminAuditAction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -190,6 +191,24 @@ class DocsConsistencyTest {
             }
         }
         assertThat(missing).as("docs/12의 보안 이벤트 목록에 없는 이벤트").isEmpty();
+    }
+
+    @Test
+    void 관리자_작업_기록의_action이_40의_남기는_작업_표와_같다() throws IOException {
+        String doc40 = Files.readString(Path.of("docs/40-admin-audit-log.md"));
+        String section = doc40.substring(doc40.indexOf("## 남기는 작업"));
+        section = section.substring(0, section.indexOf("\n## ", 1));
+        Set<String> documented = new TreeSet<>();
+        for (String line : section.lines().filter(l -> l.startsWith("| `")).toList()) {
+            Matcher m = Pattern.compile("`([A-Z_]+)`").matcher(line.split("\\|")[1]);
+            while (m.find()) {
+                documented.add(m.group(1));
+            }
+        }
+        Set<String> actions = Stream.of(AdminAuditAction.values()).map(Enum::name)
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        assertThat(documented).as("docs/40의 남기는 작업 표").isEqualTo(actions);
     }
 
     @Test
