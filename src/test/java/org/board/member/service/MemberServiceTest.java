@@ -18,8 +18,10 @@ import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.notification.domain.Notification;
+import org.board.notification.domain.NotificationSetting;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.repository.NotificationRepository;
+import org.board.notification.repository.NotificationSettingRepository;
 import org.board.post.domain.Post;
 import org.board.post.domain.Bookmark;
 import org.board.post.domain.PostLike;
@@ -86,6 +88,9 @@ class MemberServiceTest {
 
     @Autowired
     NotificationRepository notificationRepository;
+
+    @Autowired
+    NotificationSettingRepository notificationSettingRepository;
 
     @Autowired
     EntityManager entityManager;
@@ -290,6 +295,25 @@ class MemberServiceTest {
 
         assertThat(notificationRepository.count()).isEqualTo(1);
         assertThat(notificationRepository.countByRecipientIdAndReadAtIsNull(other.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void 탈퇴하면_본인의_알림_설정만_지워진다() {
+        Member leaver = memberRepository.save(new Member("leaver@test.com", encoder.encode("password1"), "떠날사람"));
+        Member other = memberRepository.save(new Member("other@test.com", encoder.encode("password1"), "남은사람"));
+        notificationSettingRepository.save(new NotificationSetting(leaver, NotificationType.COMMENT));
+        notificationSettingRepository.save(new NotificationSetting(leaver, NotificationType.MENTION));
+        notificationSettingRepository.save(new NotificationSetting(other, NotificationType.MENTION));
+        entityManager.flush();
+        entityManager.clear();
+
+        memberService.withdraw("leaver@test.com", new MemberWithdrawRequest("password1"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(notificationSettingRepository.findTypesByMemberId(leaver.getId())).isEmpty();
+        assertThat(notificationSettingRepository.findTypesByMemberId(other.getId()))
+                .containsExactly(NotificationType.MENTION);
     }
 
     @Test

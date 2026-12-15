@@ -21,6 +21,7 @@ import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.notification.repository.NotificationRepository;
+import org.board.notification.repository.NotificationSettingRepository;
 import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostDraftRepository;
 import org.board.post.repository.PostLikeRepository;
@@ -62,6 +63,7 @@ public class MemberService {
     private final PostDraftRepository postDraftRepository;
     private final CommentRepository commentRepository;
     private final CommentLikeRepository commentLikeRepository;
+    private final NotificationSettingRepository notificationSettingRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -71,7 +73,8 @@ public class MemberService {
                          EmailVerificationService emailVerificationService,
                          MemberBlockRepository memberBlockRepository,
                          EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
-                         CommentRepository commentRepository, CommentLikeRepository commentLikeRepository) {
+                         CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
+                         NotificationSettingRepository notificationSettingRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -87,6 +90,7 @@ public class MemberService {
         this.postDraftRepository = postDraftRepository;
         this.commentRepository = commentRepository;
         this.commentLikeRepository = commentLikeRepository;
+        this.notificationSettingRepository = notificationSettingRepository;
     }
 
     @Transactional
@@ -185,6 +189,7 @@ public class MemberService {
         bookmarkRepository.deleteByMemberId(member.getId());
         postDraftRepository.deleteByMemberId(member.getId()); // 임시 글(docs/35)
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
+        notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());

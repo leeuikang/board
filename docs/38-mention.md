@@ -65,7 +65,7 @@
 - **없거나 탈퇴한 회원: (가) 건너뜀.** 오류 없이 알림만 만들지 않습니다. 400은 형식 오류뿐입니다: 6개 이상(`멘션은 5명까지 할 수 있습니다.`), null·0·음수 id(`멘션할 회원 id가 올바르지 않습니다.`), 숫자가 아닌 값(요청 본문 오류). 한도는 보낸 배열의 길이로 셉니다(중복 id도 셈).
 - **수정: (가) 작성할 때만.** 수정 요청에는 `mentionIds`가 없습니다.
 - **임시 글: 범위 밖.** 임시 글에는 `mentionIds`가 없고, 게시하면 멘션 없이 글이 만들어집니다(35).
-- **같은 댓글의 댓글·답글 알림과 겹칠 때:** 그 댓글로 `COMMENT`·`REPLY` 알림을 받을 자리의 회원은 멘션에서 뺍니다. 그 알림이 차단·탈퇴 때문에 만들어지지 않은 경우에도 멘션 알림으로 대신 보내지 않습니다(같은 조건이라 어차피 받지 않음).
+- **같은 댓글의 댓글·답글 알림과 겹칠 때:** 그 댓글로 `COMMENT`·`REPLY` 알림을 받을 자리의 회원은 멘션에서 뺍니다. 그 알림이 차단·탈퇴 때문에 만들어지지 않은 경우에도 멘션 알림으로 대신 보내지 않습니다(같은 조건이라 어차피 받지 않음). (39 이후) 받을 회원이 `COMMENT`·`REPLY`를 꺼서 만들지 않은 경우에도 멘션으로 대신 보내지 않고, `MENTION`을 끈 회원은 멘션 알림을 받지 않습니다(설정 확인도 받는 회원 수와 무관하게 한 번, 39).
 - **차단:** 받을 회원이 쓴 사람을 차단했으면 만들지 않습니다. 쓴 사람이 받을 회원을 차단한 것은 막지 않습니다(30의 한쪽 방향).
 - **저장:** `V25__notification_mention.sql`로 `notification.comment_id`의 not null을 풉니다. 알림 응답의 `commentId`는 글 멘션이면 null입니다.
-- **구현:** `MentionNotifier`가 회원 조회(`findAllById`) 한 번과 차단 확인(`MemberBlockRepository.findBlockerIdsAmong`) 한 번으로 받을 회원을 고릅니다. 알림 행은 받는 회원마다 하나씩 저장(insert)되므로, "쿼리 수가 일정하다"는 저장을 뺀 조회 쿼리 기준입니다(`MentionNotificationServiceTest`).
+- **구현:** `MentionNotifier`가 회원 조회(`findAllById`) 한 번과 차단 확인(`MemberBlockRepository.findBlockerIdsAmong`) 한 번으로 받을 회원을 고릅니다. 알림 행은 받는 회원마다 하나씩 저장(insert)되므로, "쿼리 수가 일정하다"는 저장을 뺀 조회 쿼리 기준입니다(`MentionNotificationServiceTest`). (39 이후) 알림 설정 확인(`NotificationSettingRepository.findMemberIdsDisabledAmong`) 한 번이 더해집니다(39).
