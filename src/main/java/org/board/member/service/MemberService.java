@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -241,7 +242,7 @@ public class MemberService {
         target.suspend(until, request.reason().strip(), admin.getId());
         securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
         adminAuditLogService.record(admin, AdminAuditAction.MEMBER_SUSPENDED, target.getId(),
-                until == null ? "PERMANENT" : until.toString());
+                until == null ? "PERMANENT" : until.truncatedTo(ChronoUnit.SECONDS).toString());
     }
 
     @Transactional

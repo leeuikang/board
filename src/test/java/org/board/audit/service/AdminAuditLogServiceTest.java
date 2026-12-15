@@ -128,6 +128,7 @@ class AdminAuditLogServiceTest {
         assertThat(logs.get(0).detail()).isEqualTo("ADMIN");
         assertThat(logs.get(1).detail()).isNull();
         assertThat(logs.get(2).detail()).isEqualTo("PERMANENT");
+        assertThat(logs.get(3).detail()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z"); // 초 단위
         assertThat(Instant.parse(logs.get(3).detail())).isAfter(Instant.now().plusSeconds(6 * 24 * 3600));
         assertThat(logs).allSatisfy(l -> {
             assertThat(l.adminId()).isEqualTo(admin.getId());
@@ -204,9 +205,9 @@ class AdminAuditLogServiceTest {
         assertThat(logs()).extracting(AdminAuditLogResponse::action, AdminAuditLogResponse::targetType,
                         AdminAuditLogResponse::targetId, AdminAuditLogResponse::detail)
                 .containsExactly(
-                        tuple(AdminAuditAction.BOARD_DELETED, AdminAuditTargetType.BOARD, "AUDIT", "감사2"),
-                        tuple(AdminAuditAction.BOARD_UPDATED, AdminAuditTargetType.BOARD, "AUDIT", "감사2"),
-                        tuple(AdminAuditAction.BOARD_UPDATED, AdminAuditTargetType.BOARD, "AUDIT", "감사"),
+                        tuple(AdminAuditAction.BOARD_DELETED, AdminAuditTargetType.BOARD, "AUDIT", "감사2"), // 지운 게시판의 이름
+                        tuple(AdminAuditAction.BOARD_UPDATED, AdminAuditTargetType.BOARD, "AUDIT", "감사2, adminOnly=true"),
+                        tuple(AdminAuditAction.BOARD_UPDATED, AdminAuditTargetType.BOARD, "AUDIT", "감사, adminOnly=true"), // 관리자 전용만 바뀜
                         tuple(AdminAuditAction.BOARD_CREATED, AdminAuditTargetType.BOARD, "AUDIT", "감사"));
     }
 
