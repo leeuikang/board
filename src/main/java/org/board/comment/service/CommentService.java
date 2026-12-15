@@ -1,5 +1,7 @@
 package org.board.comment.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.domain.Comment;
 import org.board.comment.domain.CommentLike;
 import org.board.comment.dto.CommentCreateRequest;
@@ -21,6 +23,7 @@ import org.board.member.service.WriteRateLimiter;
 import org.board.notification.domain.Notification;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.repository.NotificationRepository;
+import org.board.notification.repository.NotificationSettingRepository;
 import org.board.notification.service.MentionNotifier;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
@@ -58,13 +61,17 @@ public class CommentService {
     private final MemberBlockRepository memberBlockRepository;
     private final CommentLikeRepository commentLikeRepository;
     private final MentionNotifier mentionNotifier;
+    private final NotificationSettingRepository notificationSettingRepository;
+    private final AdminAuditLogService adminAuditLogService;
 
     public CommentService(CommentRepository commentRepository, PostRepository postRepository,
                           CommentReportRepository commentReportRepository,
                           MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
                           WriteRateLimiter writeRateLimiter, NotificationRepository notificationRepository,
                           MemberBlockRepository memberBlockRepository,
-                          CommentLikeRepository commentLikeRepository, MentionNotifier mentionNotifier) {
+                          CommentLikeRepository commentLikeRepository, MentionNotifier mentionNotifier,
+                          NotificationSettingRepository notificationSettingRepository,
+                          AdminAuditLogService adminAuditLogService) {
         this.commentRepository = commentRepository;
         this.postRepository = postRepository;
         this.commentReportRepository = commentReportRepository;
@@ -75,6 +82,8 @@ public class CommentService {
         this.memberBlockRepository = memberBlockRepository;
         this.commentLikeRepository = commentLikeRepository;
         this.mentionNotifier = mentionNotifier;
+        this.notificationSettingRepository = notificationSettingRepository;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     @Transactional
@@ -102,18 +111,20 @@ public class CommentService {
      * 최상위 댓글은 글 작성자에게, 답글은 답한 댓글의 작성자에게 알린다(docs/22). 답글에 단 답글은 최상위 댓글에
      * 붙지만 알림은 답한 답글의 작성자가 받는다. 자기 글·댓글이거나 받는 사람이 탈퇴했으면 만들지 않는다.
      * 받는 사람이 댓글 작성자를 차단했어도 만들지 않는다(docs/30). 차단 행은 잠그지 않고 읽으므로, 차단과 정확히 겹치면
-     * 알림 하나가 생길 수 있다(허용).
+     * 알림 하나가 생길 수 있다(허용). 받는 사람이 그 종류를 껐어도 만들지 않는다(docs/39, 설정도 잠그지 않고 읽는다).
      * 글을 잠근 채 같은 트랜잭션에서 만들어 글 삭제와 겹쳐도 지워진 글의 알림이 남지 않는다.
      * 알림을 받을 자리의 회원 id를 돌려준다(만들지 않았어도). 그 회원에게는 멘션 알림을 따로 보내지 않는다(docs/38).
+     * 그 종류를 꺼서 만들지 않았어도 멘션으로 대신 보내지 않는다(docs/39).
      */
     private Long notify(Comment comment, Long repliedToId) {
         Member recipient = repliedToId == null ? comment.getPost().getMember()
                 : getComment(repliedToId).getMember(); // findParent가 이미 읽어 추가 조회는 없다
+        NotificationType type = repliedToId == null ? NotificationType.COMMENT : NotificationType.REPLY;
         if (recipient.getId().equals(comment.getMember().getId()) || recipient.isWithdrawn()
-                || memberBlockRepository.existsByBlockerIdAndBlockedId(recipient.getId(), comment.getMember().getId())) {
+                || memberBlockRepository.existsByBlockerIdAndBlockedId(recipient.getId(), comment.getMember().getId())
+                || notificationSettingRepository.existsByMemberIdAndType(recipient.getId(), type)) {
             return recipient.getId();
         }
-        NotificationType type = repliedToId == null ? NotificationType.COMMENT : NotificationType.REPLY;
         notificationRepository.save(new Notification(recipient, type, comment));
         return recipient.getId();
     }
@@ -218,6 +229,7 @@ public class CommentService {
                 throw new BusinessException(ErrorCode.FORBIDDEN);
             }
             securityEventLogger.adminDeletedComment(admin.getId(), id);
+            adminAuditLogService.record(admin, AdminAuditAction.COMMENT_DELETED, id, null);
         }
         postRepository.addCommentCount(comment.getPost().getId(), -1); // 지우든 삭제 표시하든 세지 않는다
         if (comment.getParent() == null && commentRepository.existsByParentId(id)) {

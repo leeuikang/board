@@ -1,5 +1,6 @@
 package org.board.report.service;
 
+import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
 import org.board.global.config.JpaAuditingConfig;
@@ -30,7 +31,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({ReportService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, ReportService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
 class ReportServiceTest {
 
     @Autowired

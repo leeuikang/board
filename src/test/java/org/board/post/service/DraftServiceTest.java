@@ -1,6 +1,7 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.dto.PageResponse;
@@ -33,7 +34,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 임시 저장(docs/35). 실패한 게시가 롤백되어 임시 글이 남는 것과 동시 저장은 DraftIntegrationTest가 본다. */
 @DataJpaTest(properties = "board.write-limit.post=3") // 테스트 설정은 한도를 크게 둔다. 게시가 한도를 함께 세는지 보려고 실제 값
-@Import({DraftService.class, PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class,
+@Import({AdminAuditLogService.class, DraftService.class, PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class,
         WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class, LocalValidatorFactoryBean.class})
 class DraftServiceTest {
 

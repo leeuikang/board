@@ -4,7 +4,7 @@
 
 | 기능 | 메서드 | URL | 성공 | 실패 |
 | --- | --- | --- | --- | --- |
-| 작업 기록 (관리자) 🔒 | GET | /api/admin/audit-logs?adminId=&action=&page=0&size=10 | 200 + 페이지 (최신순) | 400 모르는 `action`·페이지 값, 401, 403 관리자 아님 |
+| 작업 기록 (관리자) 🔒 | GET | /api/admin/audit-logs?adminId=&action=&page=0&size=10 | 200 + 페이지 (최신순) | 400 모르는 `action`·숫자가 아닌 `adminId`·페이지 값, 401, 403 관리자 아님 |
 
 ## 남기는 작업
 
@@ -17,7 +17,7 @@
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(24) | 글 |
 | `BOARD_CREATED`·`BOARD_UPDATED`·`BOARD_DELETED` | 게시판 만들기·수정·삭제(23) | 게시판 |
 
-- 이 표는 구현 후 이 단계 문서의 기준 목록이 됩니다. 41 등 뒤 단계가 작업을 더하면 여기만 고칩니다(00 "문서 규칙"에 줄을 더하고, 12의 보안 이벤트처럼 `DocsConsistencyTest`로 코드와 맞춤).
+- 이 표가 작업 기록의 기준 목록입니다(00 "문서 규칙"). 41 등 뒤 단계가 작업을 더하면 여기만 고치고, `DocsConsistencyTest`가 `AdminAuditAction`과 맞는지 확인합니다.
 - 관리자가 아닌 쪽의 사건(신고 자동 숨김(33), 로그인 실패 등)은 남기지 않습니다. 보안 로그에만 남습니다.
 - 12의 보안 로그는 그대로 둡니다. 보안 로그는 로그인·토큰 같은 계정 보안까지 다루는 로그 파일이고, 작업 기록은 관리자 작업을 조회하기 위한 DB 기록입니다.
 
@@ -31,7 +31,7 @@
 - **관리자 닉네임:** 조회할 때 회원 표에서 읽습니다. 그 뒤 탈퇴했으면 "탈퇴한 회원"입니다.
 - **필터:** `adminId`(숫자), `action`(위 표의 값). 둘 다 없으면 전체입니다.
 - **잠금:** 조회는 잠그지 않습니다. 기록을 넣는 쪽은 각 작업의 지금 잠금 안에서 넣고, 새로 잠그는 행은 없습니다.
-- **저장:** `admin_audit_log`(id, admin_id, action, target_type, target_id, detail, created_at, updated_at)와 `(id)`·`(admin_id, id)`·`(action, id)` 인덱스를 새 마이그레이션(V27)으로 더합니다.
+- **저장:** `admin_audit_log`(id, admin_id, action, target_type, target_id, detail, created_at, updated_at)와 `(id)`·`(admin_id, id)`·`(action, id)` 인덱스를 새 마이그레이션(V27)으로 더합니다. (구현 후) `(id)`는 PK로 대신하고, 보관 기간 정리용 `(created_at)` 인덱스를 더했습니다(아래 결정).
 
 ## 미정
 
@@ -48,9 +48,18 @@
 
 ## 완료 기준
 
-- [ ] 위 표의 작업이 실제로 바뀐 경우 기록되고, 바뀌지 않은 요청은 기록되지 않는다
-- [ ] 실패한 작업은 기록되지 않는다
-- [ ] 관리자는 최신순으로 조회하고 `adminId`·`action`으로 거를 수 있다. 관리자가 아니면 403, 모르는 `action`은 400
-- [ ] 글·댓글·게시판을 지워도 기록이 남는다
-- [ ] 작업 기록 목록이 코드의 action과 같은지 `DocsConsistencyTest`로 확인한다
-- [ ] `./gradlew test` 전체 통과
+- [x] 위 표의 작업이 실제로 바뀐 경우 기록되고, 바뀌지 않은 요청은 기록되지 않는다
+- [x] 실패한 작업은 기록되지 않는다
+- [x] 관리자는 최신순으로 조회하고 `adminId`·`action`으로 거를 수 있다. 관리자가 아니면 403, 모르는 `action`은 400
+- [x] 글·댓글·게시판을 지워도 기록이 남는다
+- [x] 작업 기록 목록이 코드의 action과 같은지 `DocsConsistencyTest`로 확인한다
+- [x] `./gradlew test` 전체 통과
+
+## 결정
+
+- **보관 기간: (나) 1년 뒤 예약 삭제(제안과 다름).** 매일 4시 45분(`board.admin-audit-log.cleanup-cron`) 남긴 지 365일(`board.admin-audit-log.retention`)이 지난 기록을 한 번의 삭제로 지웁니다. 회원·글은 잠그지 않습니다. 지울 때 쓰도록 V27에 `created_at` 인덱스를 더했습니다.
+- **게시판 작업: 남긴다.** `targetId`는 게시판 코드, `detail`은 이름(수정은 바뀐 뒤 이름, 삭제는 지운 게시판의 이름)입니다. 수정은 이름이나 관리자 전용 여부가 실제로 바뀐 경우만 남깁니다. 보안 로그에는 지금처럼 남기지 않습니다.
+- **관리자가 자기 글·댓글을 지운 것: 남기지 않는다.** 기간 필터는 범위 밖입니다.
+- **신고 기각의 숨김 해제:** 따로 action을 두지 않고 기각 기록의 `detail`에 함께 담습니다: `count=2`, 숨김을 풀었으면 `count=2, unhidden`. 보안 로그에는 지금처럼 `POST_UNHIDDEN`·`COMMENT_UNHIDDEN`이 따로 남습니다.
+- **detail:** 역할 변경은 바뀐 역할(`ADMIN`), 정지는 끝 시각(ISO-8601 UTC) 또는 `PERMANENT`, 해제·삭제·고정·해제는 없음(null)입니다. 이미 정지 중인 회원을 다시 정지하면 끝 시각·사유가 바뀌므로 매번 남깁니다.
+- **구현:** `org.board.audit` 패키지. `AdminAuditLogService.record`는 `Propagation.MANDATORY`라 작업의 트랜잭션 밖에서 부르면 예외입니다. 관리자는 FK 없는 `@ManyToOne`(`admin_id`)으로 가리켜 닉네임을 함께 읽고, 대상은 문자열 `target_id`(id 또는 게시판 코드)로 둡니다. 모르는 `action`·숫자가 아닌 `adminId`는 요청 값 형식 오류로 400(`action: 형식이 올바르지 않습니다.`)입니다. 관리자인지는 요청마다 DB의 현재 역할로 봅니다(13).

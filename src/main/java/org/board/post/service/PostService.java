@@ -1,5 +1,7 @@
 package org.board.post.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
 import org.board.global.dto.PageResponse;
@@ -49,12 +51,14 @@ public class PostService {
     private final ViewCountDeduplicator viewCountDeduplicator;
     private final PostRevisionRepository postRevisionRepository;
     private final MentionNotifier mentionNotifier;
+    private final AdminAuditLogService adminAuditLogService;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
                        ViewCountDeduplicator viewCountDeduplicator,
-                       PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier) {
+                       PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
+                       AdminAuditLogService adminAuditLogService) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -64,6 +68,7 @@ public class PostService {
         this.viewCountDeduplicator = viewCountDeduplicator;
         this.postRevisionRepository = postRevisionRepository;
         this.mentionNotifier = mentionNotifier;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     @Transactional
@@ -227,6 +232,7 @@ public class PostService {
                 throw new BusinessException(ErrorCode.FORBIDDEN);
             }
             securityEventLogger.adminDeletedPost(admin.getId(), id);
+            adminAuditLogService.record(admin, AdminAuditAction.POST_DELETED, id, null);
         }
         postRepository.delete(post);
     }
@@ -258,6 +264,7 @@ public class PostService {
         getPostForUpdate(id);
         if (postRepository.pin(id, LocalDateTime.now()) > 0) {
             securityEventLogger.postPinned(admin.getId(), id);
+            adminAuditLogService.record(admin, AdminAuditAction.POST_PINNED, id, null);
         }
     }
 
@@ -268,6 +275,7 @@ public class PostService {
         getPostForUpdate(id);
         if (postRepository.unpin(id) > 0) {
             securityEventLogger.postUnpinned(admin.getId(), id);
+            adminAuditLogService.record(admin, AdminAuditAction.POST_UNPINNED, id, null);
         }
     }
 

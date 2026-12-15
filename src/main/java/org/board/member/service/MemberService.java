@@ -1,5 +1,7 @@
 package org.board.member.service;
 
+import org.board.audit.domain.AdminAuditAction;
+import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.repository.CommentLikeRepository;
 import org.board.comment.repository.CommentRepository;
 import org.board.global.dto.PageResponse;
@@ -21,6 +23,7 @@ import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
 import org.board.notification.repository.NotificationRepository;
+import org.board.notification.repository.NotificationSettingRepository;
 import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostDraftRepository;
 import org.board.post.repository.PostLikeRepository;
@@ -62,6 +65,8 @@ public class MemberService {
     private final PostDraftRepository postDraftRepository;
     private final CommentRepository commentRepository;
     private final CommentLikeRepository commentLikeRepository;
+    private final NotificationSettingRepository notificationSettingRepository;
+    private final AdminAuditLogService adminAuditLogService;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -71,7 +76,9 @@ public class MemberService {
                          EmailVerificationService emailVerificationService,
                          MemberBlockRepository memberBlockRepository,
                          EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
-                         CommentRepository commentRepository, CommentLikeRepository commentLikeRepository) {
+                         CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
+                         NotificationSettingRepository notificationSettingRepository,
+                         AdminAuditLogService adminAuditLogService) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -87,6 +94,8 @@ public class MemberService {
         this.postDraftRepository = postDraftRepository;
         this.commentRepository = commentRepository;
         this.commentLikeRepository = commentLikeRepository;
+        this.notificationSettingRepository = notificationSettingRepository;
+        this.adminAuditLogService = adminAuditLogService;
     }
 
     @Transactional
@@ -185,6 +194,7 @@ public class MemberService {
         bookmarkRepository.deleteByMemberId(member.getId());
         postDraftRepository.deleteByMemberId(member.getId()); // 임시 글(docs/35)
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
+        notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
@@ -216,6 +226,7 @@ public class MemberService {
         }
         target.changeRole(request.role());
         securityEventLogger.roleChanged(admin.getId(), target.getId(), request.role());
+        adminAuditLogService.record(admin, AdminAuditAction.ROLE_CHANGED, target.getId(), request.role().name());
     }
 
     /** 관리자가 회원을 정지한다(docs/21). 관리자는 정지할 수 없다. 이미 정지 중이면 끝 시각과 사유를 새 값으로 바꾼다. */
@@ -229,6 +240,8 @@ public class MemberService {
         Instant until = request.days() == null ? null : Instant.now().plus(Duration.ofDays(request.days()));
         target.suspend(until, request.reason().strip(), admin.getId());
         securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
+        adminAuditLogService.record(admin, AdminAuditAction.MEMBER_SUSPENDED, target.getId(),
+                until == null ? "PERMANENT" : until.toString());
     }
 
     @Transactional
@@ -240,6 +253,7 @@ public class MemberService {
         }
         target.unsuspend();
         securityEventLogger.memberUnsuspended(admin.getId(), target.getId());
+        adminAuditLogService.record(admin, AdminAuditAction.MEMBER_UNSUSPENDED, target.getId(), null);
     }
 
     /**

@@ -1,5 +1,6 @@
 package org.board.board.service;
 
+import org.board.audit.service.AdminAuditLogService;
 import org.board.board.dto.BoardCreateRequest;
 import org.board.board.dto.BoardResponse;
 import org.board.board.dto.BoardUpdateRequest;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 게시판 목록과 관리자의 게시판 관리(docs/23). 처음 게시판은 마이그레이션(V13)이 넣는다. */
 @DataJpaTest
-@Import({BoardService.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, BoardService.class, JpaAuditingConfig.class})
 class BoardServiceTest {
 
     static final String ADMIN = "admin@test.com";
