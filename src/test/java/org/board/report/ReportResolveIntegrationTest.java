@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -184,6 +185,66 @@ class ReportResolveIntegrationTest {
                                 {"board": "FREE", "title": "제목", "content": "본문"}
                                 """))
                 .andExpect(status().isForbidden());
+    }
+
+    private void suspendByAdminApi(MockHttpSession admin, String email, Integer days) throws Exception {
+        String daysJson = days == null ? "" : "\"days\": " + days + ", ";
+        mockMvc.perform(put("/api/admin/members/suspension").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"" + email + "\", " + daysJson + "\"reason\": \"기존 사유\"}"))
+                .andExpect(status().isNoContent());
+    }
+
+    private String suspensionOf(long memberId) {
+        return jdbcTemplate.queryForObject(
+                "select coalesce(cast(suspended_until as varchar), 'PERMANENT') || ' ' || suspension_reason"
+                        + " from member where id = ?", String.class, memberId);
+    }
+
+    @Test
+    void 이미_같거나_더_긴_정지_중이면_줄이지_않고_더_짧으면_새_기간으로_바꾼다() throws Exception {
+        MockHttpSession permanent = signUpAndLogin("permanent@resolve-keep.com");
+        MockHttpSession longer = signUpAndLogin("longer@resolve-keep.com");
+        MockHttpSession shorter = signUpAndLogin("shorter@resolve-keep.com");
+        MockHttpSession reporter = signUpAndLogin("reporter@resolve-keep.com");
+        MockHttpSession admin = admin("admin@resolve-keep.com");
+        long permanentPost = createPost(permanent);
+        long longerPost = createPost(longer);
+        long shorterPost = createPost(shorter);
+        reportPost(reporter, permanentPost);
+        reportPost(reporter, longerPost);
+        reportPost(reporter, shorterPost);
+        suspendByAdminApi(admin, "permanent@resolve-keep.com", null);
+        suspendByAdminApi(admin, "longer@resolve-keep.com", 30);
+        suspendByAdminApi(admin, "shorter@resolve-keep.com", 3);
+        long permanentId = memberId("permanent@resolve-keep.com");
+        long longerId = memberId("longer@resolve-keep.com");
+        long shorterId = memberId("shorter@resolve-keep.com");
+        String longerBefore = suspensionOf(longerId);
+        String body = """
+                {"suspendDays": 7, "reason": "새 사유"}
+                """;
+
+        resolvePost(admin, permanentPost, body).andExpect(status().isNoContent());
+        resolvePost(admin, longerPost, body).andExpect(status().isNoContent());
+        resolvePost(admin, shorterPost, body).andExpect(status().isNoContent());
+
+        // 글은 모두 지워진다
+        mockMvc.perform(get("/api/posts/" + permanentPost)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/posts/" + longerPost)).andExpect(status().isNotFound());
+        // 영구·더 긴 정지는 끝 시각과 사유가 그대로이고, 정지 기록(MEMBER_SUSPENDED)도 새로 남지 않는다
+        assertThat(suspensionOf(permanentId)).isEqualTo("PERMANENT 기존 사유");
+        assertThat(suspensionOf(longerId)).isEqualTo(longerBefore);
+        assertThat(auditLogs(permanentId, "MEMBER")).containsExactly("MEMBER_SUSPENDED PERMANENT");
+        assertThat(auditLogs(longerId, "MEMBER")).hasSize(1);
+        assertThat(auditLogs(permanentPost, "POST")).containsExactly("POST_REPORTS_RESOLVED count=1, kept=PERMANENT");
+        assertThat(auditLogs(longerPost, "POST")).singleElement().asString()
+                .matches("POST_REPORTS_RESOLVED count=1, kept=\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ");
+        // 더 짧은 정지는 새 기간·사유로 바꾼다
+        assertThat(suspensionOf(shorterId)).endsWith(" 새 사유");
+        assertThat(auditLogs(shorterId, "MEMBER")).hasSize(2);
+        assertThat(auditLogs(shorterPost, "POST")).singleElement().asString()
+                .startsWith("POST_REPORTS_RESOLVED count=1, until=");
     }
 
     @Test

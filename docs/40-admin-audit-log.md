@@ -14,7 +14,7 @@
 | `MEMBER_SUSPENDED`·`MEMBER_UNSUSPENDED` | 정지·해제(21) | 회원 |
 | `POST_DELETED`·`COMMENT_DELETED` | 남의 글·댓글 삭제(13) | 글·댓글 |
 | `POST_REPORTS_DISMISSED`·`COMMENT_REPORTS_DISMISSED` | 신고 기각(13·17) | 글·댓글 |
-| `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED` | 신고 승인(41). detail `count=승인한 신고 수`, 작성자를 정지했으면 `, until=초 단위 끝 시각`(정지는 `MEMBER_SUSPENDED`로도 남김) | 글·댓글 |
+| `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED` | 신고 승인(41). detail `count=승인한 신고 수`, 작성자를 정지했으면 `, until=초 단위 끝 시각`(정지는 `MEMBER_SUSPENDED`로도 남김), 이미 같거나 더 긴 정지 중이라 그대로 두었으면 `, kept=기존 끝 시각 또는 PERMANENT` | 글·댓글 |
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(24) | 글 |
 | `BOARD_CREATED`·`BOARD_UPDATED`·`BOARD_DELETED` | 게시판 만들기·수정·삭제(23) | 게시판 |
 

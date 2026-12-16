@@ -13,12 +13,14 @@ import org.board.member.service.MemberService;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.board.post.service.PostService;
 import org.board.report.dto.ReportResolveRequest;
 import org.board.report.repository.CommentReportRepository;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -35,6 +37,7 @@ public class ReportResolveService {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
+    private final PostService postService;
     private final CommentService commentService;
     private final MemberService memberService;
     private final SecurityEventLogger securityEventLogger;
@@ -43,13 +46,14 @@ public class ReportResolveService {
     public ReportResolveService(PostReportRepository postReportRepository,
                                 CommentReportRepository commentReportRepository, PostRepository postRepository,
                                 CommentRepository commentRepository, MemberRepository memberRepository,
-                                CommentService commentService, MemberService memberService,
+                                PostService postService, CommentService commentService, MemberService memberService,
                                 SecurityEventLogger securityEventLogger, AdminAuditLogService adminAuditLogService) {
         this.postReportRepository = postReportRepository;
         this.commentReportRepository = commentReportRepository;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.memberRepository = memberRepository;
+        this.postService = postService;
         this.commentService = commentService;
         this.memberService = memberService;
         this.securityEventLogger = securityEventLogger;
@@ -73,10 +77,10 @@ public class ReportResolveService {
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
-        Instant until = suspendAuthor(admin, author, request);
-        postRepository.delete(post); // 신고 행도 FK의 ON DELETE CASCADE로 함께 지워진다
+        String suspension = suspendAuthor(admin, author, request);
+        postService.remove(post); // 관리자 삭제와 같다. 신고 행도 FK의 ON DELETE CASCADE로 함께 지워진다
         securityEventLogger.reportsResolved(admin.getId(), postId, count);
-        adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_RESOLVED, postId, resolvedDetail(count, until));
+        adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_RESOLVED, postId, "count=" + count + suspension);
     }
 
     @Transactional
@@ -102,11 +106,11 @@ public class ReportResolveService {
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
-        Instant until = suspendAuthor(admin, author, request);
+        String suspension = suspendAuthor(admin, author, request);
         commentService.remove(comment); // 관리자 삭제와 같다: 답글이 있으면 삭제 표시하고 신고는 처리됨(docs/15·17)
         securityEventLogger.commentReportsResolved(admin.getId(), commentId, count);
         adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_RESOLVED, commentId,
-                resolvedDetail(count, until));
+                "count=" + count + suspension);
     }
 
     /** suspendDays와 reason은 함께 보낸다. 관리자 확인 뒤에 본다(docs/41의 검증 순서). */
@@ -120,17 +124,24 @@ public class ReportResolveService {
         }
     }
 
-    /** 정지하지 않거나 탈퇴한 작성자면 건너뛰고 null. 관리자 작성자는 403(docs/21). */
-    private Instant suspendAuthor(Member admin, Member author, ReportResolveRequest request) {
-        if (author == null || author.isWithdrawn()) {
-            return null;
+    /**
+     * suspendDays가 있으면 작성자를 정지하고, 작업 기록(docs/40) detail의 count 뒤에 붙일 값을 돌려준다.
+     * 정지하지 않거나 탈퇴한 작성자는 건너뛰고 빈 문자열, 정지했으면 {@code , until=끝 시각}.
+     * 이미 같거나 더 긴 정지(영구 포함) 중이면 줄이지 않고 그대로 두며 {@code , kept=기존 끝 시각 또는 PERMANENT}.
+     * 관리자 작성자는 403(docs/21). author는 suspendDays가 있을 때 잠근 작성자다.
+     */
+    private String suspendAuthor(Member admin, Member author, ReportResolveRequest request) {
+        if (request.suspendDays() == null || author.isWithdrawn()) {
+            return "";
         }
-        return memberService.applySuspension(admin, author, request.suspendDays(), request.reason());
-    }
-
-    /** 작업 기록(docs/40)의 detail: 승인한 신고 수, 정지했으면 초 단위 끝 시각. */
-    private static String resolvedDetail(long count, Instant until) {
-        return "count=" + count + (until == null ? "" : ", until=" + until.truncatedTo(ChronoUnit.SECONDS));
+        if (author.isSuspended()) {
+            Instant current = author.getSuspendedUntil();
+            if (current == null || !current.isBefore(Instant.now().plus(Duration.ofDays(request.suspendDays())))) {
+                return ", kept=" + (current == null ? "PERMANENT" : current.truncatedTo(ChronoUnit.SECONDS));
+            }
+        }
+        Instant until = memberService.applySuspension(admin, author, request.suspendDays(), request.reason());
+        return ", until=" + until.truncatedTo(ChronoUnit.SECONDS);
     }
 
     /** 세션·토큰의 권한이 아니라 DB의 현재 역할로 확인한다(docs/13). */

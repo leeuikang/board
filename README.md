@@ -118,7 +118,7 @@ Spring Boot 게시판 프로젝트.
 | 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 (신고로 숨긴 글을 다시 보이게 함) |
 | 댓글 신고 목록 (관리자) 🔒 | GET | /api/admin/reports/comments?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 댓글 단위로, 최근 신고 순, 신고로 숨겨졌는지 `hidden`) |
 | 댓글 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/dismiss | 204 (신고로 숨긴 댓글을 다시 보이게 함) |
-| 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/resolve | 204 (글을 지움, 본문 `{"suspendDays": 7, "reason": "..."}`를 보내면 작성자도 정지, 둘 다 빼면(`{}`) 삭제만. 한쪽만 보내면 400, 처리되지 않은 신고가 없으면 409, 관리자 작성자를 정지하려 하면 403, 탈퇴한 작성자는 정지를 건너뜀, 41) |
+| 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/resolve | 204 (글을 지움, 본문 `{"suspendDays": 7, "reason": "..."}`를 보내면 작성자도 정지, 둘 다 빼면(`{}`) 삭제만. 한쪽만 보내면 400, 처리되지 않은 신고가 없으면 409, 관리자 작성자를 정지하려 하면 403, 탈퇴한 작성자는 정지를 건너뜀, 이미 같거나 더 긴 정지(영구 포함) 중이면 그대로 둠, 41) |
 | 댓글 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/resolve | 204 (글 신고 승인과 같음. 답글이 있으면 삭제 표시, 삭제 표시된 댓글은 404) |
 | 역할 변경 (관리자) 🔒 | PUT | /api/admin/members/role | 204 (본문 `{"email": "...", "role": "ADMIN"}`, 관리자는 강등할 수 없어 403, 정지된 회원은 관리자로 바꿀 수 없어 403) |
 | 회원 정지 (관리자) 🔒 | PUT | /api/admin/members/suspension | 204 (본문 `{"email": "...", "days": 7, "reason": "..."}`, `days`를 빼면 영구 정지, 관리자 대상은 403) |
