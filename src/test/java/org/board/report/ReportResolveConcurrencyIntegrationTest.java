@@ -120,7 +120,7 @@ class ReportResolveConcurrencyIntegrationTest {
 
                 int resolvedPost = resolvePost.get(15, TimeUnit.SECONDS);
                 int dismissedPost = dismissPost.get(15, TimeUnit.SECONDS);
-                if (resolvedPost == 204) {
+                if (resolvedPost == 200) {
                     assertThat(dismissedPost).as("round %d post dismiss", round).isEqualTo(404);
                     assertThat(count("select count(*) from post where id = ?", postId)).isZero();
                 } else {
@@ -134,7 +134,7 @@ class ReportResolveConcurrencyIntegrationTest {
 
                 int resolvedComment = resolveComment.get(15, TimeUnit.SECONDS);
                 int dismissedComment = dismissComment.get(15, TimeUnit.SECONDS);
-                if (resolvedComment == 204) {
+                if (resolvedComment == 200) {
                     assertThat(dismissedComment).as("round %d comment dismiss", round).isEqualTo(404);
                     assertThat(count("select count(*) from comment where id = ?", commentId)).isZero();
                 } else {
@@ -149,5 +149,43 @@ class ReportResolveConcurrencyIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    /**
+     * 위 경합 테스트는 어느 쪽이 먼저 잠금을 얻을지 정할 수 없어, 한 순서만 나와도 통과한다.
+     * 그래서 두 순서의 결과(늦게 온 쪽이 404 또는 409)는 여기서 차례로 보내 하나씩 확인한다.
+     */
+    @Test
+    void 승인과_기각의_두_순서_모두_늦게_온_쪽만_실패한다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@resolve-order.com");
+        MockHttpSession reporter = signUpAndLogin("reporter@resolve-order.com");
+        MockHttpSession admin = signUpAndLogin("admin@resolve-order.com");
+        jdbcTemplate.update("update member set role = 'ADMIN' where email = 'admin@resolve-order.com'");
+        long resolvedFirst = create(writer, "/api/posts", """
+                {"board": "FREE", "title": "제목", "content": "본문"}
+                """);
+        long dismissedFirst = create(writer, "/api/posts", """
+                {"board": "FREE", "title": "제목", "content": "본문"}
+                """);
+        long commentResolvedFirst = create(writer, "/api/posts/" + dismissedFirst + "/comments", "{\"content\": \"댓글\"}");
+        long commentDismissedFirst = create(writer, "/api/posts/" + dismissedFirst + "/comments", "{\"content\": \"댓글\"}");
+        report(reporter, "/api/posts/" + resolvedFirst + "/reports");
+        report(reporter, "/api/posts/" + dismissedFirst + "/reports");
+        report(reporter, "/api/comments/" + commentResolvedFirst + "/reports");
+        report(reporter, "/api/comments/" + commentDismissedFirst + "/reports");
+
+        // 승인이 먼저: 대상이 지워져 늦은 기각은 404(docs/01)
+        assertThat(send(admin, "/api/admin/reports/posts/" + resolvedFirst + "/resolve", "{}")).isEqualTo(200);
+        assertThat(send(admin, "/api/admin/reports/posts/" + resolvedFirst + "/dismiss", null)).isEqualTo(404);
+        assertThat(send(admin, "/api/admin/reports/comments/" + commentResolvedFirst + "/resolve", "{}")).isEqualTo(200);
+        assertThat(send(admin, "/api/admin/reports/comments/" + commentResolvedFirst + "/dismiss", null)).isEqualTo(404);
+
+        // 기각이 먼저: 대상은 남지만 처리되지 않은 신고가 없어 늦은 승인은 409(docs/41)
+        assertThat(send(admin, "/api/admin/reports/comments/" + commentDismissedFirst + "/dismiss", null)).isEqualTo(204);
+        assertThat(send(admin, "/api/admin/reports/comments/" + commentDismissedFirst + "/resolve", "{}")).isEqualTo(409);
+        assertThat(send(admin, "/api/admin/reports/posts/" + dismissedFirst + "/dismiss", null)).isEqualTo(204);
+        assertThat(send(admin, "/api/admin/reports/posts/" + dismissedFirst + "/resolve", "{}")).isEqualTo(409);
+        assertThat(count("select count(*) from post where id = ?", dismissedFirst)).isOne();
+        assertThat(count("select count(*) from comment where id = ?", commentDismissedFirst)).isOne();
     }
 }

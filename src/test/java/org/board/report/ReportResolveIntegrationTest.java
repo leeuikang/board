@@ -136,7 +136,10 @@ class ReportResolveIntegrationTest {
         reportPost(reporter, postId);
         reportPost(reporter2, postId);
 
-        resolvePost(admin, postId, "{}").andExpect(status().isNoContent());
+        resolvePost(admin, postId, "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCount").value(2))
+                .andExpect(jsonPath("$.suspension").value("NONE"))
+                .andExpect(jsonPath("$.suspendedUntil").doesNotExist());
 
         mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/admin/reports").session(admin).param("size", "100"))
@@ -162,7 +165,10 @@ class ReportResolveIntegrationTest {
 
         resolvePost(admin, postId, """
                 {"suspendDays": 7, "reason": " 광고 도배 "}
-                """).andExpect(status().isNoContent());
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCount").value(1))
+                .andExpect(jsonPath("$.suspension").value("APPLIED"))
+                .andExpect(jsonPath("$.suspendedUntil").isString());
 
         assertThat(isSuspended(writerId)).isTrue();
         String until = mockMvc.perform(get("/api/members/me").session(writer))
@@ -225,9 +231,14 @@ class ReportResolveIntegrationTest {
                 {"suspendDays": 7, "reason": "새 사유"}
                 """;
 
-        resolvePost(admin, permanentPost, body).andExpect(status().isNoContent());
-        resolvePost(admin, longerPost, body).andExpect(status().isNoContent());
-        resolvePost(admin, shorterPost, body).andExpect(status().isNoContent());
+        resolvePost(admin, permanentPost, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspension").value("KEPT"))
+                .andExpect(jsonPath("$.suspendedUntil").doesNotExist());
+        resolvePost(admin, longerPost, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspension").value("KEPT"))
+                .andExpect(jsonPath("$.suspendedUntil").isString());
+        resolvePost(admin, shorterPost, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspension").value("APPLIED"));
 
         // 글은 모두 지워진다
         mockMvc.perform(get("/api/posts/" + permanentPost)).andExpect(status().isNotFound());
@@ -272,8 +283,8 @@ class ReportResolveIntegrationTest {
         assertThat(auditLogs(commentId, "COMMENT")).isEmpty();
 
         // 정지 없이는 관리자의 글·댓글도 지울 수 있다
-        resolveComment(admin, commentId, "{}").andExpect(status().isNoContent());
-        resolvePost(admin, postId, "{}").andExpect(status().isNoContent());
+        resolveComment(admin, commentId, "{}").andExpect(status().isOk());
+        resolvePost(admin, postId, "{}").andExpect(status().isOk());
         mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
     }
 
@@ -313,7 +324,9 @@ class ReportResolveIntegrationTest {
 
         resolvePost(admin, postId, """
                 {"suspendDays": 7, "reason": "사유"}
-                """).andExpect(status().isNoContent());
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suspension").value("SKIPPED_WITHDRAWN"))
+                .andExpect(jsonPath("$.suspendedUntil").doesNotExist());
 
         mockMvc.perform(get("/api/posts/" + postId)).andExpect(status().isNotFound());
         assertThat(isSuspended(writerId)).isFalse();
@@ -360,8 +373,10 @@ class ReportResolveIntegrationTest {
 
         resolveComment(admin, parent, """
                 {"suspendDays": 3, "reason": "욕설"}
-                """).andExpect(status().isNoContent());
-        resolveComment(admin, single, "{}").andExpect(status().isNoContent());
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCount").value(1))
+                .andExpect(jsonPath("$.suspension").value("APPLIED"));
+        resolveComment(admin, single, "{}").andExpect(status().isOk());
 
         assertThat(jdbcTemplate.queryForObject("select deleted_at is not null from comment where id = ?",
                 Boolean.class, parent)).isTrue();
