@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.post.dto.MemberPostsResponse;
 import org.board.post.service.PostService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +32,7 @@ public class MemberPostController {
     @Operation(summary = "회원 글 목록 (최신순, 공지 포함)",
             description = "id는 글·댓글 응답의 authorId. 없는 회원·탈퇴한 회원은 404.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.MEMBER_NOT_FOUND, ErrorCode.MEMBER_WITHDRAWN})
     @GetMapping("/{id}/posts")
     public MemberPostsResponse findByMember(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null(docs/30)

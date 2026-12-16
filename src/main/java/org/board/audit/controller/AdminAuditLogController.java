@@ -7,7 +7,9 @@ import jakarta.validation.constraints.Min;
 import org.board.audit.domain.AdminAuditAction;
 import org.board.audit.dto.AdminAuditLogResponse;
 import org.board.audit.service.AdminAuditLogService;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,6 +28,7 @@ public class AdminAuditLogController {
     }
 
     @Operation(summary = "작업 기록 (최신순)")
+    @ApiErrors({ErrorCode.FORBIDDEN})
     @GetMapping("/api/admin/audit-logs")
     public PageResponse<AdminAuditLogResponse> findAll(
             Principal principal,

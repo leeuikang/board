@@ -4,7 +4,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.board.notification.dto.NotificationResponse;
 import org.board.notification.dto.UnreadCountResponse;
 import org.board.notification.service.NotificationService;
@@ -47,6 +49,7 @@ public class NotificationController {
     }
 
     @Operation(summary = "알림 읽음")
+    @ApiErrors({ErrorCode.NOTIFICATION_NOT_FOUND})
     @PostMapping("/api/notifications/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void read(Principal principal, @PathVariable Long id) {

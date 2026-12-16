@@ -4,7 +4,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.board.member.dto.BlockedMemberResponse;
 import org.board.member.service.MemberBlockService;
 import org.springframework.http.HttpStatus;
@@ -34,6 +36,8 @@ public class MemberBlockController {
     @Operation(summary = "회원 차단 (이미 차단했어도 204)",
             description = "id는 글·댓글 응답의 authorId. 로그인한 내 목록에서 그 회원의 글이 빠지고 댓글은 가려지며, "
                     + "그 회원의 댓글·답글로 알림이 생기지 않는다. 상대에게 알리지 않는다. 최대 1,000명.")
+    @ApiErrors({ErrorCode.CANNOT_BLOCK_SELF, ErrorCode.MEMBER_NOT_FOUND, ErrorCode.MEMBER_WITHDRAWN,
+            ErrorCode.BLOCK_LIMIT_EXCEEDED})
     @PostMapping("/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void block(Principal principal, @PathVariable Long id) {
@@ -41,6 +45,7 @@ public class MemberBlockController {
     }
 
     @Operation(summary = "차단 해제 (차단하지 않았어도 204)")
+    @ApiErrors({ErrorCode.MEMBER_NOT_FOUND, ErrorCode.MEMBER_WITHDRAWN})
     @DeleteMapping("/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unblock(Principal principal, @PathVariable Long id) {

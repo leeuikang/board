@@ -58,7 +58,7 @@ Spring Boot 게시판 프로젝트.
 
 🔒 표시는 로그인이 필요한 요청입니다. 로그인하지 않고 요청하면 401을 돌려줍니다.
 
-요청 본문·응답 필드는 로컬 실행 중 [Swagger UI](http://localhost:8080/swagger-ui.html)(`/swagger-ui.html`, OpenAPI JSON은 `/v3/api-docs`)에서 보고 직접 호출해 볼 수 있습니다. 로그인 없이 열리고, 운영(`prod` 프로필)에서는 꺼져 있습니다(19). 아래 표는 한눈에 보는 요약입니다.
+요청 본문·응답 필드·API별 오류 응답(상태 코드별 메시지 예시)은 로컬 실행 중 [Swagger UI](http://localhost:8080/swagger-ui.html)(`/swagger-ui.html`, OpenAPI JSON은 `/v3/api-docs`)에서 보고 직접 호출해 볼 수 있습니다. 로그인 없이 열리고, 운영(`prod` 프로필)에서는 꺼져 있습니다(19). 아래 표는 한눈에 보는 요약입니다.
 
 | 기능 | 메서드 | 경로 | 성공 응답 |
 | --- | --- | --- | --- |

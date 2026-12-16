@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.member.dto.EmailChangeRequest;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.MemberSignUpRequest;
@@ -45,6 +47,7 @@ public class MemberController {
 
     @Operation(summary = "회원 가입")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.PASSWORD_TOO_LONG, ErrorCode.SIGN_UP_SUSPENDED, ErrorCode.DUPLICATE_EMAIL})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse signUp(@Valid @RequestBody MemberSignUpRequest request) {
@@ -58,6 +61,7 @@ public class MemberController {
     }
 
     @Operation(summary = "닉네임 수정")
+    @ApiErrors({ErrorCode.MEMBER_SUSPENDED})
     @PatchMapping("/me")
     public MemberResponse updateMe(Principal principal, @Valid @RequestBody MemberUpdateRequest request) {
         return memberService.updateNickname(principal.getName(), request);
@@ -65,6 +69,7 @@ public class MemberController {
 
     /** 이미 인증했으면 메일 없이 204다(docs/29). */
     @Operation(summary = "인증 메일 다시 받기")
+    @ApiErrors({ErrorCode.EMAIL_VERIFICATION_RATE_LIMITED})
     @PostMapping("/me/email-verification")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resendEmailVerification(Principal principal) {
@@ -73,6 +78,9 @@ public class MemberController {
 
     /** 새 이메일로 확인 링크를 보낸다. 이메일은 링크로 확인할 때 바뀐다(docs/32). */
     @Operation(summary = "이메일 변경 요청 (본문에 새 이메일과 비밀번호)")
+    @ApiErrors({ErrorCode.SAME_EMAIL, ErrorCode.WRONG_PASSWORD, ErrorCode.MEMBER_SUSPENDED,
+            ErrorCode.EMAIL_CHANGE_SUSPENDED, ErrorCode.DUPLICATE_EMAIL, ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED,
+            ErrorCode.EMAIL_CHANGE_RATE_LIMITED})
     @PostMapping("/me/email-change")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void requestEmailChange(Principal principal, @Valid @RequestBody EmailChangeRequest request) {
@@ -81,6 +89,7 @@ public class MemberController {
 
     /** 바꾼 뒤에는 로그인 상태를 끊는다(세션 모드는 세션 무효화, JWT 모드는 서버에 지울 상태가 없다). */
     @Operation(summary = "비밀번호 변경")
+    @ApiErrors({ErrorCode.NEW_PASSWORD_TOO_LONG, ErrorCode.WRONG_PASSWORD, ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED})
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Authentication authentication, @Valid @RequestBody PasswordChangeRequest request,
@@ -90,6 +99,7 @@ public class MemberController {
     }
 
     @Operation(summary = "탈퇴 (본문에 비밀번호)")
+    @ApiErrors({ErrorCode.WRONG_PASSWORD, ErrorCode.ADMIN_CANNOT_WITHDRAW, ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED})
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void withdraw(Authentication authentication, @Valid @RequestBody MemberWithdrawRequest request,

@@ -3,6 +3,8 @@ package org.board.report.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.report.dto.ReportCreateRequest;
 import org.board.report.service.ReportService;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,8 @@ public class ReportController {
     }
 
     @Operation(summary = "글 신고")
+    @ApiErrors({ErrorCode.REPORT_DETAIL_REQUIRED, ErrorCode.CANNOT_REPORT_OWN_POST, ErrorCode.MEMBER_SUSPENDED,
+            ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.POST_NOT_FOUND, ErrorCode.ALREADY_REPORTED})
     @PostMapping("/api/posts/{postId}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void report(Principal principal, @PathVariable Long postId,
@@ -33,6 +37,8 @@ public class ReportController {
     }
 
     @Operation(summary = "댓글 신고")
+    @ApiErrors({ErrorCode.REPORT_DETAIL_REQUIRED, ErrorCode.CANNOT_REPORT_OWN_COMMENT, ErrorCode.MEMBER_SUSPENDED,
+            ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.COMMENT_NOT_FOUND, ErrorCode.ALREADY_REPORTED_COMMENT})
     @PostMapping("/api/comments/{commentId}/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reportComment(Principal principal, @PathVariable Long commentId,

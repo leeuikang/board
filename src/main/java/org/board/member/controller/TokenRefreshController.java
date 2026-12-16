@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
+import org.board.global.config.ApiErrors;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.dto.TokenRefreshResponse;
@@ -37,6 +38,7 @@ public class TokenRefreshController {
     /** 실패하면 쓸 수 없는 쿠키를 지워, 클라이언트가 같은 쿠키로 계속 재시도하지 않게 한다. */
     @Operation(summary = "토큰 재발급 (JWT 모드, 리프레시 토큰 쿠키)")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.UNAUTHORIZED})
     @PostMapping("/refresh")
     public TokenRefreshResponse refresh(
             @CookieValue(name = RefreshTokenCookies.NAME, required = false) String refreshToken,
