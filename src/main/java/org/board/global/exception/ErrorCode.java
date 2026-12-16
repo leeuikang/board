@@ -19,6 +19,8 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
     MEMBER_WITHDRAWN(HttpStatus.NOT_FOUND, "탈퇴한 회원입니다."),
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
+    SUSPEND_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "reason: 정지하려면 사유가 필요합니다."),
+    SUSPEND_DAYS_REQUIRED(HttpStatus.BAD_REQUEST, "suspendDays: 사유를 보내려면 정지 기간이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "period: day, week, month 중 하나여야 합니다."),
     INVALID_NOTIFICATION_SETTING(HttpStatus.BAD_REQUEST, "알림 종류는 COMMENT, REPLY, MENTION 중 하나이고 값은 true 또는 false여야 합니다."),
@@ -55,7 +57,8 @@ public enum ErrorCode {
     DRAFT_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "임시 저장은 20개까지 할 수 있습니다."),
     BOARD_NOT_EMPTY(HttpStatus.CONFLICT, "글이 있는 게시판은 삭제할 수 없습니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
-    ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다.");
+    ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다."),
+    NO_PENDING_REPORTS(HttpStatus.CONFLICT, "처리되지 않은 신고가 없습니다.");
 
     private final HttpStatus status;
     private final String message;

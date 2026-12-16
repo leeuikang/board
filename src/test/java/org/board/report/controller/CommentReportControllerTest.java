@@ -8,6 +8,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.report.domain.ReportReason;
 import org.board.report.dto.ReportCreateRequest;
 import org.board.report.dto.ReportedCommentResponse;
+import org.board.report.service.ReportResolveService;
 import org.board.report.service.ReportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,9 @@ class CommentReportControllerTest {
 
     @MockitoBean
     ReportService reportService;
+
+    @MockitoBean
+    ReportResolveService reportResolveService; // AdminReportController가 함께 쓴다(docs/41)
 
     private int report(String body) throws Exception {
         return mockMvc.perform(post("/api/comments/1/reports")

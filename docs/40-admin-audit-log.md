@@ -14,6 +14,7 @@
 | `MEMBER_SUSPENDED`·`MEMBER_UNSUSPENDED` | 정지·해제(21) | 회원 |
 | `POST_DELETED`·`COMMENT_DELETED` | 남의 글·댓글 삭제(13) | 글·댓글 |
 | `POST_REPORTS_DISMISSED`·`COMMENT_REPORTS_DISMISSED` | 신고 기각(13·17) | 글·댓글 |
+| `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED` | 신고 승인(41). detail `count=승인한 신고 수`, 작성자를 정지했으면 `, until=초 단위 끝 시각`(정지는 `MEMBER_SUSPENDED`로도 남김), 이미 같거나 더 긴 정지 중이라 그대로 두었으면 `, kept=기존 끝 시각 또는 PERMANENT` | 글·댓글 |
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(24) | 글 |
 | `BOARD_CREATED`·`BOARD_UPDATED`·`BOARD_DELETED` | 게시판 만들기·수정·삭제(23) | 게시판 |
 
@@ -59,7 +60,7 @@
 
 - **보관 기간: (나) 1년 뒤 예약 삭제(제안과 다름).** 매일 4시 45분(`board.admin-audit-log.cleanup-cron`) 남긴 지 365일(`board.admin-audit-log.retention`)이 지난 기록을 한 번의 삭제로 지웁니다. 회원·글은 잠그지 않습니다. 지울 때 쓰도록 V27에 `created_at` 인덱스를 더했습니다.
 - **게시판 작업: 남긴다.** `targetId`는 게시판 코드, `detail`은 만들기·삭제는 이름, 수정은 바뀐 뒤 이름과 관리자 전용 여부(`이벤트, adminOnly=true`)입니다. 관리자 전용만 바꿔도 무엇이 바뀌었는지 보이도록 둘 다 남깁니다. 수정은 이름이나 관리자 전용 여부가 실제로 바뀐 경우만 남깁니다. 보안 로그에는 지금처럼 남기지 않습니다.
-- **관리자가 자기 글·댓글을 지운 것: 남기지 않는다.** 기간 필터는 범위 밖입니다.
+- **관리자가 자기 글·댓글을 지운 것: 남기지 않는다.** 기간 필터는 범위 밖입니다. (41 이후) 신고 승인으로 지운 경우는 작성자가 누구든 `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED`로 남습니다(41).
 - **신고 기각의 숨김 해제:** 따로 action을 두지 않고 기각 기록의 `detail`에 함께 담습니다: `count=2`, 숨김을 풀었으면 `count=2, unhidden`. 보안 로그에는 지금처럼 `POST_UNHIDDEN`·`COMMENT_UNHIDDEN`이 따로 남습니다.
 - **detail:** 역할 변경은 바뀐 역할(`ADMIN`), 정지는 초 단위로 자른 끝 시각(ISO-8601 UTC, 예: `2026-12-22T02:16:38Z`) 또는 `PERMANENT`, 해제·삭제·고정·해제는 없음(null)입니다. 이미 정지 중인 회원을 다시 정지하면 끝 시각·사유가 바뀌므로 매번 남깁니다. 대상 id는 `record`의 `Long`(회원·글·댓글)과 `String`(게시판 코드) 두 메서드로만 받습니다.
 - **구현:** `org.board.audit` 패키지. `AdminAuditLogService.record`는 `Propagation.MANDATORY`라 작업의 트랜잭션 밖에서 부르면 예외입니다. 관리자는 FK 없는 `@ManyToOne`(`admin_id`)으로 가리켜 닉네임을 함께 읽고, 대상은 문자열 `target_id`(id 또는 게시판 코드)로 둡니다. 모르는 `action`·숫자가 아닌 `adminId`는 요청 값 형식 오류로 400(`action: 형식이 올바르지 않습니다.`)입니다. 관리자인지는 요청마다 DB의 현재 역할로 봅니다(13).

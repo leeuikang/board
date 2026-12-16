@@ -33,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -235,14 +236,24 @@ public class MemberService {
     public void suspend(String adminEmail, MemberSuspendRequest request) {
         Member admin = getAdmin(adminEmail);
         Member target = getTargetForUpdate(request.email());
+        applySuspension(admin, target, request.days(), request.reason());
+    }
+
+    /**
+     * 정지를 걸고 보안 로그·작업 기록에 남긴다. target은 잠근 채로 넘긴다. 신고 승인(docs/41)도 쓴다.
+     * days가 null이면 영구 정지다. 정지 끝 시각을 돌려준다(영구면 null).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Instant applySuspension(Member admin, Member target, Integer days, String reason) {
         if (target.isAdmin()) {
             throw new BusinessException(ErrorCode.CANNOT_SUSPEND_ADMIN);
         }
-        Instant until = request.days() == null ? null : Instant.now().plus(Duration.ofDays(request.days()));
-        target.suspend(until, request.reason().strip(), admin.getId());
+        Instant until = days == null ? null : Instant.now().plus(Duration.ofDays(days));
+        target.suspend(until, reason.strip(), admin.getId());
         securityEventLogger.memberSuspended(admin.getId(), target.getId(), until);
         adminAuditLogService.record(admin, AdminAuditAction.MEMBER_SUSPENDED, target.getId(),
                 until == null ? "PERMANENT" : until.truncatedTo(ChronoUnit.SECONDS).toString());
+        return until;
     }
 
     @Transactional

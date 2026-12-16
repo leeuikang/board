@@ -108,6 +108,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 | `REFRESH_TOKEN_REUSE` | 폐기된 리프레시 토큰 재사용 감지 | memberId | 12 |
 | `ADMIN_DELETE_POST`·`ADMIN_DELETE_COMMENT` | 관리자가 남의 글·댓글 삭제 | adminId, postId·commentId | 13 |
 | `REPORTS_DISMISSED`·`COMMENT_REPORTS_DISMISSED` | 글·댓글 신고 기각 | adminId, postId·commentId, count | 13, 17 |
+| `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED` | 글·댓글 신고 승인(글·댓글을 지움, 정지했으면 `MEMBER_SUSPENDED`도 남김) | adminId, postId·commentId, 승인한 신고 수 count | 41 |
 | `ROLE_CHANGED` | 역할 변경(실제로 바뀐 경우만) | adminId, memberId, role | 13 |
 | `MEMBER_SUSPENDED`·`MEMBER_UNSUSPENDED` | 회원 정지·해제(해제는 실제로 풀린 경우만, 사유는 남기지 않음) | adminId, memberId, (정지) until 또는 `PERMANENT` | 21 |
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(실제로 바뀐 경우만) | adminId, postId | 24 |

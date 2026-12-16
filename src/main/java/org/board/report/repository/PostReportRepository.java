@@ -16,6 +16,9 @@ public interface PostReportRepository extends JpaRepository<PostReport, Long> {
 
     boolean existsByPostIdAndMemberId(Long postId, Long memberId);
 
+    /** 신고 승인(docs/41)에서 승인할 신고 수. */
+    long countByPostIdAndDismissedAtIsNull(Long postId);
+
     /** 처리되지 않은 신고가 있는 글, 가장 최근 신고 순. 정렬은 쿼리에 고정되어 있으니 Pageable에 정렬을 넣지 않는다. */
     @Query(value = """
             select new org.board.report.repository.ReportedPostRow(

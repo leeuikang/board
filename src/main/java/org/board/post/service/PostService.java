@@ -30,6 +30,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -234,6 +235,12 @@ public class PostService {
             securityEventLogger.adminDeletedPost(admin.getId(), id);
             adminAuditLogService.record(admin, AdminAuditAction.POST_DELETED, id, null);
         }
+        remove(post);
+    }
+
+    /** 글을 잠근 채로 부른다. 신고 승인(docs/41)도 쓴다. 글 삭제에 정리 작업이 붙으면 여기에 둔다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void remove(Post post) {
         postRepository.delete(post);
     }
 

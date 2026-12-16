@@ -58,6 +58,10 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("select c.post.id from Comment c where c.id = :id")
     Optional<Long> findPostIdById(@Param("id") Long id);
 
+    /** 신고 승인(docs/41)에서 작성자 회원을 글보다 먼저 잠그려고, 댓글은 읽지 않고 작성자 id만 얻는다. */
+    @Query("select c.member.id from Comment c where c.id = :id")
+    Optional<Long> findMemberIdById(@Param("id") Long id);
+
     interface ReplyCount {
         Long getParentId();
 

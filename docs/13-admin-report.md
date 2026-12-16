@@ -30,11 +30,11 @@
 - 신고는 회원을 가리키는 행을 만드는 쓰기이므로 좋아요처럼 **회원 → 글** 순서로 잠그고 저장합니다(10). 탈퇴와 겹쳐도 탈퇴한 회원의 신고가 새로 남지 않습니다.
 - 탈퇴한 회원이 이전에 한 신고는 남깁니다(글·댓글과 같음, 08). 목록에서는 신고자를 보여주지 않으므로 익명화할 것이 없습니다.
 - 신고 목록은 관리자가 글 단위로 처리하므로 **글 단위로 묶어** 보여줍니다: 글 id·제목·작성자, 처리되지 않은 신고 수, 사유별 수, 가장 최근 신고 시각. 처리되지 않은 신고가 있는 글만, 최근 신고 순입니다.
-- **처리:** 관리자가 글을 지우면 신고도 함께 지워져 목록에서 사라집니다. 문제없는 글이면 **기각**해서 그 글의 처리되지 않은 신고를 모두 처리됨(`dismissedAt`)으로 바꿉니다. 처리되지 않은 신고가 없는 글을 기각해도 204이고, 보안 로그에는 `count=0`으로 남습니다.
+- **처리:** 관리자가 글을 지우면 신고도 함께 지워져 목록에서 사라집니다. 문제없는 글이면 **기각**해서 그 글의 처리되지 않은 신고를 모두 처리됨(`dismissedAt`)으로 바꿉니다. 처리되지 않은 신고가 없는 글을 기각해도 204이고, 보안 로그에는 `count=0`으로 남습니다. (41 이후) 문제 있는 글은 신고 승인(`POST /api/admin/reports/posts/{postId}/resolve`)으로 지우면서 작성자를 정지할 수 있습니다(41).
 
 ## 보안 로그 (12)
 
-관리자의 남의 글·댓글 삭제와 신고 기각을 `board.security` 로그에 남깁니다(`event=ADMIN_DELETE_POST adminId=1 postId=10 ip=...`). 사고가 났을 때 누가 지웠는지 추적하기 위해서입니다. 삭제된 글 내용은 남기지 않습니다.
+관리자의 남의 글·댓글 삭제와 신고 기각을 `board.security` 로그에 남깁니다(`event=ADMIN_DELETE_POST adminId=1 postId=10 ip=...`). 사고가 났을 때 누가 지웠는지 추적하기 위해서입니다. 삭제된 글 내용은 남기지 않습니다. (41 이후) 신고 승인으로 지운 글·댓글은 관리자 삭제가 아니라 승인 이벤트로 남습니다(이벤트 목록은 [12](12-production-security.md#보안-이벤트-목록)).
 
 ## 미정 (아래 "결정"에서 정함)
 
@@ -61,7 +61,7 @@
 - 신고 사유·기각 후 재신고·댓글 신고 제외·자동 숨김 제외는 위 제안대로. (17 이후) 댓글 신고는 17에서 추가했습니다. (33 이후) 자동 숨김은 33에서 추가했고, 기각하면 숨김도 풀립니다.
 - 신고 설명은 앞뒤 공백을 지우고, 비어 있으면 저장하지 않는다(null).
 - 신고 목록 응답: `{postId, title, author, reportCount, reasonCounts: {SPAM, ABUSE, ILLEGAL, ETC}, lastReportedAt}`. 사유별 수는 0도 포함한다. 페이지는 다른 목록처럼 `size`(1–100, 기본 10)를 받는다. (33 이후) 끝에 `hidden`(신고로 숨겨졌는지)이 들어간다.
-- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다. (24 이후) 글 고정 `POST_PINNED`·해제 `POST_UNPINNED`(adminId·postId, 실제로 바뀐 경우만). (33 이후) 신고 자동 숨김 `POST_AUTO_HIDDEN`(postId·센 수), 기각으로 숨김 해제 `POST_UNHIDDEN`(adminId·postId, 실제로 풀린 경우만). (40 이후) 관리자의 남의 글·댓글 삭제, 신고 기각(신고 0개여도), 역할 변경(실제로 바뀐 경우만)은 관리자 작업 기록(DB)에도 남습니다(40). 관리자가 자기 글·댓글을 지운 것은 작업 기록에도 남기지 않습니다.
+- 보안 로그: `ADMIN_DELETE_POST`, `ADMIN_DELETE_COMMENT`(adminId·commentId), `REPORTS_DISMISSED`(adminId·postId·기각한 수), `ROLE_CHANGED`. (17 이후) 댓글 신고 기각은 `COMMENT_REPORTS_DISMISSED`(adminId·commentId·기각한 수). 관리자가 자기 글을 지우는 것은 관리자 삭제로 남기지 않는다. (21 이후) 회원 정지 `MEMBER_SUSPENDED`(adminId·memberId·until, 영구면 `PERMANENT`), 해제 `MEMBER_UNSUSPENDED`(실제로 해제된 경우만). (23 이후) 게시판 만들기·수정·삭제(`/api/admin/boards`)는 보안 로그에 남기지 않는다. (24 이후) 글 고정 `POST_PINNED`·해제 `POST_UNPINNED`(adminId·postId, 실제로 바뀐 경우만). (33 이후) 신고 자동 숨김 `POST_AUTO_HIDDEN`(postId·센 수), 기각으로 숨김 해제 `POST_UNHIDDEN`(adminId·postId, 실제로 풀린 경우만). (40 이후) 관리자의 남의 글·댓글 삭제, 신고 기각(신고 0개여도), 역할 변경(실제로 바뀐 경우만)은 관리자 작업 기록(DB)에도 남습니다(40). 관리자가 자기 글·댓글을 지운 것은 작업 기록에도 남기지 않습니다. (41 이후) 신고 승인은 별도 이벤트로 남기고 관리자 삭제로는 따로 남기지 않습니다([12의 보안 이벤트 목록](12-production-security.md#보안-이벤트-목록), 41).
 - 코드는 `report/` 패키지(신고 도메인·관리자 신고 API)와 `member/`(역할, 역할 변경 API)에 둔다. 스키마는 `V4__admin_report.sql`.
 
 ## 완료 기준
