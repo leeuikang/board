@@ -32,6 +32,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -231,6 +232,13 @@ public class CommentService {
             securityEventLogger.adminDeletedComment(admin.getId(), id);
             adminAuditLogService.record(admin, AdminAuditAction.COMMENT_DELETED, id, null);
         }
+        remove(comment);
+    }
+
+    /** 댓글이 달린 글을 잠근 채로 부른다. 신고 승인(docs/41)도 쓴다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void remove(Comment comment) {
+        Long id = comment.getId();
         postRepository.addCommentCount(comment.getPost().getId(), -1); // 지우든 삭제 표시하든 세지 않는다
         if (comment.getParent() == null && commentRepository.existsByParentId(id)) {
             comment.markDeleted(); // 답글이 있으면 행은 남기고 표시만 한다(docs/15)

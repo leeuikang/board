@@ -98,6 +98,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("select p from Post p where p.id = :id")
     Optional<Post> findByIdForUpdate(@Param("id") Long id);
 
+    /** 신고 승인(docs/41)에서 작성자 회원을 글보다 먼저 잠그려고, 글은 읽지 않고 작성자 id만 얻는다. */
+    @Query("select p.member.id from Post p where p.id = :id")
+    Optional<Long> findMemberIdById(@Param("id") Long id);
+
     /**
      * 조회수를 DB에서 한 번에 올린다(읽고-더하고-쓰지 않아 동시 조회도 빠지지 않는다). 일괄 갱신이라 updatedAt은 바뀌지 않는다.
      * 글 행에 쓰기 잠금을 걸어, 글을 잠근 삭제·수정이 끝날 때까지 기다린다. 갱신된 행이 0이면 글이 없는 것이다.

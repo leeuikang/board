@@ -87,6 +87,15 @@ public class SecurityEventLogger {
         log.info("event=REPORTS_DISMISSED adminId={} postId={} count={} ip={}", adminId, postId, count, clientIp());
     }
 
+    /** 신고 승인(docs/41): 글을 지움(정지는 MEMBER_SUSPENDED로 따로 남김). count는 승인한 신고 수. */
+    public void reportsResolved(Long adminId, Long postId, long count) {
+        log.info("event=POST_REPORTS_RESOLVED adminId={} postId={} count={} ip={}", adminId, postId, count, clientIp());
+    }
+
+    public void commentReportsResolved(Long adminId, Long commentId, long count) {
+        log.info("event=COMMENT_REPORTS_RESOLVED adminId={} commentId={} count={} ip={}", adminId, commentId, count, clientIp());
+    }
+
     public void commentReportsDismissed(Long adminId, Long commentId, int count) {
         log.info("event=COMMENT_REPORTS_DISMISSED adminId={} commentId={} count={} ip={}", adminId, commentId, count, clientIp());
     }

@@ -2,16 +2,20 @@ package org.board.report.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.board.global.dto.PageResponse;
+import org.board.report.dto.ReportResolveRequest;
 import org.board.report.dto.ReportedCommentResponse;
 import org.board.report.dto.ReportedPostResponse;
+import org.board.report.service.ReportResolveService;
 import org.board.report.service.ReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -26,9 +30,11 @@ import java.security.Principal;
 public class AdminReportController {
 
     private final ReportService reportService;
+    private final ReportResolveService reportResolveService;
 
-    public AdminReportController(ReportService reportService) {
+    public AdminReportController(ReportService reportService, ReportResolveService reportResolveService) {
         this.reportService = reportService;
+        this.reportResolveService = reportResolveService;
     }
 
     @Operation(summary = "글 신고 목록 (관리자)")
@@ -65,5 +71,21 @@ public class AdminReportController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void dismiss(Principal principal, @PathVariable Long postId) {
         reportService.dismiss(principal.getName(), postId);
+    }
+
+    @Operation(summary = "글 신고 승인 (관리자)")
+    @PostMapping("/posts/{postId}/resolve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resolve(Principal principal, @PathVariable Long postId,
+                        @RequestBody @Valid ReportResolveRequest request) {
+        reportResolveService.resolve(principal.getName(), postId, request);
+    }
+
+    @Operation(summary = "댓글 신고 승인 (관리자)")
+    @PostMapping("/comments/{commentId}/resolve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resolveComment(Principal principal, @PathVariable Long commentId,
+                               @RequestBody @Valid ReportResolveRequest request) {
+        reportResolveService.resolveComment(principal.getName(), commentId, request);
     }
 }
