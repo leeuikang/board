@@ -173,12 +173,26 @@ class ReportResolveConcurrencyIntegrationTest {
         report(reporter, "/api/posts/" + dismissedFirst + "/reports");
         report(reporter, "/api/comments/" + commentResolvedFirst + "/reports");
         report(reporter, "/api/comments/" + commentDismissedFirst + "/reports");
+        // 답글이 있어 승인해도 삭제 표시만 되고 행이 남는 댓글
+        long parentResolvedFirst = create(writer, "/api/posts/" + dismissedFirst + "/comments", "{\"content\": \"댓글\"}");
+        create(reporter, "/api/posts/" + dismissedFirst + "/comments",
+                "{\"content\": \"답글\", \"parentId\": " + parentResolvedFirst + "}");
+        report(reporter, "/api/comments/" + parentResolvedFirst + "/reports");
 
         // 승인이 먼저: 대상이 지워져 늦은 기각은 404(docs/01)
         assertThat(send(admin, "/api/admin/reports/posts/" + resolvedFirst + "/resolve", "{}")).isEqualTo(200);
         assertThat(send(admin, "/api/admin/reports/posts/" + resolvedFirst + "/dismiss", null)).isEqualTo(404);
         assertThat(send(admin, "/api/admin/reports/comments/" + commentResolvedFirst + "/resolve", "{}")).isEqualTo(200);
         assertThat(send(admin, "/api/admin/reports/comments/" + commentResolvedFirst + "/dismiss", null)).isEqualTo(404);
+        // 삭제 표시만 된 댓글도 늦은 기각은 404이고, 기각 기록(count=0)이 남지 않는다
+        assertThat(send(admin, "/api/admin/reports/comments/" + parentResolvedFirst + "/resolve", "{}")).isEqualTo(200);
+        assertThat(count("select count(*) from comment where id = ? and deleted_at is not null", parentResolvedFirst))
+                .isOne();
+        assertThat(send(admin, "/api/admin/reports/comments/" + parentResolvedFirst + "/dismiss", null)).isEqualTo(404);
+        assertThat(count("""
+                select count(*) from admin_audit_log
+                where action = 'COMMENT_REPORTS_DISMISSED' and target_id = cast(? as varchar)
+                """, parentResolvedFirst)).isZero();
 
         // 기각이 먼저: 대상은 남지만 처리되지 않은 신고가 없어 늦은 승인은 409(docs/41)
         assertThat(send(admin, "/api/admin/reports/comments/" + commentDismissedFirst + "/dismiss", null)).isEqualTo(204);
