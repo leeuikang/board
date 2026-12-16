@@ -2,6 +2,8 @@ package org.board.notification.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.notification.dto.NotificationSettingsResponse;
 import org.board.notification.service.NotificationSettingService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +35,7 @@ public class NotificationSettingController {
 
     /** 바꿀 종류만 보내도 된다. 예: `{"MENTION": false}`. 응답은 모든 종류의 현재 값이다. */
     @Operation(summary = "알림 설정 바꾸기")
+    @ApiErrors({ErrorCode.INVALID_NOTIFICATION_SETTING})
     @PatchMapping
     public NotificationSettingsResponse update(Principal principal, @RequestBody Map<String, Object> changes) {
         return notificationSettingService.update(principal.getName(), changes);

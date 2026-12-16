@@ -2,6 +2,8 @@ package org.board.post.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.post.service.BookmarkService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +26,7 @@ public class BookmarkController {
     }
 
     @Operation(summary = "스크랩")
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @PostMapping("/api/posts/{id}/bookmarks")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void bookmark(Principal principal, @PathVariable Long id) {
@@ -31,6 +34,7 @@ public class BookmarkController {
     }
 
     @Operation(summary = "스크랩 취소")
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @DeleteMapping("/api/posts/{id}/bookmarks")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unbookmark(Principal principal, @PathVariable Long id) {

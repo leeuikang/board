@@ -5,6 +5,8 @@ import org.board.global.config.SecurityConfig;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.report.dto.ReportResolveRequest;
+import org.board.report.dto.ReportResolveResponse;
+import org.board.report.dto.ReportResolveResponse.Suspension;
 import org.board.report.service.ReportResolveService;
 import org.board.report.service.ReportService;
 import org.junit.jupiter.api.Test;
@@ -18,9 +20,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Instant;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -54,11 +59,22 @@ class ReportResolveControllerTest {
     }
 
     @Test
-    void 승인하면_204다() throws Exception {
+    void 승인하면_200과_결과다() throws Exception {
+        given(reportResolveService.resolve(anyString(), anyLong(), any())).willReturn(new ReportResolveResponse(
+                3, Suspension.APPLIED, Instant.parse("2026-12-23T10:00:00Z")));
+        given(reportResolveService.resolveComment(anyString(), anyLong(), any()))
+                .willReturn(new ReportResolveResponse(1, Suspension.NONE, null));
+
         resolvePost("""
                 {"suspendDays": 7, "reason": "광고 도배"}
-                """).andExpect(status().isNoContent());
-        resolveComment("{}").andExpect(status().isNoContent());
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCount").value(3))
+                .andExpect(jsonPath("$.suspension").value("APPLIED"))
+                .andExpect(jsonPath("$.suspendedUntil").value("2026-12-23T10:00:00Z"));
+        resolveComment("{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.resolvedCount").value(1))
+                .andExpect(jsonPath("$.suspension").value("NONE"))
+                .andExpect(jsonPath("$.suspendedUntil").doesNotExist());
 
         verify(reportResolveService).resolve("admin@test.com", 1L, new ReportResolveRequest(7, "광고 도배"));
         verify(reportResolveService).resolveComment("admin@test.com", 2L, new ReportResolveRequest(null, null));

@@ -8,7 +8,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
@@ -44,6 +46,8 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 작성")
+    @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.MEMBER_SUSPENDED, ErrorCode.EMAIL_NOT_VERIFIED,
+            ErrorCode.ADMIN_ONLY_BOARD, ErrorCode.POST_RATE_LIMITED})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {
@@ -53,6 +57,7 @@ public class PostController {
     @Operation(summary = "게시글 목록·검색 (sort: latest, likes, views, comments)",
             description = "board(게시판 코드)를 빼면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.INVALID_SORT})
     @GetMapping
     public PageResponse<PostSummaryResponse> findAll(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
@@ -79,6 +84,7 @@ public class PostController {
     @Operation(summary = "인기 글 (period: day, week, month 안에 작성된 글을 좋아요순으로)",
             description = "좋아요가 없는 글과 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.INVALID_PERIOD})
     @GetMapping("/popular")
     public List<PostSummaryResponse> findPopular(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
@@ -90,6 +96,7 @@ public class PostController {
 
     @Operation(summary = "게시글 상세 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인 제외)")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @GetMapping("/{id}")
     public PostResponse findById(Principal principal, HttpServletRequest request, @PathVariable Long id) {
         // 로그인했으면 회원(이메일), 아니면 IP로 같은 사람을 가린다(docs/31). 운영은 프록시 뒤 실제 IP다(docs/12)
@@ -97,6 +104,8 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김, 제목·본문이 바뀌면 이전 내용을 이력으로 남김)")
+    @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.ADMIN_ONLY_BOARD,
+            ErrorCode.POST_NOT_FOUND, ErrorCode.POST_EDIT_RATE_LIMITED})
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {
@@ -105,6 +114,7 @@ public class PostController {
 
     @Operation(summary = "글 수정 이력 (작성자·관리자만, 최신 수정순)",
             description = "글을 고칠 때마다 바뀌기 전 제목·본문이 남는다. editedAt은 그 내용이 다음 내용으로 바뀐 시각이다.")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})
     @GetMapping("/{id}/revisions")
     public PageResponse<PostRevisionResponse> findRevisions(
             Principal principal, @PathVariable Long id,
@@ -116,6 +126,7 @@ public class PostController {
     }
 
     @Operation(summary = "좋아요")
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @PostMapping("/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void like(Principal principal, @PathVariable Long id) {
@@ -123,6 +134,7 @@ public class PostController {
     }
 
     @Operation(summary = "좋아요 취소")
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @DeleteMapping("/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unlike(Principal principal, @PathVariable Long id) {
@@ -130,6 +142,7 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 삭제 (본인·관리자)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

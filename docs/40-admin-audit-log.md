@@ -24,7 +24,7 @@
 
 ## 규칙
 
-- **항목:** `{id, adminId, adminNickname, action, targetType, targetId, detail, createdAt}`. `targetType`은 `MEMBER`·`POST`·`COMMENT`·`BOARD`, `targetId`는 회원·글·댓글 id 또는 게시판 코드입니다. `detail`은 작업별 값(정지 끝 시각 또는 `PERMANENT`, 바꾼 역할, 기각한 신고 수, 게시판 이름)을 짧은 문자열로 담습니다.
+- **항목:** `{id, adminId, adminNickname, action, targetType, targetId, detail, createdAt}`. `targetType`은 `MEMBER`·`POST`·`COMMENT`·`BOARD`, `targetId`는 회원·글·댓글 id 또는 게시판 코드입니다. `detail`은 작업별 값(정지 끝 시각 또는 `PERMANENT`, 바꾼 역할, 기각한 신고 수, 게시판 이름)을 짧은 문자열로 담습니다. (41 이후) 기각의 `unhidden`, 게시판 수정의 `adminOnly`, 신고 승인의 `count`·`until`·`kept`도 담습니다. 값은 위 "남기는 작업" 표가 기준입니다.
 - **남기지 않는 값:** 지운 글·댓글의 내용, 정지 사유, 이메일. 정지 사유는 21의 `member_suspension` 기록에 이미 있습니다.
 - **같은 트랜잭션:** 작업과 같은 트랜잭션에서 넣습니다. 실패해 되돌린 작업은 기록되지 않고, 기록이 실패하면 작업도 실패합니다.
 - **실제로 바뀐 경우만:** 13·21·24처럼 아무것도 바뀌지 않은 요청(이미 같은 역할, 정지 중이 아닌 회원의 해제, 이미 고정된 글)은 남기지 않습니다. 기각은 신고가 0개여도 남깁니다(13의 보안 로그 `count=0`과 같음).

@@ -5,7 +5,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.board.post.dto.DraftRequest;
 import org.board.post.dto.DraftResponse;
 import org.board.post.dto.DraftSummaryResponse;
@@ -38,6 +40,7 @@ public class DraftController {
     }
 
     @Operation(summary = "임시 저장 (최대 20개, 제목이나 본문 중 하나는 필요)")
+    @ApiErrors({ErrorCode.EMPTY_DRAFT, ErrorCode.DRAFT_LIMIT_EXCEEDED})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DraftResponse create(Principal principal, @Valid @RequestBody DraftRequest request) {
@@ -56,12 +59,14 @@ public class DraftController {
     }
 
     @Operation(summary = "임시 글 보기")
+    @ApiErrors({ErrorCode.DRAFT_NOT_FOUND})
     @GetMapping("/{id}")
     public DraftResponse find(Principal principal, @PathVariable Long id) {
         return draftService.find(principal.getName(), id);
     }
 
     @Operation(summary = "임시 글 수정")
+    @ApiErrors({ErrorCode.EMPTY_DRAFT, ErrorCode.DRAFT_NOT_FOUND})
     @PutMapping("/{id}")
     public DraftResponse update(Principal principal, @PathVariable Long id,
                                 @Valid @RequestBody DraftRequest request) {
@@ -69,6 +74,7 @@ public class DraftController {
     }
 
     @Operation(summary = "임시 글 삭제")
+    @ApiErrors({ErrorCode.DRAFT_NOT_FOUND})
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {
@@ -76,6 +82,9 @@ public class DraftController {
     }
 
     @Operation(summary = "게시 (글 작성과 같은 확인을 거쳐 글을 만들고 임시 글을 지움)")
+    @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.INVALID_DRAFT, ErrorCode.MEMBER_SUSPENDED,
+            ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.ADMIN_ONLY_BOARD, ErrorCode.DRAFT_NOT_FOUND,
+            ErrorCode.POST_RATE_LIMITED})
     @PostMapping("/{id}/publish")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse publish(Principal principal, @PathVariable Long id) {

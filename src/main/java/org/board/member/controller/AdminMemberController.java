@@ -8,7 +8,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
@@ -38,6 +40,8 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "회원 역할 변경 (관리자)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.CANNOT_DEMOTE_ADMIN, ErrorCode.CANNOT_PROMOTE_SUSPENDED,
+            ErrorCode.MEMBER_NOT_FOUND})
     @PutMapping("/role")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeRole(Principal principal, @Valid @RequestBody RoleChangeRequest request) {
@@ -45,6 +49,7 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "회원 정지 (관리자)", description = "days를 빼면 영구 정지. 정지된 회원은 글·댓글 작성·수정, 신고, 닉네임 수정을 할 수 없다.")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.CANNOT_SUSPEND_ADMIN, ErrorCode.MEMBER_NOT_FOUND})
     @PutMapping("/suspension")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void suspend(Principal principal, @Valid @RequestBody MemberSuspendRequest request) {
@@ -53,6 +58,7 @@ public class AdminMemberController {
 
     @Operation(summary = "정지 회원 목록 (관리자)",
             description = "지금 정지 중인 회원. 끝 시각이 빠른 순, 영구 정지(suspendedUntil null)는 맨 뒤. q로 이메일·닉네임 부분 일치 검색.")
+    @ApiErrors({ErrorCode.FORBIDDEN})
     @GetMapping("/suspended")
     public PageResponse<SuspendedMemberResponse> findSuspended(
             Principal principal,
@@ -65,6 +71,7 @@ public class AdminMemberController {
     }
 
     @Operation(summary = "정지 해제 (관리자)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.MEMBER_NOT_FOUND})
     @DeleteMapping("/suspension")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unsuspend(Principal principal,

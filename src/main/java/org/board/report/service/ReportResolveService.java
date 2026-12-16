@@ -15,6 +15,8 @@ import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.post.service.PostService;
 import org.board.report.dto.ReportResolveRequest;
+import org.board.report.dto.ReportResolveResponse;
+import org.board.report.dto.ReportResolveResponse.Suspension;
 import org.board.report.repository.CommentReportRepository;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.stereotype.Service;
@@ -61,7 +63,7 @@ public class ReportResolveService {
     }
 
     @Transactional
-    public void resolve(String email, Long postId, ReportResolveRequest request) {
+    public ReportResolveResponse resolve(String email, Long postId, ReportResolveRequest request) {
         Member admin = requireAdmin(email);
         checkSuspension(request);
         Member author = null;
@@ -77,14 +79,15 @@ public class ReportResolveService {
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
-        String suspension = suspendAuthor(admin, author, request);
+        ReportResolveResponse result = suspendAuthor(admin, author, request, count);
         postService.remove(post); // 관리자 삭제와 같다. 신고 행도 FK의 ON DELETE CASCADE로 함께 지워진다
         securityEventLogger.reportsResolved(admin.getId(), postId, count);
-        adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_RESOLVED, postId, "count=" + count + suspension);
+        adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_RESOLVED, postId, auditDetail(result));
+        return result;
     }
 
     @Transactional
-    public void resolveComment(String email, Long commentId, ReportResolveRequest request) {
+    public ReportResolveResponse resolveComment(String email, Long commentId, ReportResolveRequest request) {
         Member admin = requireAdmin(email);
         checkSuspension(request);
         Member author = null;
@@ -106,11 +109,12 @@ public class ReportResolveService {
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
-        String suspension = suspendAuthor(admin, author, request);
+        ReportResolveResponse result = suspendAuthor(admin, author, request, count);
         commentService.remove(comment); // 관리자 삭제와 같다: 답글이 있으면 삭제 표시하고 신고는 처리됨(docs/15·17)
         securityEventLogger.commentReportsResolved(admin.getId(), commentId, count);
         adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_RESOLVED, commentId,
-                "count=" + count + suspension);
+                auditDetail(result));
+        return result;
     }
 
     /** suspendDays와 reason은 함께 보낸다. 관리자 확인 뒤에 본다(docs/41의 검증 순서). */
@@ -125,23 +129,39 @@ public class ReportResolveService {
     }
 
     /**
-     * suspendDays가 있으면 작성자를 정지하고, 작업 기록(docs/40) detail의 count 뒤에 붙일 값을 돌려준다.
-     * 정지하지 않거나 탈퇴한 작성자는 건너뛰고 빈 문자열, 정지했으면 {@code , until=끝 시각}.
-     * 이미 같거나 더 긴 정지(영구 포함) 중이면 줄이지 않고 그대로 두며 {@code , kept=기존 끝 시각 또는 PERMANENT}.
+     * suspendDays가 있으면 작성자를 정지하고 결과를 돌려준다. 탈퇴한 작성자는 건너뛴다.
+     * 이미 같거나 더 긴 정지(영구 포함) 중이면 줄이지 않고 그대로 둔다(KEPT, docs/41).
      * 관리자 작성자는 403(docs/21). author는 suspendDays가 있을 때 잠근 작성자다.
      */
-    private String suspendAuthor(Member admin, Member author, ReportResolveRequest request) {
-        if (request.suspendDays() == null || author.isWithdrawn()) {
-            return "";
+    private ReportResolveResponse suspendAuthor(Member admin, Member author, ReportResolveRequest request, long count) {
+        if (request.suspendDays() == null) {
+            return new ReportResolveResponse(count, Suspension.NONE, null);
+        }
+        if (author.isWithdrawn()) {
+            return new ReportResolveResponse(count, Suspension.SKIPPED_WITHDRAWN, null);
         }
         if (author.isSuspended()) {
             Instant current = author.getSuspendedUntil();
             if (current == null || !current.isBefore(Instant.now().plus(Duration.ofDays(request.suspendDays())))) {
-                return ", kept=" + (current == null ? "PERMANENT" : current.truncatedTo(ChronoUnit.SECONDS));
+                return new ReportResolveResponse(count, Suspension.KEPT, current);
             }
         }
         Instant until = memberService.applySuspension(admin, author, request.suspendDays(), request.reason());
-        return ", until=" + until.truncatedTo(ChronoUnit.SECONDS);
+        return new ReportResolveResponse(count, Suspension.APPLIED, until);
+    }
+
+    /**
+     * 작업 기록(docs/40)의 detail: {@code count=승인한 신고 수}, 정지했으면 {@code , until=끝 시각},
+     * 기존 정지를 그대로 두었으면 {@code , kept=기존 끝 시각 또는 PERMANENT}. 시각은 초 단위로 자른다.
+     */
+    private static String auditDetail(ReportResolveResponse result) {
+        String detail = "count=" + result.resolvedCount();
+        return switch (result.suspension()) {
+            case NONE, SKIPPED_WITHDRAWN -> detail;
+            case APPLIED -> detail + ", until=" + result.suspendedUntil().truncatedTo(ChronoUnit.SECONDS);
+            case KEPT -> detail + ", kept=" + (result.suspendedUntil() == null ? "PERMANENT"
+                    : result.suspendedUntil().truncatedTo(ChronoUnit.SECONDS));
+        };
     }
 
     /** 세션·토큰의 권한이 아니라 DB의 현재 역할로 확인한다(docs/13). */

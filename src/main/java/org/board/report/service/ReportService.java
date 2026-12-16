@@ -211,7 +211,8 @@ public class ReportService {
     public void dismissComment(String email, Long commentId) {
         Member admin = requireAdmin(email);
         lockPostOf(commentId);
-        if (!commentRepository.existsById(commentId)) {
+        // 삭제 표시된 댓글은 신고·승인처럼 404다. 지울 때 신고는 이미 처리됐으므로 기각할 것이 없다(docs/41)
+        if (commentRepository.findById(commentId).filter(c -> !c.isDeleted()).isEmpty()) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
         int dismissed = commentReportRepository.dismissPendingByCommentId(commentId, LocalDateTime.now());

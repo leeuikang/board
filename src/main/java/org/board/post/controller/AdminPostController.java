@@ -2,6 +2,8 @@ package org.board.post.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.board.global.config.ApiErrors;
+import org.board.global.exception.ErrorCode;
 import org.board.post.service.PostService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,6 +28,7 @@ public class AdminPostController {
     }
 
     @Operation(summary = "글 고정 (관리자, 이미 고정됐어도 204)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})
     @PutMapping("/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void pin(Principal principal, @PathVariable Long id) {
@@ -33,6 +36,7 @@ public class AdminPostController {
     }
 
     @Operation(summary = "글 고정 해제 (관리자, 고정되지 않았어도 204)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})
     @DeleteMapping("/{id}/pin")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unpin(Principal principal, @PathVariable Long id) {

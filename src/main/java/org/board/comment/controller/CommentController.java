@@ -11,7 +11,9 @@ import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
 import org.board.comment.dto.CommentUpdateRequest;
 import org.board.comment.service.CommentService;
+import org.board.global.config.ApiErrors;
 import org.board.global.dto.PageResponse;
+import org.board.global.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +38,8 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글·답글 작성 (parentId가 있으면 답글)")
+    @ApiErrors({ErrorCode.MEMBER_SUSPENDED, ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.POST_NOT_FOUND,
+            ErrorCode.INVALID_PARENT_COMMENT, ErrorCode.COMMENT_RATE_LIMITED})
     @PostMapping("/api/posts/{postId}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public CommentResponse create(Principal principal, @PathVariable Long postId,
@@ -45,6 +49,7 @@ public class CommentController {
 
     @Operation(summary = "댓글 목록 (최상위 댓글 + 답글 수·처음 3개)")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.POST_NOT_FOUND})
     @GetMapping("/api/posts/{postId}/comments")
     public PageResponse<CommentThreadResponse> findAllByPost(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 댓글을 가린다(docs/30)
@@ -58,6 +63,7 @@ public class CommentController {
 
     @Operation(summary = "답글 목록")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
+    @ApiErrors({ErrorCode.COMMENT_NOT_FOUND})
     @GetMapping("/api/comments/{id}/replies")
     public PageResponse<CommentResponse> findReplies(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null(docs/30)
@@ -70,6 +76,7 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 수정 (본인만)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.COMMENT_NOT_FOUND})
     @PutMapping("/api/comments/{id}")
     public CommentResponse update(Principal principal, @PathVariable Long id,
                                   @Valid @RequestBody CommentUpdateRequest request) {
@@ -77,6 +84,7 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 좋아요 (이미 눌렀어도 204)")
+    @ApiErrors({ErrorCode.COMMENT_NOT_FOUND})
     @PostMapping("/api/comments/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void like(Principal principal, @PathVariable Long id) {
@@ -84,6 +92,7 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 좋아요 취소 (누르지 않았어도 204)")
+    @ApiErrors({ErrorCode.COMMENT_NOT_FOUND})
     @DeleteMapping("/api/comments/{id}/likes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unlike(Principal principal, @PathVariable Long id) {
@@ -91,6 +100,7 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 삭제 (본인·관리자, 답글이 있으면 삭제 표시)")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.COMMENT_NOT_FOUND})
     @DeleteMapping("/api/comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {
