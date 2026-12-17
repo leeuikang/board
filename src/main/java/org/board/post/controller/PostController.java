@@ -108,7 +108,7 @@ public class PostController {
             description = "attachmentIds를 주면 첨부를 그 목록으로 바꾸고(빈 배열이면 모두 뗌), 빼면 그대로 둔다.")
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.ADMIN_ONLY_BOARD,
             ErrorCode.POST_NOT_FOUND, ErrorCode.POST_EDIT_RATE_LIMITED, ErrorCode.INVALID_ATTACHMENTS,
-            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED})
+            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED, ErrorCode.REPORTED_POST_LOCKED})
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {
@@ -145,7 +145,7 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 삭제 (본인·관리자)")
-    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND})
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.POST_NOT_FOUND, ErrorCode.REPORTED_POST_LOCKED})
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

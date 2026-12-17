@@ -185,7 +185,7 @@ class CommentReportServiceTest {
         entityManager.flush();
         entityManager.clear();
 
-        commentService.delete(WRITER, commentId);
+        commentService.delete(ADMIN, commentId); // 신고된 댓글은 관리자가 지운다(docs/42)
         entityManager.flush();
         entityManager.clear();
 
@@ -212,7 +212,7 @@ class CommentReportServiceTest {
         commentRepository.save(new Comment(post, "답글", writer, commentRepository.findById(parentId).orElseThrow()));
         reportService.reportComment(REPORTER, parentId, spam());
 
-        commentService.delete(WRITER, parentId); // 답글이 있어 삭제 표시만 된다
+        commentService.delete(ADMIN, parentId); // 신고된 댓글은 관리자가 지운다(docs/42). 답글이 있어 삭제 표시만 된다
         entityManager.flush();
         entityManager.clear();
 

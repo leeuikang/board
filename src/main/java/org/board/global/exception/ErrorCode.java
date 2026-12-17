@@ -65,6 +65,8 @@ public enum ErrorCode {
     BOARD_NOT_EMPTY(HttpStatus.CONFLICT, "글이 있는 게시판은 삭제할 수 없습니다."),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 글입니다."),
     ALREADY_REPORTED_COMMENT(HttpStatus.CONFLICT, "이미 신고한 댓글입니다."),
+    REPORTED_POST_LOCKED(HttpStatus.CONFLICT, "신고가 처리될 때까지 글을 수정하거나 삭제할 수 없습니다."),
+    REPORTED_COMMENT_LOCKED(HttpStatus.CONFLICT, "신고가 처리될 때까지 댓글을 수정하거나 삭제할 수 없습니다."),
     NO_PENDING_REPORTS(HttpStatus.CONFLICT, "처리되지 않은 신고가 없습니다.");
 
     private final HttpStatus status;

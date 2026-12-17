@@ -28,6 +28,7 @@ import org.board.post.dto.PostUpdateRequest;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.board.post.repository.PostRevisionRepository;
+import org.board.report.repository.PostReportRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -56,13 +57,15 @@ public class PostService {
     private final MentionNotifier mentionNotifier;
     private final AdminAuditLogService adminAuditLogService;
     private final AttachmentService attachmentService;
+    private final PostReportRepository postReportRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
                        ViewCountDeduplicator viewCountDeduplicator,
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
-                       AdminAuditLogService adminAuditLogService, AttachmentService attachmentService) {
+                       AdminAuditLogService adminAuditLogService, AttachmentService attachmentService,
+                       PostReportRepository postReportRepository) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -74,6 +77,7 @@ public class PostService {
         this.mentionNotifier = mentionNotifier;
         this.adminAuditLogService = adminAuditLogService;
         this.attachmentService = attachmentService;
+        this.postReportRepository = postReportRepository;
     }
 
     @Transactional
@@ -196,6 +200,7 @@ public class PostService {
         Member member = getMemberForUpdate(email);
         Post post = getOwnedPost(email, id);
         member.checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
+        checkNotReported(post); // 신고된 글은 제목·본문·게시판·첨부 모두 바꿀 수 없다(docs/42)
         // 빼거나 비우면(목록의 board=와 같게) 옮기지 않는다
         if (request.board() != null && !request.board().isBlank()
                 && !request.board().equals(post.getBoard().getCode())) {
@@ -237,7 +242,9 @@ public class PostService {
     public void delete(String email, Long id) {
         // 잠금으로 진행 중인 수정·댓글·좋아요·신고가 끝나길 기다린 뒤, FK의 ON DELETE CASCADE로 함께 지운다
         Post post = getPostForUpdate(id);
-        if (!post.isWrittenBy(email)) {
+        if (post.isWrittenBy(email)) {
+            checkNotReported(post); // 신고가 처리될 때까지 작성자도 지우지 못한다(docs/42). 관리자는 삭제·승인으로 처리한다
+        } else {
             Member admin = memberRepository.findByEmail(email)
                     .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
             if (!admin.isAdmin()) {
@@ -341,6 +348,16 @@ public class PostService {
     private Member getMemberForUpdate(String email) {
         return memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
+    /**
+     * 처리되지 않은 신고(기각되지 않은 신고)가 있으면 409(docs/42). 관리자가 신고를 본 내용이 그대로 남도록 작성자의 수정·삭제를 막는다.
+     * 글을 잠근 채 부르므로 신고와 겹쳐도 차례로 처리된다. 기각하면 다시 바꿀 수 있다.
+     */
+    private void checkNotReported(Post post) {
+        if (postReportRepository.countByPostIdAndDismissedAtIsNull(post.getId()) > 0) {
+            throw new BusinessException(ErrorCode.REPORTED_POST_LOCKED);
+        }
     }
 
     /** 수정용. 글을 잠가 같은 글에 대한 수정과 삭제가 겹치지 않게 한다. 관리자도 남의 글은 고칠 수 없다(docs/13). */

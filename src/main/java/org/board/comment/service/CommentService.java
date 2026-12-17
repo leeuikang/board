@@ -214,6 +214,7 @@ public class CommentService {
     public CommentResponse update(String email, Long id, CommentUpdateRequest request) {
         Comment comment = getOwnedComment(email, id);
         comment.getMember().checkCanWrite(); // 작성자 = 요청한 본인. 정지 중이면 403(docs/21)
+        checkNotReported(comment); // 신고된 댓글은 바꿀 수 없다(docs/42)
         comment.update(request.content());
         commentRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         return CommentResponse.from(comment);
@@ -223,7 +224,9 @@ public class CommentService {
     @Transactional
     public void delete(String email, Long id) {
         Comment comment = getCommentWithPostLocked(id);
-        if (!comment.isWrittenBy(email)) {
+        if (comment.isWrittenBy(email)) {
+            checkNotReported(comment); // 신고가 처리될 때까지 작성자도 지우지 못한다(docs/42). 관리자는 삭제·승인으로 처리한다
+        } else {
             Member admin = memberRepository.findByEmail(email)
                     .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
             if (!admin.isAdmin()) {
@@ -292,6 +295,16 @@ public class CommentService {
         }
         if (commentLikeRepository.deleteByCommentIdAndMemberId(id, member.getId()) > 0) {
             commentRepository.addLikeCount(id, -1);
+        }
+    }
+
+    /**
+     * 처리되지 않은 신고가 있으면 409(docs/42). 글의 {@code PostService.checkNotReported}와 같다.
+     * 댓글이 달린 글을 잠근 채 부르므로 신고(같은 글을 잠금)와 겹쳐도 차례로 처리된다.
+     */
+    private void checkNotReported(Comment comment) {
+        if (commentReportRepository.countByCommentIdAndDismissedAtIsNull(comment.getId()) > 0) {
+            throw new BusinessException(ErrorCode.REPORTED_COMMENT_LOCKED);
         }
     }
 

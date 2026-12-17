@@ -153,7 +153,8 @@ class CommentReportIntegrationTest {
         mockMvc.perform(get("/api/admin/reports/comments").session(admin).param("size", "100"))
                 .andExpect(jsonPath(reportCountOf(parent)).value(1));
 
-        mockMvc.perform(delete("/api/comments/" + parent).session(writer)).andExpect(status().isNoContent());
+        // 신고된 댓글은 작성자가 지울 수 없어(docs/42) 관리자가 지운다. 답글이 있어 삭제 표시만 된다
+        mockMvc.perform(delete("/api/comments/" + parent).session(admin)).andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/admin/reports/comments").session(admin).param("size", "100"))
                 .andExpect(jsonPath(reportCountOf(parent), empty()));
@@ -164,6 +165,9 @@ class CommentReportIntegrationTest {
     void 댓글_삭제와_신고가_겹쳐도_500이_아니고_지워진_댓글의_신고가_남지_않는다() throws Exception {
         MockHttpSession writer = signUpAndLogin("writer@creport-race.com");
         MockHttpSession reporter = signUpAndLogin("reporter@creport-race.com");
+        // 신고된 댓글은 작성자가 지울 수 없어(docs/42) 관리자가 지운다
+        MockHttpSession admin = signUpAndLogin("admin@creport-race.com");
+        setRoleInDb("admin@creport-race.com", "ADMIN");
         long postId = createPost(writer);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
@@ -176,7 +180,7 @@ class CommentReportIntegrationTest {
                 });
                 Future<Integer> deletion = executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(delete("/api/comments/" + commentId).session(writer))
+                    return mockMvc.perform(delete("/api/comments/" + commentId).session(admin))
                             .andReturn().getResponse().getStatus();
                 });
                 start.countDown();
@@ -196,6 +200,9 @@ class CommentReportIntegrationTest {
     void 삭제_표시와_신고가_겹쳐도_처리되지_않은_신고가_남지_않는다() throws Exception {
         MockHttpSession writer = signUpAndLogin("writer@creport-tomb-race.com");
         MockHttpSession reporter = signUpAndLogin("reporter@creport-tomb-race.com");
+        // 신고된 댓글은 작성자가 지울 수 없어(docs/42) 관리자가 지운다
+        MockHttpSession admin = signUpAndLogin("admin@creport-tomb-race.com");
+        setRoleInDb("admin@creport-tomb-race.com", "ADMIN");
         long postId = createPost(writer);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
@@ -214,7 +221,7 @@ class CommentReportIntegrationTest {
                 });
                 Future<Integer> deletion = executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(delete("/api/comments/" + parent).session(writer))
+                    return mockMvc.perform(delete("/api/comments/" + parent).session(admin))
                             .andReturn().getResponse().getStatus();
                 });
                 start.countDown();
