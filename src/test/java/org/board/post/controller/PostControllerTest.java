@@ -1,5 +1,6 @@
 package org.board.post.controller;
 
+import org.board.attachment.dto.AttachmentResponse;
 import org.board.board.dto.BoardResponse;
 import org.board.global.config.SecurityConfig;
 import org.board.global.config.PermitAllLoginStateChecker;
@@ -54,7 +55,8 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false);
+            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false,
+            List.of(new AttachmentResponse(5L, "cat.png", "image/png", 1024, "/api/attachments/5")));
     private final PostSummaryResponse summary = new PostSummaryResponse(
             1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false);
 

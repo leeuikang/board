@@ -8,6 +8,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -21,17 +22,19 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 글·댓글 작성 속도 제한(docs/20)과 글 수정 속도 제한(docs/36). 기준 시간이 지나는 경우는 WriteRateLimiterTest에서 확인한다. */
+/** 글·댓글 작성 속도 제한(docs/20), 글 수정 속도 제한(docs/36), 파일 올리기 한도(docs/42). 기준 시간이 지나는 경우는 WriteRateLimiterTest에서 확인한다. */
 @SpringBootTest(properties = {
         "board.write-limit.post=3",
         "board.write-limit.comment=10",
         "board.write-limit.post-edit=5",
+        "board.write-limit.attachment=10",
         "board.write-limit.window=1m"
 })
 @AutoConfigureMockMvc
@@ -372,5 +375,27 @@ class WriteRateLimitIntegrationTest {
         assertThat(statuses).containsOnly(200, 429);
         assertThat(statuses).filteredOn(s -> s == 200).hasSize(5);
         assertThat(revisionsBy("writer@limit-edit-race.com")).isEqualTo(5);
+    }
+
+    @Test
+    void 한도만큼_파일을_올리면_다음_올리기는_429이고_실패한_올리기는_세지_않는다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@limit-attachment.com");
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+        mockMvc.perform(multipart("/api/attachments").session(writer)
+                        .file(new MockMultipartFile("file", "a.txt", "text/plain", "text".getBytes())))
+                .andExpect(status().isBadRequest());
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(multipart("/api/attachments").session(writer)
+                            .file(new MockMultipartFile("file", "a.png", "image/png", png)))
+                    .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(multipart("/api/attachments").session(writer)
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.message").value("파일을 너무 자주 올렸습니다. 잠시 후 다시 시도해 주세요."));
+        assertThat(jdbcTemplate.queryForObject("select count(*) from attachment a join member m on a.uploader_id = m.id"
+                + " where m.email = ?", Long.class, "writer@limit-attachment.com")).isEqualTo(10);
     }
 }

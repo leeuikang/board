@@ -60,6 +60,8 @@ public class SecurityConfig {
                             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/posts/*/revisions"))),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/comments/*/replies"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/boards"),
+            // 파일 받기(docs/42). 볼 수 있는지는 서비스가 글·올린 회원으로 가린다
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/attachments/*"),
             // 회원 글 목록(docs/27). 숫자 id만: /api/members/me/posts(내 글)는 로그인이 필요하다
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/members/{id:\\d+}/posts"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/actuator/health"),

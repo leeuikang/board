@@ -13,6 +13,7 @@
 SameSite를 정하는 이유는 CSRF입니다. CSRF 보호를 꺼 두었고, 세션 모드는 쿠키로 인증합니다.
 - **글·댓글 작성·수정:** `application/json`만 받으므로 다른 사이트의 폼(`text/plain`, `form-urlencoded`)은 415로 막힙니다(전체 점검 때 확인).
 - **좋아요(`POST /api/posts/{id}/likes`)와 로그아웃:** 본문이 없어 다른 사이트의 폼 전송만으로 실행될 수 있습니다. `SameSite=Lax`면 다른 사이트에서 보낸 POST에 쿠키가 실리지 않아 막힙니다.
+- (42 이후) **파일 올리기(`POST /api/attachments`):** `multipart/form-data`라 다른 사이트의 폼으로도 보낼 수 있습니다. 좋아요처럼 `SameSite=Lax`로 다른 사이트의 POST에 쿠키가 실리지 않아 막히고, JWT 모드는 Bearer 헤더가 필요해 막힙니다(42).
 
 **결정:** 같은 이메일로 3회 연속 실패하면 5분간 차단합니다(`board.login.max-failures`, `board.login.lock-duration`). 성공하면 실패 횟수를 초기화하고, 가입되지 않은 이메일도 같은 방식으로 막습니다. (28 이후) 비밀번호 재설정이 성공해도 실패 횟수를 초기화합니다(막힌 회원도 재설정 뒤 바로 로그인).
 **결정:** 실패 횟수는 메모리(`LoginAttemptService`)에 둡니다. 재시작하면 초기화되고 서버가 여러 대면 공유되지 않습니다.

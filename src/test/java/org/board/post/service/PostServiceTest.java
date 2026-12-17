@@ -1,6 +1,8 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
 import org.board.comment.domain.Comment;
@@ -38,7 +40,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({AdminAuditLogService.class, PostService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostServiceTest {
 
     static final String EMAIL = "writer@test.com";

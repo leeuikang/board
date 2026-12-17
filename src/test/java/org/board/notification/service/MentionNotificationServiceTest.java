@@ -1,6 +1,8 @@
 package org.board.notification.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
@@ -35,7 +37,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 멘션 알림(docs/38). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, NotificationService.class, PostService.class, ViewCountDeduplicator.class, CommentService.class,
+@Import({AdminAuditLogService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, CommentService.class,
         SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class MentionNotificationServiceTest {
 

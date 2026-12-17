@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -66,6 +67,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(code.getStatus())
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
                 .body(new ErrorResponse(code.getStatus().value(), code.getMessage()));
+    }
+
+    /** multipart 설정(spring.servlet.multipart.*)의 크기를 넘은 파일 올리기(docs/42). 본문을 끝까지 읽지 않는다. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+        return handleBusiness(new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE));
     }
 
     /**

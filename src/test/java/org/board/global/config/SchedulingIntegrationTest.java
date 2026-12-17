@@ -70,6 +70,7 @@ public class SchedulingIntegrationTest {
     public static final String AUDIT_LOG_CLEANUP = "org.board.audit.service.AdminAuditLogService.deleteOld";
     public static final String REFRESH_TOKEN_CLEANUP = "org.board.member.service.RefreshTokenService.deleteExpired";
     public static final String MEMBER_TOKEN_CLEANUP = "org.board.member.service.PasswordResetService.deleteUnusableTokens";
+    public static final String ATTACHMENT_CLEANUP = "org.board.attachment.service.AttachmentService.deleteOrphans";
 
     @Test
     void 세션_모드에서도_알림_정리가_설정한_시각으로_등록되고_리프레시_토큰_정리는_없다() {
@@ -77,6 +78,7 @@ public class SchedulingIntegrationTest {
                 .containsEntry(NOTIFICATION_CLEANUP, "0 15 2 * * *")
                 .containsEntry(MEMBER_TOKEN_CLEANUP, "0 0 5 * * *") // 메일 토큰 정리(docs/28)
                 .containsEntry(AUDIT_LOG_CLEANUP, "0 45 4 * * *") // 관리자 작업 기록 정리(docs/40)
+                .containsEntry(ATTACHMENT_CLEANUP, "0 15 * * * *") // 고아 첨부 정리(docs/42)
                 .doesNotContainKey(REFRESH_TOKEN_CLEANUP);
     }
 

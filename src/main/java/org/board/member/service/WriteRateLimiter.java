@@ -15,7 +15,7 @@ import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 회원별 글·댓글 작성 수와 글 수정 수(docs/36)를 메모리에 세고, 기준 시간(슬라이딩 윈도) 안에 한도만큼 썼으면 429로 막는다(docs/20).
+ * 회원별 글·댓글 작성 수, 글 수정 수(docs/36), 파일 올리기 수(docs/42)를 메모리에 세고, 기준 시간(슬라이딩 윈도) 안에 한도만큼 썼으면 429로 막는다(docs/20).
  * 성공한 작성만 센다. 호출하는 쪽은 회원 행을 잠근 채로 {@link #checkAllowed} → 저장 → {@link #record} 순서로 부르므로
  * 같은 회원의 동시 요청도 차례로 처리되어 한도를 넘지 않는다. 관리자는 제한하지 않는다.
  * 앱을 재시작하면 초기화되고 서버가 여러 대면 공유되지 않는다(09의 LoginAttemptService와 같음).
@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class WriteRateLimiter {
 
-    public enum Target { POST, COMMENT, POST_EDIT }
+    public enum Target { POST, COMMENT, POST_EDIT, ATTACHMENT }
 
     /** 이 개수를 넘으면 기준 시간이 지난 기록을 정리한다. */
     private static final int CLEANUP_THRESHOLD = 10_000;
@@ -35,6 +35,7 @@ public class WriteRateLimiter {
     private final int postLimit;
     private final int commentLimit;
     private final int postEditLimit;
+    private final int attachmentLimit;
     private final Duration window;
     private final Clock clock;
 
@@ -42,14 +43,17 @@ public class WriteRateLimiter {
     public WriteRateLimiter(@Value("${board.write-limit.post:3}") int postLimit,
                             @Value("${board.write-limit.comment:10}") int commentLimit,
                             @Value("${board.write-limit.post-edit:5}") int postEditLimit,
+                            @Value("${board.write-limit.attachment:10}") int attachmentLimit,
                             @Value("${board.write-limit.window:1m}") Duration window) {
-        this(postLimit, commentLimit, postEditLimit, window, Clock.systemUTC());
+        this(postLimit, commentLimit, postEditLimit, attachmentLimit, window, Clock.systemUTC());
     }
 
-    WriteRateLimiter(int postLimit, int commentLimit, int postEditLimit, Duration window, Clock clock) {
+    WriteRateLimiter(int postLimit, int commentLimit, int postEditLimit, int attachmentLimit, Duration window,
+                     Clock clock) {
         this.postLimit = postLimit;
         this.commentLimit = commentLimit;
         this.postEditLimit = postEditLimit;
+        this.attachmentLimit = attachmentLimit;
         this.window = window;
         this.clock = clock;
     }
@@ -108,6 +112,7 @@ public class WriteRateLimiter {
             case POST -> postLimit;
             case COMMENT -> commentLimit;
             case POST_EDIT -> postEditLimit;
+            case ATTACHMENT -> attachmentLimit;
         };
     }
 
@@ -116,6 +121,7 @@ public class WriteRateLimiter {
             case POST -> ErrorCode.POST_RATE_LIMITED;
             case COMMENT -> ErrorCode.COMMENT_RATE_LIMITED;
             case POST_EDIT -> ErrorCode.POST_EDIT_RATE_LIMITED;
+            case ATTACHMENT -> ErrorCode.ATTACHMENT_RATE_LIMITED;
         };
     }
 
