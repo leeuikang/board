@@ -76,7 +76,8 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 수정 (본인만)")
-    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.COMMENT_NOT_FOUND})
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.COMMENT_NOT_FOUND,
+            ErrorCode.REPORTED_COMMENT_LOCKED})
     @PutMapping("/api/comments/{id}")
     public CommentResponse update(Principal principal, @PathVariable Long id,
                                   @Valid @RequestBody CommentUpdateRequest request) {
@@ -100,7 +101,7 @@ public class CommentController {
     }
 
     @Operation(summary = "댓글 삭제 (본인·관리자, 답글이 있으면 삭제 표시)")
-    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.COMMENT_NOT_FOUND})
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.COMMENT_NOT_FOUND, ErrorCode.REPORTED_COMMENT_LOCKED})
     @DeleteMapping("/api/comments/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Principal principal, @PathVariable Long id) {

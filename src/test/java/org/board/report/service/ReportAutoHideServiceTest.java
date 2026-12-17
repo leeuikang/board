@@ -225,15 +225,14 @@ class ReportAutoHideServiceTest {
     }
 
     @Test
-    void 숨긴_뒤_작성자가_고쳐도_숨김은_그대로다() {
+    void 숨긴_글은_신고가_처리될_때까지_작성자가_고칠_수_없다() { // (42 이후) 전에는 고쳐도 숨김만 그대로였다
         Long id = post(writer, "신고된 글").getId();
         reportPost(id, THRESHOLD);
         flushAndClear();
 
-        PostResponse updated = postService.update(WRITER, id, new PostUpdateRequest(null, "고친 글", "고친 본문"));
-
-        assertThat(updated.hidden()).isTrue();
-        assertThat(updated.title()).isEqualTo("고친 글");
+        assertThatThrownBy(() -> postService.update(WRITER, id, new PostUpdateRequest(null, "고친 글", "고친 본문")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.REPORTED_POST_LOCKED);
         assertThat(postHidden(id)).isTrue();
     }
 
@@ -332,12 +331,15 @@ class ReportAutoHideServiceTest {
         assertThat(reportService.findPendingComments(ADMIN, 0, 10).content())
                 .extracting(ReportedCommentResponse::hidden).containsOnly(true);
 
-        // 숨긴 뒤 고쳐도 그대로 숨겨져 있다
-        assertThat(commentService.update(WRITER, top.getId(), new CommentUpdateRequest("고친 댓글")).hidden()).isTrue();
+        // 신고가 처리될 때까지 작성자는 고칠 수 없고(docs/42), 기각하면 숨김이 풀리고 다시 고칠 수 있다
+        assertThatThrownBy(() -> commentService.update(WRITER, top.getId(), new CommentUpdateRequest("고친 댓글")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.REPORTED_COMMENT_LOCKED);
         assertThat(commentHidden(top.getId())).isTrue();
 
         reportService.dismissComment(ADMIN, top.getId());
         assertThat(commentHidden(top.getId())).isFalse();
+        commentService.update(WRITER, top.getId(), new CommentUpdateRequest("고친 댓글"));
         assertThat(commentService.findAllByPost(VIEWER, post.getId(), 0, 10).content().get(0).content())
                 .isEqualTo("고친 댓글");
     }
@@ -352,7 +354,7 @@ class ReportAutoHideServiceTest {
         flushAndClear();
         reportComment(deleted.getId(), THRESHOLD);
         reportComment(hiddenAndBlocked.getId(), THRESHOLD);
-        commentService.delete(WRITER, deleted.getId()); // 답글이 있어 삭제 표시만 된다
+        commentService.delete(ADMIN, deleted.getId()); // 신고된 댓글은 관리자가 지운다(docs/42). 답글이 있어 삭제 표시만 된다
         memberBlockRepository.save(new MemberBlock(memberRepository.findByEmail(VIEWER).orElseThrow(),
                 memberRepository.findByEmail(WRITER).orElseThrow()));
         flushAndClear();

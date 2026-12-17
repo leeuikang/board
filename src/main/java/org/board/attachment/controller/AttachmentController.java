@@ -51,7 +51,7 @@ public class AttachmentController {
     }
 
     /**
-     * 올릴 때 확인한 형식으로만 준다(nosniff). 원래 이름은 Content-Disposition에 RFC 5987로 인코딩한다.
+     * 올릴 때 확인한 형식으로만 주고(nosniff), CSP로 응답 안의 스크립트 실행을 막는다. 원래 이름은 Content-Disposition에 RFC 5987로 인코딩한다.
      * 볼 수 있는 사람이 바뀔 수 있어(글 숨김) 공용 캐시에는 두지 않는다.
      */
     @Operation(summary = "파일 받기 (글을 볼 수 있는 사람, 붙지 않은 파일은 올린 회원만)")
@@ -64,6 +64,8 @@ public class AttachmentController {
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .contentLength(file.size())
                 .header("X-Content-Type-Options", "nosniff")
+                // 폴리글랏 파일(이미지 헤더 + HTML)이 문서로 열려도 스크립트가 돌지 않고 같은 출처에서 격리된다
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
                         .filename(file.originalName(), StandardCharsets.UTF_8).build().toString())
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())

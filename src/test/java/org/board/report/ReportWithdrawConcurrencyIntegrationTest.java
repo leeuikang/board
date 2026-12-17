@@ -72,6 +72,9 @@ class ReportWithdrawConcurrencyIntegrationTest {
     @Test
     void 탈퇴_신고_글_삭제가_동시에_와도_500이_아니고_401을_받은_신고는_남지_않는다() throws Exception {
         MockHttpSession writer = signUpAndLogin("writer@report-race.com");
+        // 신고된 글은 작성자가 지울 수 없어(docs/42) 관리자가 지운다
+        MockHttpSession admin = signUpAndLogin("admin@report-race.com");
+        jdbcTemplate.update("update member set role = 'ADMIN' where email = ?", "admin@report-race.com");
         ExecutorService executor = Executors.newFixedThreadPool(4);
         try {
             for (int round = 0; round < ROUNDS; round++) {
@@ -105,7 +108,7 @@ class ReportWithdrawConcurrencyIntegrationTest {
                 });
                 Future<Integer> deletePost = executor.submit(() -> {
                     start.await();
-                    return mockMvc.perform(delete("/api/posts/" + reportedAndDeleted).session(writer))
+                    return mockMvc.perform(delete("/api/posts/" + reportedAndDeleted).session(admin))
                             .andReturn().getResponse().getStatus();
                 });
                 start.countDown();
