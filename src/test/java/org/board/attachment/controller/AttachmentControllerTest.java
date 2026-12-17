@@ -83,6 +83,7 @@ class AttachmentControllerTest {
                 .andExpect(header().string("Content-Type", "image/png"))
                 .andExpect(header().string("Content-Length", "3"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Security-Policy", "default-src 'none'; sandbox"))
                 .andExpect(header().string("Content-Disposition",
                         org.hamcrest.Matchers.containsString("filename*=UTF-8''%EA%B3%A0%EC%96%91%EC%9D%B4%20%22%EC%82%AC%EC%A7%84%22.png")))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")))

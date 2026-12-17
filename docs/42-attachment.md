@@ -21,7 +21,7 @@
 - **형식:** 이미지(JPEG·PNG·GIF·WebP)만 받습니다. 확장자나 요청의 `Content-Type`을 믿지 않고 **파일 앞부분(매직 바이트)으로 형식을 확인**합니다. SVG는 스크립트를 담을 수 있어 받지 않습니다.
 - **크기·개수:** 파일 하나 5MB(`board.attachment.max-file-size`), 글 하나에 5개까지(`board.attachment.max-per-post`). 크기는 Spring의 multipart 설정(`spring.servlet.multipart.max-file-size`가 같은 값을 씀)으로도 막아 큰 요청을 끝까지 읽지 않습니다. 크기 초과는 413입니다(01의 오류 형식에 새 오류 코드).
 - **저장:** 파일은 DB가 아닌 디스크(`board.attachment.dir`)에 서버가 만든 이름(UUID)으로 저장합니다. 원래 이름은 DB에만 두고(255자로 자름), 경로에 쓰지 않아 경로 조작(`../`)이 통하지 않습니다. 저장소는 인터페이스(`AttachmentStorage`) 하나 뒤에 두어 나중에 S3 등으로 바꿀 수 있게 합니다.
-- **받기 응답 헤더:** 저장할 때 확인한 `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition`(원래 이름, RFC 5987 인코딩), 캐시 헤더. 브라우저가 파일을 다른 형식으로 해석하지 못하게 합니다.
+- **받기 응답 헤더:** 저장할 때 확인한 `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`(리뷰 후 추가, 아래 결정), `Content-Disposition`(원래 이름, RFC 5987 인코딩), 캐시 헤더. 브라우저가 파일을 다른 형식으로 해석하지 못하게 합니다.
 - **누가 받나:** 글에 붙은 파일은 그 글을 볼 수 있는 사람이 받습니다. 붙지 않은 파일은 올린 회원만 받습니다. 신고로 숨긴 글(33)의 파일은 작성자·관리자만, 그 밖에는 404입니다.
 - **붙이기 확인:** `attachmentIds`의 파일은 요청한 회원이 올린 것이어야 하고 다른 글에 붙어 있지 않아야 합니다. 아니면 400입니다(남의 파일인지 따로 알려 주지 않음). 같은 파일을 두 글에 동시에 붙이면 한쪽만 성공합니다(아래 잠금).
 - **수정:** `attachmentIds`를 빼면 첨부를 바꾸지 않고, 보내면 그 목록으로 바꿉니다(빠진 파일은 글에서 떼어져 정리 대상이 됨). 첨부 변경은 수정 이력(36)에 남기지 않습니다.
@@ -65,6 +65,7 @@
 - **숨긴 글의 첨부:** 작성자·관리자가 아닌 사람이 보는 상세는 제목·본문처럼 `attachments`도 빈 배열로 가립니다.
 - **수정 시각:** 첨부만 바꾼 수정은 글 행을 바꾸지 않아 글의 `updatedAt`이 그대로입니다.
 - **받기 헤더:** 이미지라 `Content-Disposition: inline`으로 브라우저에 바로 보여 주고, 볼 수 있는 사람이 바뀔 수 있어(글 숨김) `Cache-Control: private, max-age=3600`으로 공용 캐시에는 두지 않습니다.
+- **CSP (리뷰 후 추가):** 앞부분만 진짜 이미지이고 뒤에 HTML을 붙인 폴리글랏 파일은 매직 바이트 확인을 통과합니다. `nosniff`만으로도 이미지로 다뤄지지만, 응답이 API와 같은 출처에서 나가므로 한 겹 더 `Content-Security-Policy: default-src 'none'; sandbox`를 붙여 문서로 열려도 스크립트가 돌지 않고 같은 출처의 쿠키·API와 격리되게 합니다. `<img>`로 보여 주거나 주소를 여는 것은 그대로 됩니다. 첨부를 다른 도메인에서 내려주는 방법은 인프라가 바뀌어 범위 밖입니다.
 - **운영 저장 폴더:** 기본값은 `./data/attachments`(`.gitignore`에 `/data/`)이고, 운영에서는 환경변수 `BOARD_ATTACHMENT_DIR`로 배포와 무관하게 남는 폴더를 지정합니다(README "설정 (운영)").
 - **multipart 요청 한도:** `spring.servlet.multipart.max-request-size`는 6MB로 고정입니다. `board.attachment.max-file-size`를 그보다 크게 올릴 때는 함께 올립니다.
 - **패키지:** `attachment/`에 controller·service·repository·domain·dto와 저장소 구현을 두는 `storage`를 둡니다.

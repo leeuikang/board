@@ -102,7 +102,7 @@ Spring Boot 게시판 프로젝트.
 | 글 수정 이력 🔒 | GET | /api/posts/{id}/revisions?page=0&size=10 | 200 + 페이지 (`{id, title, content, editedAt}`, 최신 수정순, 작성자·관리자만, 아니면 403, 없는 글은 404) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 글에 딸린 데이터도 함께 삭제, 무엇이 지워지는지는 [연쇄 삭제](docs/00-overview.md#동시-요청-처리). 처리되지 않은 신고가 있는 글은 작성자도 지울 수 없어 409, 관리자는 지움, 42) |
 | 파일 올리기 🔒 | POST | /api/attachments | 201 `{id, originalName, contentType, size, url}` (multipart의 `file`, JPEG·PNG·GIF·WebP만, 형식은 파일 앞부분으로 확인. 빈 파일·없는 파일·다른 형식(SVG 포함)은 400, 5MB를 넘으면 413, 정지·이메일 미인증은 403, 1분에 10개를 넘으면 429(`Retry-After` 포함, 관리자 제외), 24시간 안에 글에 붙이지 않으면 지워짐, 42) |
-| 파일 받기 | GET | /api/attachments/{id} | 200 + 파일 (올릴 때 확인한 `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`(원래 이름), `Cache-Control: private`. 글에 붙지 않은 파일은 올린 회원만, 신고로 숨긴 글의 파일은 작성자·관리자만, 그 밖과 없는 파일은 404, 42) |
+| 파일 받기 | GET | /api/attachments/{id} | 200 + 파일 (올릴 때 확인한 `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Content-Disposition: inline`(원래 이름), `Cache-Control: private`. 글에 붙지 않은 파일은 올린 회원만, 신고로 숨긴 글의 파일은 작성자·관리자만, 그 밖과 없는 파일은 404, 42) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈. 신고로 숨긴 남의 글(관리자 제외)은 404) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
 | 스크랩 🔒 | POST | /api/posts/{id}/bookmarks | 204 (이미 스크랩했어도 204) |
