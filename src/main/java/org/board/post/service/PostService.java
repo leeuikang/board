@@ -1,5 +1,7 @@
 package org.board.post.service;
 
+import org.board.attachment.dto.AttachmentResponse;
+import org.board.attachment.service.AttachmentService;
 import org.board.audit.domain.AdminAuditAction;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
@@ -53,13 +55,14 @@ public class PostService {
     private final PostRevisionRepository postRevisionRepository;
     private final MentionNotifier mentionNotifier;
     private final AdminAuditLogService adminAuditLogService;
+    private final AttachmentService attachmentService;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
                        ViewCountDeduplicator viewCountDeduplicator,
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
-                       AdminAuditLogService adminAuditLogService) {
+                       AdminAuditLogService adminAuditLogService, AttachmentService attachmentService) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -70,6 +73,7 @@ public class PostService {
         this.postRevisionRepository = postRevisionRepository;
         this.mentionNotifier = mentionNotifier;
         this.adminAuditLogService = adminAuditLogService;
+        this.attachmentService = attachmentService;
     }
 
     @Transactional
@@ -84,8 +88,11 @@ public class PostService {
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST, member);
         Post post = postRepository.save(new Post(request.title(), request.content(), member, board));
         mentionNotifier.notifyFromPost(post, request.mentionIds()); // 멘션 알림(docs/38)
+        if (request.attachmentIds() != null) { // 회원 → 게시판 다음에 첨부를 잠근다(docs/42)
+            attachmentService.replace(post, member, request.attachmentIds());
+        }
         writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
-        return PostResponse.from(post);
+        return PostResponse.from(post, attachmentService.findByPost(post.getId()));
     }
 
     /**
@@ -177,7 +184,7 @@ public class PostService {
     private PostResponse toResponse(Post post, String viewerEmail) {
         boolean canSee = !post.isHidden() || viewerEmail != null && (post.isWrittenBy(viewerEmail)
                 || memberRepository.findByEmail(viewerEmail).map(Member::isAdmin).orElse(false));
-        return PostResponse.from(post, !canSee);
+        return PostResponse.from(post, !canSee, attachmentService.findByPost(post.getId()));
     }
 
     /**
@@ -197,6 +204,10 @@ public class PostService {
             checkCanWriteIn(target, member); // 옮길 게시판 기준. 공지로는 관리자만 옮긴다
             post.moveTo(target);
         }
+        // 첨부는 바꿔도 수정 이력·속도 제한과 무관하다. 속도 제한 기록(메모리) 앞에서 400을 내도록 먼저 바꾼다(docs/42)
+        if (request.attachmentIds() != null) {
+            attachmentService.replace(post, member, request.attachmentIds());
+        }
         boolean edited = !request.title().equals(post.getTitle()) || !request.content().equals(post.getContent());
         if (edited) {
             writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST_EDIT, member);
@@ -205,7 +216,7 @@ public class PostService {
             writeRateLimiter.record(WriteRateLimiter.Target.POST_EDIT, member);
         }
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
-        return PostResponse.from(post);
+        return PostResponse.from(post, attachmentService.findByPost(id));
     }
 
     /**

@@ -18,7 +18,7 @@ import static org.board.member.service.WriteRateLimiter.Target.POST;
 class WriteRateLimiterTest {
 
     LoginAttemptServiceTest.MutableClock clock = new LoginAttemptServiceTest.MutableClock();
-    WriteRateLimiter limiter = new WriteRateLimiter(3, 10, 5, Duration.ofMinutes(1), clock);
+    WriteRateLimiter limiter = new WriteRateLimiter(3, 10, 5, 10, Duration.ofMinutes(1), clock);
 
     Member alice = member(1L);
     Member bob = member(2L);
@@ -88,6 +88,16 @@ class WriteRateLimiterTest {
         RateLimitException e = catchThrowableOfType(RateLimitException.class,
                 () -> limiter.checkAllowed(COMMENT, alice));
         assertThat(e.getErrorCode()).isEqualTo(ErrorCode.COMMENT_RATE_LIMITED);
+    }
+
+    @Test
+    void 파일_올리기_한도는_글과_따로_센다() {
+        write(POST, alice, 3);
+        write(WriteRateLimiter.Target.ATTACHMENT, alice, 10);
+
+        RateLimitException e = catchThrowableOfType(RateLimitException.class,
+                () -> limiter.checkAllowed(WriteRateLimiter.Target.ATTACHMENT, alice));
+        assertThat(e.getErrorCode()).isEqualTo(ErrorCode.ATTACHMENT_RATE_LIMITED);
     }
 
     @Test

@@ -47,7 +47,8 @@ public class PostController {
 
     @Operation(summary = "게시글 작성")
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.MEMBER_SUSPENDED, ErrorCode.EMAIL_NOT_VERIFIED,
-            ErrorCode.ADMIN_ONLY_BOARD, ErrorCode.POST_RATE_LIMITED})
+            ErrorCode.ADMIN_ONLY_BOARD, ErrorCode.POST_RATE_LIMITED, ErrorCode.INVALID_ATTACHMENTS,
+            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {
@@ -103,9 +104,11 @@ public class PostController {
         return postService.findById(id, principal == null ? null : principal.getName(), request.getRemoteAddr());
     }
 
-    @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김, 제목·본문이 바뀌면 이전 내용을 이력으로 남김)")
+    @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김, 제목·본문이 바뀌면 이전 내용을 이력으로 남김)",
+            description = "attachmentIds를 주면 첨부를 그 목록으로 바꾸고(빈 배열이면 모두 뗌), 빼면 그대로 둔다.")
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.ADMIN_ONLY_BOARD,
-            ErrorCode.POST_NOT_FOUND, ErrorCode.POST_EDIT_RATE_LIMITED})
+            ErrorCode.POST_NOT_FOUND, ErrorCode.POST_EDIT_RATE_LIMITED, ErrorCode.INVALID_ATTACHMENTS,
+            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED})
     @PutMapping("/{id}")
     public PostResponse update(Principal principal, @PathVariable Long id,
                                @Valid @RequestBody PostUpdateRequest request) {

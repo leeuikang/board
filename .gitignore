@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### uploaded attachments (docs/42, board.attachment.dir) ###
+/data/

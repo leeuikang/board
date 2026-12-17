@@ -84,6 +84,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
   - Tomcat은 기본으로 사설 IP 대역의 프록시만 믿습니다. 프록시가 공인 IP라면 `server.tomcat.remoteip.internal-proxies`를 지정합니다.
 - 세션 쿠키 `Secure`는 11에서 이미 켰습니다.
 - (19 이후) `prod` 프로필은 API 문서(`springdoc.api-docs`·`springdoc.swagger-ui`)를 끕니다. 문서 경로는 404입니다.
+- (42 이후) 파일 올리기(42) 때문에 프록시의 요청 본문 한도를 `spring.servlet.multipart.max-request-size`(6MB) 이상으로 둡니다. 더 작으면 프록시가 앱의 `{status, message}`가 아닌 413을 돌려줍니다.
 
 ### 보안 이벤트 로그
 지금은 처리되지 않은 예외(500)만 로그에 남습니다(`GlobalExceptionHandler`). 공격을 알아차리고 사고 후 추적할 수 있게 아래를 남깁니다.
