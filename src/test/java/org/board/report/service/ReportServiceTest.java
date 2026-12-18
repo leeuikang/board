@@ -10,6 +10,7 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
+import org.board.notification.service.ReportProcessedNotifier;
 import org.board.member.service.SecurityEventLogger;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
@@ -31,7 +32,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({AdminAuditLogService.class, ReportService.class, SecurityEventLogger.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, ReportService.class, SecurityEventLogger.class, ReportProcessedNotifier.class,
+        JpaAuditingConfig.class})
 class ReportServiceTest {
 
     @Autowired

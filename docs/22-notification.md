@@ -22,6 +22,7 @@
 - 알림 항목: `{id, type, postId, commentId, actor(닉네임), createdAt, read}`. 내용은 담지 않고, 클라이언트가 글로 이동해 봅니다.
   - `type`은 `COMMENT`(내 글에 댓글)·`REPLY`(내 댓글에 답글), `commentId`는 새로 달린 댓글·답글, `actor`는 지금 닉네임(탈퇴했으면 "탈퇴한 회원")입니다. (27 이후) `actorId`(행동한 회원 id, 탈퇴했으면 null)도 들어갑니다.
 - (38 이후) 멘션 알림 `MENTION`이 더해졌습니다. 글에서 부른 멘션은 `commentId`가 null입니다(`notification.comment_id` null 허용, 38).
+- (45 이후) 신고 처리 완료 알림 `REPORT_PROCESSED`가 더해졌습니다. 신고를 승인·기각하면 처리된 신고를 한 회원이 받고, 글·댓글·행동한 회원이 없어 `postId`·`commentId`·`actor`·`actorId`가 null이며 내 신고 정보(`report`)를 담습니다. 이를 위해 `notification.post_id`·`actor_id`가 null 허용이 되었습니다(V30). 글을 가리키지 않으므로 글이 지워져도 남습니다([45](45-report-result-notification.md)).
 - **답글에 단 답글(결정, 리뷰 후):** 15대로 최상위 댓글에 붙지만, 알림은 **답한 답글의 작성자**가 받습니다(최상위 댓글 작성자는 받지 않음). 답한 답글이 내 것이면 만들지 않습니다.
 - 정지된 회원(21)도 알림을 받고 조회·읽음 처리할 수 있습니다(쓰기가 아님).
 

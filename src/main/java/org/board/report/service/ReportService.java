@@ -10,16 +10,19 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
+import org.board.notification.service.ReportProcessedNotifier;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.domain.CommentReport;
 import org.board.report.domain.PostReport;
 import org.board.report.domain.ReportReason;
+import org.board.report.domain.ReportTarget;
 import org.board.report.dto.ReportCreateRequest;
 import org.board.report.dto.ReportedCommentResponse;
 import org.board.report.dto.ReportedPostResponse;
 import org.board.report.repository.CommentReportReasonCount;
 import org.board.report.repository.CommentReportRepository;
+import org.board.report.repository.PendingReport;
 import org.board.report.repository.PostReportRepository;
 import org.board.report.repository.ReportReasonCount;
 import org.board.report.repository.ReportedCommentRow;
@@ -48,13 +51,14 @@ public class ReportService {
     private final MemberRepository memberRepository;
     private final SecurityEventLogger securityEventLogger;
     private final AdminAuditLogService adminAuditLogService;
+    private final ReportProcessedNotifier reportProcessedNotifier;
     private final int autoHideThreshold;
     private final Duration autoHideMinMemberAge;
 
     public ReportService(PostReportRepository reportRepository, CommentReportRepository commentReportRepository,
                          CommentRepository commentRepository, PostRepository postRepository,
                          MemberRepository memberRepository, SecurityEventLogger securityEventLogger,
-                         AdminAuditLogService adminAuditLogService,
+                         AdminAuditLogService adminAuditLogService, ReportProcessedNotifier reportProcessedNotifier,
                          @Value("${board.report.auto-hide-threshold}") int autoHideThreshold,
                          @Value("${board.report.auto-hide-min-member-age}") Duration autoHideMinMemberAge) {
         this.reportRepository = reportRepository;
@@ -64,6 +68,7 @@ public class ReportService {
         this.memberRepository = memberRepository;
         this.securityEventLogger = securityEventLogger;
         this.adminAuditLogService = adminAuditLogService;
+        this.reportProcessedNotifier = reportProcessedNotifier;
         this.autoHideThreshold = autoHideThreshold;
         this.autoHideMinMemberAge = autoHideMinMemberAge;
     }
@@ -125,6 +130,7 @@ public class ReportService {
 
     /**
      * 문제없는 글: 그 글의 처리되지 않은 신고를 모두 처리됨으로 바꾸고, 신고로 숨겼으면 다시 보이게 한다(docs/33).
+     * 신고한 회원에게 처리 완료를 알린다(docs/45).
      * 글을 잠가 동시 신고·삭제와 겹치지 않게 한다.
      */
     @Transactional
@@ -132,12 +138,14 @@ public class ReportService {
         Member admin = requireAdmin(email);
         postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        List<PendingReport> pending = reportRepository.findPendingByPostId(postId); // 처리 완료 알림용(docs/45)
         int dismissed = reportRepository.dismissPendingByPostId(postId, LocalDateTime.now());
         securityEventLogger.reportsDismissed(admin.getId(), postId, dismissed);
         boolean unhidden = postRepository.unhide(postId) > 0;
         if (unhidden) {
             securityEventLogger.postUnhidden(admin.getId(), postId);
         }
+        reportProcessedNotifier.notifyProcessed(ReportTarget.POST, pending);
         adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_DISMISSED, postId,
                 dismissedDetail(dismissed, unhidden));
     }
@@ -205,6 +213,7 @@ public class ReportService {
 
     /**
      * 문제없는 댓글: 처리되지 않은 신고를 모두 처리됨으로 바꾸고, 신고로 숨겼으면 다시 보이게 한다(docs/33).
+     * 신고한 회원에게 처리 완료를 알린다(docs/45).
      * 글을 잠가 동시 신고·삭제와 겹치지 않게 한다.
      */
     @Transactional
@@ -215,12 +224,14 @@ public class ReportService {
         if (commentRepository.findById(commentId).filter(c -> !c.isDeleted()).isEmpty()) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
+        List<PendingReport> pending = commentReportRepository.findPendingByCommentId(commentId); // docs/45
         int dismissed = commentReportRepository.dismissPendingByCommentId(commentId, LocalDateTime.now());
         securityEventLogger.commentReportsDismissed(admin.getId(), commentId, dismissed);
         boolean unhidden = commentRepository.unhide(commentId) > 0;
         if (unhidden) {
             securityEventLogger.commentUnhidden(admin.getId(), commentId);
         }
+        reportProcessedNotifier.notifyProcessed(ReportTarget.COMMENT, pending);
         adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_DISMISSED, commentId,
                 dismissedDetail(dismissed, unhidden));
     }

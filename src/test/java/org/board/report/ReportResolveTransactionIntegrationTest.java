@@ -9,6 +9,7 @@ import org.board.comment.repository.CommentRepository;
 import org.board.member.domain.Member;
 import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
+import org.board.notification.repository.NotificationRepository;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.report.domain.CommentReport;
@@ -18,6 +19,7 @@ import org.board.report.dto.ReportResolveRequest;
 import org.board.report.repository.CommentReportRepository;
 import org.board.report.repository.PostReportRepository;
 import org.board.report.service.ReportResolveService;
+import org.board.report.service.ReportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,12 +30,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 
-/** 신고 승인(docs/41)의 삭제·정지·작업 기록은 한 트랜잭션이다: 마지막 기록이 실패하면 삭제와 정지도 되돌려진다. */
+/**
+ * 신고 승인(docs/41)의 삭제·정지·작업 기록·처리 완료 알림(docs/45)은 한 트랜잭션이다: 마지막 기록이 실패하면 삭제와 정지,
+ * 알림도 되돌려진다.
+ */
 @SpringBootTest
 class ReportResolveTransactionIntegrationTest {
 
     @Autowired
     ReportResolveService reportResolveService;
+    @Autowired
+    ReportService reportService;
     @MockitoSpyBean
     AdminAuditLogRepository adminAuditLogRepository;
     @Autowired
@@ -48,6 +55,8 @@ class ReportResolveTransactionIntegrationTest {
     CommentRepository commentRepository;
     @Autowired
     CommentReportRepository commentReportRepository;
+    @Autowired
+    NotificationRepository notificationRepository;
 
     @Test
     void 승인_기록이_실패하면_정지와_삭제도_되돌려진다() {
@@ -69,6 +78,8 @@ class ReportResolveTransactionIntegrationTest {
         assertThat(postRepository.existsById(post.getId())).isTrue();
         assertThat(postReportRepository.countByPostIdAndDismissedAtIsNull(post.getId())).isOne();
         assertThat(memberRepository.findById(writer.getId()).orElseThrow().isSuspended()).isFalse();
+        assertThat(notificationRepository.countByRecipientIdAndReadAtIsNull(reporter.getId()))
+                .as("처리 완료 알림(docs/45)도 남지 않는다").isZero();
     }
 
     @Test
@@ -92,5 +103,27 @@ class ReportResolveTransactionIntegrationTest {
         assertThat(commentRepository.findById(parent.getId()).orElseThrow().isDeleted()).isFalse();
         assertThat(commentReportRepository.countByCommentIdAndDismissedAtIsNull(parent.getId())).isOne();
         assertThat(memberRepository.findById(writer.getId()).orElseThrow().isSuspended()).isFalse();
+        assertThat(notificationRepository.countByRecipientIdAndReadAtIsNull(reporter.getId()))
+                .as("처리 완료 알림(docs/45)도 남지 않는다").isZero();
+    }
+
+    @Test
+    void 기각_기록이_실패하면_신고_처리와_처리_완료_알림도_되돌려진다() {
+        Member admin = new Member("admin@dismiss-tx.com", "encoded", "관리자");
+        admin.changeRole(Role.ADMIN);
+        memberRepository.save(admin);
+        Member writer = memberRepository.save(new Member("writer@dismiss-tx.com", "encoded", "작성자"));
+        Member reporter = memberRepository.save(new Member("reporter@dismiss-tx.com", "encoded", "신고자"));
+        Post post = postRepository.save(new Post("제목", "본문", writer, boardRepository.findByCode("FREE").orElseThrow()));
+        postReportRepository.save(new PostReport(post, reporter, ReportReason.SPAM, null));
+        doThrow(new IllegalStateException("기록 실패")).when(adminAuditLogRepository)
+                .save(argThat((AdminAuditLog log) -> log != null
+                        && log.getAction() == AdminAuditAction.POST_REPORTS_DISMISSED));
+
+        assertThatThrownBy(() -> reportService.dismiss("admin@dismiss-tx.com", post.getId()))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(postReportRepository.countByPostIdAndDismissedAtIsNull(post.getId())).isOne();
+        assertThat(notificationRepository.countByRecipientIdAndReadAtIsNull(reporter.getId())).isZero();
     }
 }

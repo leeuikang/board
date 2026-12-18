@@ -53,7 +53,7 @@ class NotificationSettingControllerTest {
         mockMvc.perform(get(URL))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"COMMENT": true, "REPLY": false, "MENTION": true}
+                        {"COMMENT": true, "REPLY": false, "MENTION": true, "REPORT_PROCESSED": true}
                         """, JsonCompareMode.STRICT));
     }
 
@@ -81,7 +81,7 @@ class NotificationSettingControllerTest {
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message")
-                        .value("알림 종류는 COMMENT, REPLY, MENTION 중 하나이고 값은 true 또는 false여야 합니다."));
+                        .value("알림 종류는 COMMENT, REPLY, MENTION, REPORT_PROCESSED 중 하나이고 값은 true 또는 false여야 합니다."));
     }
 
     @Test

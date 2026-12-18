@@ -100,14 +100,14 @@ class NotificationSettingServiceTest {
     void 바꾸지_않은_회원은_모든_종류가_켜져_있다() {
         assertThat(settingService.findMine(OWNER).settings()).containsExactly(
                 Map.entry(NotificationType.COMMENT, true), Map.entry(NotificationType.REPLY, true),
-                Map.entry(NotificationType.MENTION, true));
+                Map.entry(NotificationType.MENTION, true), Map.entry(NotificationType.REPORT_PROCESSED, true));
     }
 
     @Test
     void 준_종류만_바꾸고_모든_종류의_현재_값을_돌려준다() {
         assertThat(update(OWNER, Map.of("MENTION", false))).containsExactly(
                 Map.entry(NotificationType.COMMENT, true), Map.entry(NotificationType.REPLY, true),
-                Map.entry(NotificationType.MENTION, false));
+                Map.entry(NotificationType.MENTION, false), Map.entry(NotificationType.REPORT_PROCESSED, true));
         assertThat(update(OWNER, Map.of("COMMENT", false, "MENTION", false))).containsEntry(NotificationType.COMMENT, false)
                 .containsEntry(NotificationType.REPLY, true).containsEntry(NotificationType.MENTION, false);
         assertThat(update(OWNER, Map.of("MENTION", true, "REPLY", true))).containsEntry(NotificationType.COMMENT, false)

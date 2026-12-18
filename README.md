@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-43 / 44 단계 완료
+44 / 46 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -55,6 +55,8 @@ Spring Boot 게시판 프로젝트.
 | 42 | [이미지·파일 첨부](docs/42-attachment.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 43 | [첨부 한계 보완](docs/43-attachment-limits.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 44 | [내가 누른 좋아요·스크랩 표시](docs/44-my-reactions.md) | ✅ 완료 |
+| 45 | [신고 처리 완료 알림](docs/45-report-result-notification.md) | ✅ 완료 |
+| 46 | [글 목록의 내가 누른 좋아요 표시](docs/46-list-liked.md) | ⬜ 예정 |
 
 ## 구현된 API
 
@@ -81,14 +83,14 @@ Spring Boot 게시판 프로젝트.
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 (신고로 숨긴 글도 `hidden: true`로 나옴) |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외, 신고로 숨긴 댓글은 `hidden: true`, 신고로 숨긴 남의 글이면 제목을 가림) |
 | 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순, 신고로 숨긴 글 제외) |
-| 내 알림 목록 🔒 | GET | /api/members/me/notifications?page=0&size=10 | 200 + 페이지 (`{id, type, postId, commentId, actor, actorId, createdAt, read}`, 최신순, 글에서 부른 멘션이면 `commentId`는 null) |
+| 내 알림 목록 🔒 | GET | /api/members/me/notifications?page=0&size=10 | 200 + 페이지 (`{id, type, postId, commentId, actor, actorId, createdAt, read, report}`, 최신순, 글에서 부른 멘션이면 `commentId`는 null. 신고 처리 완료 알림은 `postId`·`commentId`·`actor`·`actorId`가 null이고 `report: {target, reason, reportedAt}`를 담음, 다른 알림은 `report`가 null, 45) |
 | 회원 차단 🔒 | POST | /api/members/{id}/block | 204 (이미 차단했어도 204, 자기 자신·숫자가 아닌 id는 400, 없는 회원·탈퇴한 회원은 404, 1,000명을 넘으면 409, 상대에게 알리지 않음) |
 | 차단 해제 🔒 | DELETE | /api/members/{id}/block | 204 (차단하지 않았어도 204, 숫자가 아닌 id는 400, 없는 회원·탈퇴한 회원은 404) |
 | 내 차단 목록 🔒 | GET | /api/members/me/blocks?page=0&size=10 | 200 + 페이지 (`{memberId, nickname, blockedAt}`, 최근 차단 순) |
 | 안 읽은 알림 수 🔒 | GET | /api/members/me/notifications/unread-count | 200 `{"count": 3}` |
 | 알림 읽음 🔒 | POST | /api/notifications/{id}/read | 204 (없거나 남의 알림은 404) |
 | 모두 읽음 🔒 | POST | /api/members/me/notifications/read-all | 204 |
-| 내 알림 설정 🔒 | GET | /api/members/me/notification-settings | 200 `{"COMMENT": true, "REPLY": true, "MENTION": true}` (바꾸지 않았으면 모두 true) |
+| 내 알림 설정 🔒 | GET | /api/members/me/notification-settings | 200 `{"COMMENT": true, "REPLY": true, "MENTION": true, "REPORT_PROCESSED": true}` (바꾸지 않았으면 모두 true) |
 | 알림 설정 바꾸기 🔒 | PATCH | /api/members/me/notification-settings | 200 + 모든 종류의 현재 값 (본문에 바꿀 종류만, 예: `{"MENTION": false}`. 모르는 종류·값이 true·false가 아니면 400, 정지·미인증 회원도 됨) |
 | 게시글 작성 🔒 | POST | /api/posts | 201 (본문에 `board` 필수, 없거나 모르는 게시판은 400, 관리자 전용 게시판(공지)에 일반 회원은 403, 이메일 미인증은 403, 1분에 3개를 넘으면 429, 관리자 제외. `mentionIds`(회원 id 배열, 선택)로 부른 회원에게 알림, 5명을 넘거나 양수가 아닌 id는 400. `attachmentIds`(먼저 올린 파일 id 배열, 선택)로 이미지를 붙임, 남의 파일·다른 글에 붙은 파일·없는 파일은 400, 5개를 넘으면 400, 42) |
 | 게시글 목록·검색 | GET | /api/posts?board=&keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `board`가 없으면 관리자 전용 게시판을 뺀 전체, 모르는 게시판은 400, `sort`는 latest·likes·views·comments, 모르는 값은 400, 로그인했으면 차단한 회원의 글 제외(관리자 전용 게시판의 글은 제외하지 않음), 신고로 숨긴 글 제외) |
@@ -119,11 +121,11 @@ Spring Boot 게시판 프로젝트.
 | 댓글 좋아요 🔒 | POST | /api/comments/{id}/likes | 204 (답글도 됨, 이미 눌렀어도 204, 한 번만 셈. 삭제 표시된 댓글, 신고로 숨긴 남의 댓글(관리자 제외), 내가 차단한 회원의 댓글은 404) |
 | 댓글 좋아요 취소 🔒 | DELETE | /api/comments/{id}/likes | 204 (누르지 않았어도 204, 가려진 댓글도 취소 가능) |
 | 신고 목록 (관리자) 🔒 | GET | /api/admin/reports?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 글 단위로, 최근 신고 순, 신고로 숨겨졌는지 `hidden`) |
-| 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 (신고로 숨긴 글을 다시 보이게 함) |
+| 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/dismiss | 204 (신고로 숨긴 글을 다시 보이게 함. 처리한 신고의 신고자에게 처리 완료 알림, 45) |
 | 댓글 신고 목록 (관리자) 🔒 | GET | /api/admin/reports/comments?page=0&size=10 | 200 + 페이지 (처리되지 않은 신고를 댓글 단위로, 최근 신고 순, 신고로 숨겨졌는지 `hidden`) |
-| 댓글 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/dismiss | 204 (신고로 숨긴 댓글을 다시 보이게 함, 없거나 삭제 표시된 댓글은 404) |
-| 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/resolve | 200 `{resolvedCount, suspension, suspendedUntil}` (글을 지움, 본문 `{"suspendDays": 7, "reason": "..."}`를 보내면 작성자도 정지, 둘 다 빼면(`{}`) 삭제만. 한쪽만 보내면 400, 처리되지 않은 신고가 없으면 409, 관리자 작성자를 정지하려 하면 403, 탈퇴한 작성자는 정지를 건너뜀, 이미 같거나 더 긴 정지(영구 포함) 중이면 그대로 둠. `suspension`은 `NONE`(정지 안 보냄)·`APPLIED`(정지함, `suspendedUntil`은 새 끝 시각)·`KEPT`(그대로 둠, 기존 끝 시각, 영구면 null)·`SKIPPED_WITHDRAWN`(탈퇴해 건너뜀), 41) |
-| 댓글 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/resolve | 200 (글 신고 승인과 같은 응답. 답글이 있으면 삭제 표시, 삭제 표시된 댓글은 404) |
+| 댓글 신고 기각 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/dismiss | 204 (신고로 숨긴 댓글을 다시 보이게 함, 없거나 삭제 표시된 댓글은 404. 처리한 신고의 신고자에게 처리 완료 알림, 45) |
+| 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/posts/{postId}/resolve | 200 `{resolvedCount, suspension, suspendedUntil}` (글을 지움, 본문 `{"suspendDays": 7, "reason": "..."}`를 보내면 작성자도 정지, 둘 다 빼면(`{}`) 삭제만. 한쪽만 보내면 400, 처리되지 않은 신고가 없으면 409, 관리자 작성자를 정지하려 하면 403, 탈퇴한 작성자는 정지를 건너뜀, 이미 같거나 더 긴 정지(영구 포함) 중이면 그대로 둠. `suspension`은 `NONE`(정지 안 보냄)·`APPLIED`(정지함, `suspendedUntil`은 새 끝 시각)·`KEPT`(그대로 둠, 기존 끝 시각, 영구면 null)·`SKIPPED_WITHDRAWN`(탈퇴해 건너뜀), 41. 승인한 신고의 신고자에게 처리 완료 알림, 45) |
+| 댓글 신고 승인 (관리자) 🔒 | POST | /api/admin/reports/comments/{commentId}/resolve | 200 (글 신고 승인과 같은 응답. 답글이 있으면 삭제 표시, 삭제 표시된 댓글은 404. 신고자에게 처리 완료 알림, 45) |
 | 역할 변경 (관리자) 🔒 | PUT | /api/admin/members/role | 204 (본문 `{"email": "...", "role": "ADMIN"}`, 관리자는 강등할 수 없어 403, 정지된 회원은 관리자로 바꿀 수 없어 403) |
 | 회원 정지 (관리자) 🔒 | PUT | /api/admin/members/suspension | 204 (본문 `{"email": "...", "days": 7, "reason": "..."}`, `days`를 빼면 영구 정지, 관리자 대상은 403) |
 | 정지 해제 (관리자) 🔒 | DELETE | /api/admin/members/suspension?email= | 204 (정지 중이 아니어도 204) |
@@ -173,7 +175,7 @@ Spring Boot 게시판 프로젝트.
 - **게시판(23)**: 글은 게시판에 속합니다. 처음 게시판은 `NOTICE`(공지, 관리자 전용)·`FREE`(자유)·`QNA`(질문)이고, 기존 글은 `FREE`로 옮겨졌습니다. 관리자가 게시판을 만들고 고치며, 글이 없는 게시판만 지울 수 있습니다. 관리자 전용 게시판은 관리자만 글을 쓰거나 옮길 수 있고, `board` 없이 조회한 전체 목록(검색 포함)에서 빠집니다.
   - **바뀐 점:** 글 작성 본문에 `board`가 필수입니다(없으면 400). 글 응답(상세·목록·내 글·내 스크랩)에 `board: {code, name, adminOnly}`가 들어갑니다.
 - **작성자 id(27)**: 글 응답(작성·수정·상세·목록·내 글·내 스크랩·고정 공지·회원 글 목록·인기 글(34)·임시 글 게시(35))과 댓글 응답(댓글·답글 목록, 작성·수정)에 `authorId`, 알림에 `actorId`가 들어갑니다. 회원 글 목록을 부를 때 씁니다. 삭제 표시된 댓글과 탈퇴한 회원은 null입니다. (30 이후) 차단해 가린 댓글·답글도 null입니다. (33 이후) 신고로 숨겨 가린 댓글·답글도 null입니다.
-- **알림(22)**: 내 글에 댓글이 달리면 `COMMENT`, 내 댓글·답글에 답글이 달리면 `REPLY` 알림이 생깁니다(답글에 단 답글은 최상위 댓글에 붙지만 알림은 답한 답글의 작성자가 받음). 내가 한 행동, 탈퇴한 회원에게는 만들지 않습니다. (30 이후) 받을 회원이 댓글 작성자를 차단했어도 만들지 않습니다. 클라이언트가 안 읽은 수를 주기적으로 조회하는 방식(폴링)이고, 좋아요는 알리지 않습니다. 글·댓글을 지우면(답글이 있어 삭제 표시만 되는 댓글 포함) 그 알림도 지워집니다. 읽은 지 30일이 지난 알림은 매일 새벽 예약 작업이 지우고(25, `board.notification.read-retention`·`cleanup-cron`), 안 읽은 알림은 지우지 않습니다. (38 이후) 글·댓글 작성 때 `mentionIds`로 부른 회원은 `MENTION` 알림을 받습니다(최대 5명, 없거나 탈퇴한 회원은 건너뜀, 자기 자신·쓴 사람을 차단한 회원·같은 댓글로 `COMMENT`·`REPLY`를 받는 회원은 빠짐, 수정·임시 글 게시는 알리지 않음, 38). (39 이후) 회원은 알림 종류별로 끌 수 있고(`/api/members/me/notification-settings`), 끈 종류는 새로 만들지 않습니다. 이미 받은 알림은 남고, 다시 켜도 끈 동안의 알림은 생기지 않습니다. 댓글·답글 알림을 끈 회원을 그 댓글에서 멘션해도 멘션으로 대신 받지 않습니다(39).
+- **알림(22)**: 내 글에 댓글이 달리면 `COMMENT`, 내 댓글·답글에 답글이 달리면 `REPLY` 알림이 생깁니다(답글에 단 답글은 최상위 댓글에 붙지만 알림은 답한 답글의 작성자가 받음). 내가 한 행동, 탈퇴한 회원에게는 만들지 않습니다. (30 이후) 받을 회원이 댓글 작성자를 차단했어도 만들지 않습니다. 클라이언트가 안 읽은 수를 주기적으로 조회하는 방식(폴링)이고, 좋아요는 알리지 않습니다. 글·댓글을 지우면(답글이 있어 삭제 표시만 되는 댓글 포함) 그 알림도 지워집니다. 읽은 지 30일이 지난 알림은 매일 새벽 예약 작업이 지우고(25, `board.notification.read-retention`·`cleanup-cron`), 안 읽은 알림은 지우지 않습니다. (38 이후) 글·댓글 작성 때 `mentionIds`로 부른 회원은 `MENTION` 알림을 받습니다(최대 5명, 없거나 탈퇴한 회원은 건너뜀, 자기 자신·쓴 사람을 차단한 회원·같은 댓글로 `COMMENT`·`REPLY`를 받는 회원은 빠짐, 수정·임시 글 게시는 알리지 않음, 38). (39 이후) 회원은 알림 종류별로 끌 수 있고(`/api/members/me/notification-settings`), 끈 종류는 새로 만들지 않습니다. 이미 받은 알림은 남고, 다시 켜도 끈 동안의 알림은 생기지 않습니다. 댓글·답글 알림을 끈 회원을 그 댓글에서 멘션해도 멘션으로 대신 받지 않습니다(39). (45 이후) 관리자가 신고를 승인하거나 기각하면, 처리된 신고를 한 회원마다 `REPORT_PROCESSED` 알림이 생깁니다. 결과(승인·기각)와 글·댓글·처리한 관리자는 알리지 않아 `postId`·`commentId`·`actor`·`actorId`가 null이고, 내 신고 정보 `report: {target(POST·COMMENT), reason, reportedAt}`만 담습니다(다른 알림은 `report`가 null). 이미 기각된 신고를 한 회원, 탈퇴한 회원, 이 종류를 끈 회원은 받지 않고, 처리할 신고가 없는 기각은 알림을 만들지 않습니다. 신고된 글·댓글의 작성자와 관리자의 일반 삭제(13)는 알리지 않습니다(45).
 - **비밀번호 재설정(28)**: 가입한 이메일로 일회용 링크(`{board.frontend.base-url}/password-reset?token=...`)를 보냅니다. 링크는 30분 동안 한 번만 쓸 수 있고, 다시 요청하면 이전 링크는 무효입니다. 바꾸면 비밀번호 변경처럼 이전 세션·토큰이 모두 끊기고 로그인 실패 횟수도 초기화되며, 새 비밀번호로 다시 로그인합니다(자동 로그인 없음). 정지된 회원도 재설정할 수 있습니다. (29 이후) 이메일을 인증하지 않은 회원은 재설정하면 인증도 됩니다.
   - 가입 여부를 드러내지 않도록 없는 이메일·탈퇴한 회원도 204이고 메일만 보내지 않습니다. 메일은 요청이 커밋된 뒤 별도 스레드에서 보냅니다(실패하면 로그만).
   - 로컬에서 SMTP 설정(`spring.mail.host`)이 없으면 메일 대신 링크를 로그로 남깁니다. 프런트엔드 주소 기본값은 `http://localhost:3000`입니다.
