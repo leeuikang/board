@@ -29,7 +29,7 @@ public enum ErrorCode {
     SUSPEND_DAYS_REQUIRED(HttpStatus.BAD_REQUEST, "suspendDays: 사유를 보내려면 정지 기간이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "period: day, week, month 중 하나여야 합니다."),
-    INVALID_NOTIFICATION_SETTING(HttpStatus.BAD_REQUEST, "알림 종류는 COMMENT, REPLY, MENTION 중 하나이고 값은 true 또는 false여야 합니다."),
+    INVALID_NOTIFICATION_SETTING(HttpStatus.BAD_REQUEST, "알림 종류는 COMMENT, REPLY, MENTION, REPORT_PROCESSED 중 하나이고 값은 true 또는 false여야 합니다."),
     EMPTY_DRAFT(HttpStatus.BAD_REQUEST, "title: 제목이나 본문 중 하나는 있어야 합니다."),
     INVALID_DRAFT(HttpStatus.BAD_REQUEST, "게시할 수 없는 임시 글입니다."),
     CANNOT_BLOCK_SELF(HttpStatus.BAD_REQUEST, "자기 자신은 차단할 수 없습니다."),

@@ -1,10 +1,10 @@
 # 39. 알림 설정
 
-지금은 알림(22)을 끌 수 없습니다. 회원이 알림 종류별로 받을지 정하게 합니다. 38의 멘션(`MENTION`)까지 포함합니다.
+지금은 알림(22)을 끌 수 없습니다. 회원이 알림 종류별로 받을지 정하게 합니다. 38의 멘션(`MENTION`)까지 포함합니다. (45 이후) 신고 처리 완료(`REPORT_PROCESSED`)도 같은 방식으로 끌 수 있고, 400 메시지에도 이 종류가 들어갑니다([45](45-report-result-notification.md)).
 
 | 기능 | 메서드 | URL | 성공 | 실패 |
 | --- | --- | --- | --- | --- |
-| 내 알림 설정 🔒 | GET | /api/members/me/notification-settings | 200 `{"COMMENT": true, "REPLY": true, "MENTION": true}` | 401 |
+| 내 알림 설정 🔒 | GET | /api/members/me/notification-settings | 200 `{"COMMENT": true, "REPLY": true, "MENTION": true}` ((45 이후) `REPORT_PROCESSED`도 포함) | 401 |
 | 알림 설정 바꾸기 🔒 | PATCH | /api/members/me/notification-settings | 200 + 모든 종류의 현재 값 | 400 모르는 종류·값이 true·false가 아님·본문 없음·객체가 아님, 401 |
 
 ## 규칙
@@ -44,7 +44,7 @@
 
 ## 결정
 
-- **바꾸기: (가) 일부만, 메서드는 PATCH.** 본문은 `{"종류": true|false}` 객체이고 바꿀 종류만 보냅니다. 모르는 종류(대소문자 다름 포함)나 `true`·`false`가 아닌 값이 하나라도 있으면 아무것도 바꾸지 않고 400(`알림 종류는 COMMENT, REPLY, MENTION 중 하나이고 값은 true 또는 false여야 합니다.`)입니다. 이미 끈 종류를 다시 꺼도, 켜진 종류를 다시 켜도 그대로 200입니다.
+- **바꾸기: (가) 일부만, 메서드는 PATCH.** 본문은 `{"종류": true|false}` 객체이고 바꿀 종류만 보냅니다. 모르는 종류(대소문자 다름 포함)나 `true`·`false`가 아닌 값이 하나라도 있으면 아무것도 바꾸지 않고 400(`알림 종류는 COMMENT, REPLY, MENTION, REPORT_PROCESSED 중 하나이고 값은 true 또는 false여야 합니다.`)입니다. 이미 끈 종류를 다시 꺼도, 켜진 종류를 다시 켜도 그대로 200입니다.
 - **저장: (가) 끈 종류만 행으로.** `V26__notification_setting.sql`. `member_id`에는 FK가 있습니다: 설정 변경은 자기 회원 행을 잠근 채 넣으므로 FK 확인이 다른 회원 행을 잠그지 않습니다.
 - **방해 금지·시간대: 범위 밖.**
 - **댓글·답글 알림을 끈 회원을 그 댓글에서 멘션할 때:** 아무 알림도 받지 않습니다. 38의 "같은 댓글로 `COMMENT`·`REPLY`를 받을 자리의 회원은 멘션에서 뺀다"를 그대로 두어, 그 종류를 꺼서 만들지 않았어도 멘션 알림으로 대신 보내지 않습니다.

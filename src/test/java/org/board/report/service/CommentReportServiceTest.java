@@ -2,6 +2,7 @@ package org.board.report.service;
 
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
+import org.board.notification.service.ReportProcessedNotifier;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
 import jakarta.persistence.EntityManager;
@@ -35,7 +36,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 댓글 신고(docs/17). */
 @DataJpaTest
-@Import({AdminAuditLogService.class, ReportService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, ReportService.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, ReportProcessedNotifier.class, JpaAuditingConfig.class})
 class CommentReportServiceTest {
 
     @Autowired

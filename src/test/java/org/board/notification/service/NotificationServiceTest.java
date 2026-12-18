@@ -15,11 +15,14 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.notification.domain.Notification;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.dto.NotificationResponse;
 import org.board.notification.repository.NotificationRepository;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.board.report.domain.ReportReason;
+import org.board.report.domain.ReportTarget;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -291,6 +294,20 @@ class NotificationServiceTest {
         assertThat(deleted).isEqualTo(1);
         assertThat(list(WRITER).content()).extracting(NotificationResponse::commentId, NotificationResponse::read)
                 .containsExactly(tuple(unread, false), tuple(recent, true));
+    }
+
+    /** 신고 처리 완료 알림(docs/45)도 글·댓글이 없을 뿐 같은 기준으로 정리된다. */
+    @Test
+    void 정리는_신고_처리_완료_알림도_같은_기준으로_지운다() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 1, 4, 30);
+        Long old = notificationRepository.save(
+                new Notification(writer, ReportTarget.POST, ReportReason.SPAM, now.minusDays(40))).getId();
+        Long unread = notificationRepository.save(
+                new Notification(writer, ReportTarget.COMMENT, ReportReason.ABUSE, now.minusDays(40))).getId();
+        notificationRepository.markRead(old, writer.getId(), now.minusDays(30).minusSeconds(1));
+
+        assertThat(notificationService.deleteOldRead(now)).isEqualTo(1);
+        assertThat(list(WRITER).content()).extracting(NotificationResponse::id).containsExactly(unread);
     }
 
     @Test

@@ -16,8 +16,15 @@ public interface PostReportRepository extends JpaRepository<PostReport, Long> {
 
     boolean existsByPostIdAndMemberId(Long postId, Long memberId);
 
-    /** 신고 승인(docs/41)에서 승인할 신고 수. */
+    /** 처리되지 않은 신고가 있으면 작성자의 수정·삭제를 막는다(docs/42). */
     long countByPostIdAndDismissedAtIsNull(Long postId);
+
+    /** 이 글의 처리되지 않은 신고(docs/45). 승인하면 신고가 글과 함께 지워지므로 지우기 전에 읽는다. */
+    @Query("""
+            select new org.board.report.repository.PendingReport(r.member.id, r.reason, r.createdAt)
+            from PostReport r where r.post.id = :postId and r.dismissedAt is null
+            """)
+    List<PendingReport> findPendingByPostId(@Param("postId") Long postId);
 
     /** 처리되지 않은 신고가 있는 글, 가장 최근 신고 순. 정렬은 쿼리에 고정되어 있으니 Pageable에 정렬을 넣지 않는다. */
     @Query(value = """

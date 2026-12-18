@@ -11,13 +11,16 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.MemberService;
 import org.board.member.service.SecurityEventLogger;
+import org.board.notification.service.ReportProcessedNotifier;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.post.service.PostService;
+import org.board.report.domain.ReportTarget;
 import org.board.report.dto.ReportResolveRequest;
 import org.board.report.dto.ReportResolveResponse;
 import org.board.report.dto.ReportResolveResponse.Suspension;
 import org.board.report.repository.CommentReportRepository;
+import org.board.report.repository.PendingReport;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
- * 신고 승인(docs/41): 글·댓글을 지우고, suspendDays가 있으면 작성자를 정지하고, 작업 기록에 남긴다. 모두 한 트랜잭션이다.
+ * 신고 승인(docs/41): 글·댓글을 지우고, suspendDays가 있으면 작성자를 정지하고, 작업 기록에 남기고, 신고한 회원에게
+ * 처리 완료를 알린다(docs/45). 모두 한 트랜잭션이다.
  * 정지할 때는 작성자 회원을 먼저 잠그고 글을 잠근다(회원 → 글, docs/10).
  */
 @Service
@@ -44,12 +49,14 @@ public class ReportResolveService {
     private final MemberService memberService;
     private final SecurityEventLogger securityEventLogger;
     private final AdminAuditLogService adminAuditLogService;
+    private final ReportProcessedNotifier reportProcessedNotifier;
 
     public ReportResolveService(PostReportRepository postReportRepository,
                                 CommentReportRepository commentReportRepository, PostRepository postRepository,
                                 CommentRepository commentRepository, MemberRepository memberRepository,
                                 PostService postService, CommentService commentService, MemberService memberService,
-                                SecurityEventLogger securityEventLogger, AdminAuditLogService adminAuditLogService) {
+                                SecurityEventLogger securityEventLogger, AdminAuditLogService adminAuditLogService,
+                                ReportProcessedNotifier reportProcessedNotifier) {
         this.postReportRepository = postReportRepository;
         this.commentReportRepository = commentReportRepository;
         this.postRepository = postRepository;
@@ -60,6 +67,7 @@ public class ReportResolveService {
         this.memberService = memberService;
         this.securityEventLogger = securityEventLogger;
         this.adminAuditLogService = adminAuditLogService;
+        this.reportProcessedNotifier = reportProcessedNotifier;
     }
 
     @Transactional
@@ -75,13 +83,16 @@ public class ReportResolveService {
         // 잠금을 기다리는 동안 지워졌으면 늦게 온 요청이라 404다(docs/01)
         Post post = postRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        long count = postReportRepository.countByPostIdAndDismissedAtIsNull(postId);
+        // 신고는 글과 함께 지워지므로 처리 완료 알림(docs/45)에 쓸 신고를 먼저 읽는다
+        List<PendingReport> pending = postReportRepository.findPendingByPostId(postId);
+        long count = pending.size();
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
         ReportResolveResponse result = suspendAuthor(admin, author, request, count);
         postService.remove(post); // 관리자 삭제와 같다. 신고 행도 FK의 ON DELETE CASCADE로 함께 지워진다
         securityEventLogger.reportsResolved(admin.getId(), postId, count);
+        reportProcessedNotifier.notifyProcessed(ReportTarget.POST, pending);
         adminAuditLogService.record(admin, AdminAuditAction.POST_REPORTS_RESOLVED, postId, auditDetail(result));
         return result;
     }
@@ -105,13 +116,15 @@ public class ReportResolveService {
         Comment comment = commentRepository.findById(commentId)
                 .filter(c -> !c.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-        long count = commentReportRepository.countByCommentIdAndDismissedAtIsNull(commentId);
+        List<PendingReport> pending = commentReportRepository.findPendingByCommentId(commentId); // docs/45
+        long count = pending.size();
         if (count == 0) {
             throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
         }
         ReportResolveResponse result = suspendAuthor(admin, author, request, count);
         commentService.remove(comment); // 관리자 삭제와 같다: 답글이 있으면 삭제 표시하고 신고는 처리됨(docs/15·17)
         securityEventLogger.commentReportsResolved(admin.getId(), commentId, count);
+        reportProcessedNotifier.notifyProcessed(ReportTarget.COMMENT, pending);
         adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_RESOLVED, commentId,
                 auditDetail(result));
         return result;

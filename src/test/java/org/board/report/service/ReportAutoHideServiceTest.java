@@ -5,6 +5,7 @@ import org.board.attachment.service.AttachmentService;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
+import org.board.notification.service.ReportProcessedNotifier;
 import org.board.board.repository.BoardRepository;
 import org.board.comment.domain.Comment;
 import org.board.comment.dto.CommentResponse;
@@ -62,7 +63,7 @@ import static org.board.member.MemberFixtures.verified;
  */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Import({AdminAuditLogService.class, ReportService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, CommentService.class,
-        BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+        BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, ReportProcessedNotifier.class, JpaAuditingConfig.class})
 class ReportAutoHideServiceTest {
 
     static final String WRITER = "writer@test.com";
