@@ -49,12 +49,14 @@ public class AttachmentService {
     private final AttachmentStorage storage;
     private final long maxFileSize;
     private final int maxPerPost;
+    private final int maxUnattached;
     private final Duration orphanTtl;
 
     public AttachmentService(AttachmentRepository attachmentRepository, MemberRepository memberRepository,
                              WriteRateLimiter writeRateLimiter, AttachmentStorage storage,
                              @Value("${board.attachment.max-file-size}") DataSize maxFileSize,
                              @Value("${board.attachment.max-per-post}") int maxPerPost,
+                             @Value("${board.attachment.max-unattached}") int maxUnattached,
                              @Value("${board.attachment.orphan-ttl}") Duration orphanTtl) {
         this.attachmentRepository = attachmentRepository;
         this.memberRepository = memberRepository;
@@ -62,11 +64,12 @@ public class AttachmentService {
         this.storage = storage;
         this.maxFileSize = maxFileSize.toBytes();
         this.maxPerPost = maxPerPost;
+        this.maxUnattached = maxUnattached;
         this.orphanTtl = orphanTtl;
     }
 
     /**
-     * 파일을 확인하고(빈 파일·크기·형식) 회원을 잠근 뒤 정지·인증·한도를 확인한다(글 작성과 같은 순서, docs/20·21·29).
+     * 파일을 확인하고(빈 파일·크기·형식) 회원을 잠근 뒤 정지·인증·한도·붙지 않은 파일 수를 확인한다(글 작성과 같은 순서, docs/20·21·29·43).
      * 디스크에 쓴 다음 행을 넣고, 트랜잭션이 커밋되지 않으면 쓴 파일을 바로 지운다.
      */
     @Transactional
@@ -85,6 +88,7 @@ public class AttachmentService {
         member.checkCanWrite();
         member.checkEmailVerified();
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.ATTACHMENT, member);
+        checkUnattachedLimit(member);
 
         String storedName = UUID.randomUUID().toString(); // 원래 이름은 경로에 쓰지 않는다
         // 쓰다가 실패해 일부만 남은 파일도 지우도록 쓰기 전에 등록한다
@@ -205,6 +209,16 @@ public class AttachmentService {
             return in.readNBytes(ImageType.HEADER_LENGTH);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * 붙지 않은 파일(떼어진 파일 포함)이 한도만큼 있으면 409(docs/43). 회원 잠금 안에서 세므로 동시에 올려도 한도를 넘지 않는다.
+     * 관리자는 속도 제한(docs/20)처럼 제외한다.
+     */
+    private void checkUnattachedLimit(Member member) {
+        if (!member.isAdmin() && attachmentRepository.countByUploaderIdAndPostIsNull(member.getId()) >= maxUnattached) {
+            throw new BusinessException(ErrorCode.UNATTACHED_LIMIT_EXCEEDED);
         }
     }
 

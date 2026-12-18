@@ -40,9 +40,11 @@ public class AttachmentController {
     }
 
     @Operation(summary = "파일 올리기 (multipart의 file, JPEG·PNG·GIF·WebP 이미지)",
-            description = "올린 파일은 글 작성·수정의 attachmentIds로 붙인다. 일정 시간(기본 24시간) 안에 붙이지 않으면 지워진다.")
+            description = "올린 파일은 글 작성·수정의 attachmentIds로 붙인다. 일정 시간(기본 24시간) 안에 붙이지 않으면 지워진다. "
+                    + "붙지 않은 파일은 회원마다 정해진 개수(기본 20개)까지 둘 수 있다.")
     @ApiErrors({ErrorCode.EMPTY_ATTACHMENT, ErrorCode.UNSUPPORTED_ATTACHMENT_TYPE, ErrorCode.MEMBER_SUSPENDED,
-            ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.ATTACHMENT_TOO_LARGE, ErrorCode.ATTACHMENT_RATE_LIMITED})
+            ErrorCode.EMAIL_NOT_VERIFIED, ErrorCode.ATTACHMENT_TOO_LARGE, ErrorCode.UNATTACHED_LIMIT_EXCEEDED,
+            ErrorCode.ATTACHMENT_RATE_LIMITED})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AttachmentResponse upload(Principal principal,
