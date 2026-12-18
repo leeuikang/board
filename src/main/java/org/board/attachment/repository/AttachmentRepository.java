@@ -15,6 +15,9 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     /** 글의 첨부, 올린 순. */
     List<Attachment> findByPostIdOrderByIdAsc(Long postId);
 
+    /** 회원이 올렸고 글에 붙지 않은 파일 수(docs/43). 글에서 떼어진 파일도 센다. */
+    long countByUploaderIdAndPostIsNull(Long uploaderId);
+
     /** 글에 붙이기 전에 잠가, 같은 파일을 붙이는 요청·고아 파일 정리와 겹치지 않게 한다. id 순으로 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Attachment a where a.id in :ids order by a.id")

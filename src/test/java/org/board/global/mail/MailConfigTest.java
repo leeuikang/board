@@ -22,7 +22,8 @@ class MailConfigTest {
             "--spring.datasource.driver-class-name=org.h2.Driver",
             "--server.port=0",
             "--board.mail.from=no-reply@test.com",
-            "--board.frontend.base-url=https://app.test.com"
+            "--board.frontend.base-url=https://app.test.com",
+            "--board.attachment.dir=build/test-attachments" // prod는 필수(docs/43)
     };
 
     @Test

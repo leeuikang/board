@@ -32,7 +32,7 @@
 - **속도 제한(20):** 올리기도 회원마다 1분에 10개까지입니다(`board.write-limit.attachment`, 창은 20의 `board.write-limit.window`). 디스크를 채우는 공격을 막습니다. 관리자는 20처럼 제외합니다.
 - **잠금:** 올리기는 회원을 잠근 뒤(정지·인증·한도 확인, 20·21·29) 파일을 디스크에 쓰고 행을 넣습니다. 디스크에 쓴 뒤 트랜잭션이 실패하면 커밋 뒤 처리(`afterCompletion`)로 그 파일을 바로 지웁니다. 글 작성·수정은 지금의 잠금 순서 안에서 첨부 행을 쓰기 잠금으로 읽고 붙입니다(작성은 회원 → 게시판 → 첨부, 수정은 회원 → 글 → 첨부). 요청별 순서는 00의 [잠금 경로](00-overview.md#잠금-경로) 표가 기준입니다.
 - **공개 경로:** `GET /api/attachments/*`는 공개 요청에 더합니다(`SecurityConfig.PUBLIC_ENDPOINTS`).
-- **저장 테이블:** `attachment`(id, uploader_id, post_id null 가능, stored_name, original_name, content_type, size, created_at, updated_at), `post_id` FK `ON DELETE SET NULL`, `uploader_id` FK, `(post_id, created_at)` 조회용 인덱스. 새 마이그레이션(V28)으로 더합니다.
+- **저장 테이블:** `attachment`(id, uploader_id, post_id null 가능, stored_name, original_name, content_type, size, created_at, updated_at), `post_id` FK `ON DELETE SET NULL`, `uploader_id` FK, `(post_id, created_at)` 조회용 인덱스. 새 마이그레이션(V28)으로 더합니다. (43 이후) 붙지 않은 파일 수를 세는 `(uploader_id, post_id)` 인덱스가 V29로 더해졌습니다([43](43-attachment-limits.md)).
 - **의존성:** 새로 넣지 않습니다(multipart는 `spring-boot-starter-webmvc`에 있음). 이미지 크기 조정·썸네일은 범위 밖입니다.
 
 ## 결정
@@ -59,14 +59,14 @@
 - **올리기 실패 때의 파일 삭제:** 롤백이 확실할 때(`STATUS_ROLLED_BACK`)만 지웁니다. 커밋 결과를 모르면 남겨, 커밋된 행이 파일 없이 남지 않게 합니다(행 없는 파일은 허용).
 - **디스크 파일이 없을 때:** 행은 있는데 파일이 없으면(정리 작업이 행을 지운 커밋 직후 등) 받기는 404입니다.
 - **인덱스:** H2가 부분 인덱스(`where post_id is null`)를 지원하지 않아 `(post_id, created_at)` 인덱스 하나로 글의 첨부 목록, 고아 파일 정리, 글 삭제의 `SET NULL`을 모두 찾습니다.
-- **확인 순서:** 빈 파일·크기·형식(400·413)을 먼저 보고, 회원을 잠근 뒤 정지·인증(403), 한도(429)를 봅니다. 잘못된 파일은 회원을 잠그지 않고 바로 거절합니다. 실패한 올리기는 한도에 세지 않습니다.
+- **확인 순서:** 빈 파일·크기·형식(400·413)을 먼저 보고, 회원을 잠근 뒤 정지·인증(403), 한도(429)를 봅니다. 잘못된 파일은 회원을 잠그지 않고 바로 거절합니다. 실패한 올리기는 한도에 세지 않습니다. (43 이후) 한도 다음에 붙지 않은 파일 수를 보고, 20개면 409입니다([43](43-attachment-limits.md)).
 - **오류 메시지:** 크기 초과는 서비스의 확인과 multipart 설정(`MaxUploadSizeExceededException`) 모두 `file: 파일이 너무 큽니다.`(413)입니다. `file` 파트가 없으면 빈 파일과 같은 400입니다. `attachmentIds`의 중복 id는 하나로 보고 개수를 셉니다.
 - **원래 이름:** 제어 문자는 `_`로 바꾸고(PostgreSQL은 NUL을 받지 않음), 없거나 비었으면 `file`로 둡니다. 255자를 넘으면 자르되 서로게이트 쌍을 가르지 않습니다.
 - **숨긴 글의 첨부:** 작성자·관리자가 아닌 사람이 보는 상세는 제목·본문처럼 `attachments`도 빈 배열로 가립니다.
 - **수정 시각:** 첨부만 바꾼 수정은 글 행을 바꾸지 않아 글의 `updatedAt`이 그대로입니다.
 - **받기 헤더:** 이미지라 `Content-Disposition: inline`으로 브라우저에 바로 보여 주고, 볼 수 있는 사람이 바뀔 수 있어(글 숨김) `Cache-Control: private, max-age=3600`으로 공용 캐시에는 두지 않습니다.
 - **CSP (리뷰 후 추가):** 앞부분만 진짜 이미지이고 뒤에 HTML을 붙인 폴리글랏 파일은 매직 바이트 확인을 통과합니다. `nosniff`만으로도 이미지로 다뤄지지만, 응답이 API와 같은 출처에서 나가므로 한 겹 더 `Content-Security-Policy: default-src 'none'; sandbox`를 붙여 문서로 열려도 스크립트가 돌지 않고 같은 출처의 쿠키·API와 격리되게 합니다. `<img>`로 보여 주거나 주소를 여는 것은 그대로 됩니다. 첨부를 다른 도메인에서 내려주는 방법은 인프라가 바뀌어 범위 밖입니다.
-- **운영 저장 폴더:** 기본값은 `./data/attachments`(`.gitignore`에 `/data/`)이고, 운영에서는 환경변수 `BOARD_ATTACHMENT_DIR`로 배포와 무관하게 남는 폴더를 지정합니다(README "설정 (운영)").
+- **운영 저장 폴더:** 기본값은 `./data/attachments`(`.gitignore`에 `/data/`)이고, 운영에서는 환경변수 `BOARD_ATTACHMENT_DIR`로 배포와 무관하게 남는 폴더를 지정합니다(README "설정 (운영)"). (43 이후) `prod`에는 기본값이 없어 지정하지 않으면 시작에 실패합니다.
 - **multipart 요청 한도:** `spring.servlet.multipart.max-request-size`는 6MB로 고정입니다. `board.attachment.max-file-size`를 그보다 크게 올릴 때는 함께 올립니다.
 - **패키지:** `attachment/`에 controller·service·repository·domain·dto와 저장소 구현을 두는 `storage`를 둡니다.
 
@@ -86,6 +86,8 @@
 - 크기 초과 요청은 Tomcat이 본문을 일정량(기본 2MB)까지만 버리고 연결을 닫을 수 있어, 아주 큰 파일을 보낸 클라이언트는 413 응답 대신 연결 끊김을 볼 수 있습니다.
 - JWT 모드에서는 `<img>`가 토큰을 보내지 않아, 붙지 않은 파일의 미리보기와 숨긴 글의 파일은 `fetch`에 `Authorization`을 붙여 받아야 합니다(세션 모드는 쿠키로 됨). 결정 표의 "미리보기는 되고"는 이 방식으로 됩니다.
 - 서버가 여러 대면 로컬 디스크를 공유하지 않으므로 공유 저장소로 바꿔야 합니다. 올리기 한도도 20처럼 메모리라 서버마다 따로 셉니다.
+- 붙지 않은 파일의 개수 상한이 없습니다. 올리기 한도(1분에 10개)만 있어, 한 계정이 24시간 동안 쉬지 않고 올리면 최대 약 72GB(10개 × 1,440분 × 5MB)가 정리되기 전까지 쌓일 수 있습니다. 회원마다 붙지 않은 파일 수를 DB로 세어 막는 방법이 있지만 이번에는 하지 않았습니다. (43 이후) 회원마다 붙지 않은 파일을 20개까지만 둘 수 있어, 한 계정이 쌓을 수 있는 양은 약 100MB입니다([43](43-attachment-limits.md)).
+- 운영 저장 폴더(`board.attachment.dir`)는 필수가 아닙니다. 운영에서 `BOARD_ATTACHMENT_DIR`를 지정하지 않으면 기본값 `./data/attachments`(배포한 앱 안)에 저장되어, 재배포하면 파일만 사라지고 DB 행은 남아 받기가 404가 됩니다. prod 프로필에서 필수로 만드는 방법이 있지만 이번에는 하지 않았습니다. (43 이후) `prod`에서는 필수가 되어, 지정하지 않으면 시작에 실패합니다([43](43-attachment-limits.md)).
 
 ## 완료 기준
 

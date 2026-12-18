@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-41 / 42 단계 완료
+42 / 43 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ Spring Boot 게시판 프로젝트.
 | 40 | [관리자 작업 기록 (감사 로그)](docs/40-admin-audit-log.md) | ✅ 완료 |
 | 41 | [신고 처리 확장 (승인)](docs/41-report-resolve.md) | ✅ 완료 |
 | 42 | [이미지·파일 첨부](docs/42-attachment.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 43 | [첨부 한계 보완](docs/43-attachment-limits.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 
 ## 구현된 API
 
@@ -101,7 +102,7 @@ Spring Boot 게시판 프로젝트.
 | 게시글 수정 🔒 | PUT | /api/posts/{id} | 200 (본인 글만, 아니면 403. 본문에 `board`를 주면 그 게시판으로 옮김, 관리자 전용 게시판으로는 관리자만. 제목·본문이 바뀌면 이전 내용을 이력으로 남기고, 그런 수정이 1분에 5번을 넘으면 429, 관리자 제외. `attachmentIds`를 주면 첨부를 그 목록으로 바꾸고(빈 배열이면 모두 뗌) 빼면 그대로, 붙이기 오류는 작성과 같음, 첨부만 바꾸면 이력·속도 제한·`updatedAt`과 무관, 42. 처리되지 않은 신고가 있는 글은 409(첨부만 바꾸는 수정도), 42) |
 | 글 수정 이력 🔒 | GET | /api/posts/{id}/revisions?page=0&size=10 | 200 + 페이지 (`{id, title, content, editedAt}`, 최신 수정순, 작성자·관리자만, 아니면 403, 없는 글은 404) |
 | 게시글 삭제 🔒 | DELETE | /api/posts/{id} | 204 (본인 글 또는 관리자, 글에 딸린 데이터도 함께 삭제, 무엇이 지워지는지는 [연쇄 삭제](docs/00-overview.md#동시-요청-처리). 처리되지 않은 신고가 있는 글은 작성자도 지울 수 없어 409, 관리자는 지움, 42) |
-| 파일 올리기 🔒 | POST | /api/attachments | 201 `{id, originalName, contentType, size, url}` (multipart의 `file`, JPEG·PNG·GIF·WebP만, 형식은 파일 앞부분으로 확인. 빈 파일·없는 파일·다른 형식(SVG 포함)은 400, 5MB를 넘으면 413, 정지·이메일 미인증은 403, 1분에 10개를 넘으면 429(`Retry-After` 포함, 관리자 제외), 24시간 안에 글에 붙이지 않으면 지워짐, 42) |
+| 파일 올리기 🔒 | POST | /api/attachments | 201 `{id, originalName, contentType, size, url}` (multipart의 `file`, JPEG·PNG·GIF·WebP만, 형식은 파일 앞부분으로 확인. 빈 파일·없는 파일·다른 형식(SVG 포함)은 400, 5MB를 넘으면 413, 정지·이메일 미인증은 403, 1분에 10개를 넘으면 429(`Retry-After` 포함, 관리자 제외), 24시간 안에 글에 붙이지 않으면 지워짐, 42. 글에 붙지 않은 파일(떼어진 파일 포함)이 이미 20개면 409, 관리자 제외, 43) |
 | 파일 받기 | GET | /api/attachments/{id} | 200 + 파일 (올릴 때 확인한 `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, `Content-Disposition: inline`(원래 이름), `Cache-Control: private`. 글에 붙지 않은 파일은 올린 회원만, 신고로 숨긴 글의 파일은 작성자·관리자만, 그 밖과 없는 파일은 404, 42) |
 | 좋아요 🔒 | POST | /api/posts/{id}/likes | 204 (이미 눌렀어도 204, 한 번만 셈. 신고로 숨긴 남의 글(관리자 제외)은 404) |
 | 좋아요 취소 🔒 | DELETE | /api/posts/{id}/likes | 204 (누르지 않았어도 204) |
@@ -203,6 +204,7 @@ Spring Boot 게시판 프로젝트.
   - 자기가 올렸고 다른 글에 붙지 않은 파일만 붙일 수 있습니다. 같은 파일을 두 글에 동시에 붙여도 한쪽만 성공합니다. 임시 글(35)에는 붙일 수 없습니다.
   - 받기는 로그인 없이 부를 수 있고, 글 상세처럼 차단(30)과 무관합니다. 붙지 않은 파일은 올린 회원만, 신고로 숨긴 글(33)의 파일은 작성자·관리자만 받고 그 밖에는 404입니다.
   - 글을 지우거나 수정에서 빼면 파일은 글에서 떼어집니다. 글에 붙지 않은 채 24시간이 지난 파일은 매시간 예약 작업이 DB와 디스크에서 지웁니다(`board.attachment.orphan-ttl`·`cleanup-cron`). 작성자가 탈퇴해도 붙은 파일은 글과 함께 남습니다.
+  - (43 이후) 글에 붙지 않은 파일은 회원마다 20개까지 둘 수 있습니다(`board.attachment.max-unattached`, 글에서 떼어진 파일도 셈, 관리자 제외). 넘으면 409이고, 파일을 글에 붙이거나 정리 작업이 지우면 다시 올릴 수 있습니다.
   - 서버가 여러 대가 되면 공유 저장소가 필요합니다(저장소는 인터페이스 뒤에 있어 S3 등으로 바꿀 수 있음). 이미지 크기 조정·썸네일은 하지 않습니다.
 - **동시 요청**: 같은 글에 대한 쓰기(글 수정·삭제, 댓글, 좋아요(글·댓글), 스크랩, 신고, 관리자의 신고 기각·승인·글 고정)는 글을 잠가 차례로 처리합니다. 이미 삭제된 대상에 늦게 온 요청은 404입니다. 자세한 내용은 [`docs/00-overview.md`](docs/00-overview.md#동시-요청-처리)에 있습니다.
 - **로그인 방식**: 기본은 세션(`JSESSIONID` 쿠키, `SameSite=Lax`)입니다. `board.auth.mode=jwt`로 바꾸면 Bearer 토큰 방식이 됩니다.
@@ -219,7 +221,7 @@ Spring Boot 게시판 프로젝트.
 | `board.cors.allowed-origins` | `BOARD_CORS_ALLOWED_ORIGINS` | 프론트엔드 출처(쉼표 구분). 비우면 CORS 꺼짐, `*` 불가 |
 | `spring.mail.*`, `board.mail.from` | `BOARD_MAIL_HOST`, `BOARD_MAIL_PORT`(기본 587), `BOARD_MAIL_USERNAME`, `BOARD_MAIL_PASSWORD`, `BOARD_MAIL_FROM` | 비밀번호 재설정(28)·이메일 인증(29)·이메일 변경(32) 메일. SMTP 인증·STARTTLS 필수. 포트 말고는 기본값 없음, 없으면 시작 실패 |
 | `board.frontend.base-url` | `BOARD_FRONTEND_BASE_URL` | 메일 링크의 프런트엔드 주소(예: `https://app.example.com`). 기본값 없음, 없으면 시작 실패 |
-| `board.attachment.dir` | `BOARD_ATTACHMENT_DIR` | 첨부 파일(42)을 저장할 폴더. 기본값 `./data/attachments`라 운영에서는 배포와 무관하게 남는 폴더로 지정 |
+| `board.attachment.dir` | `BOARD_ATTACHMENT_DIR` | 첨부 파일(42)을 저장할 폴더. 배포와 무관하게 남는 폴더로 지정. 로컬 기본값은 `./data/attachments`이고 `prod`에는 기본값이 없어, 없으면 시작 실패(43) |
 
 HTTPS는 앱 앞의 프록시에서 처리합니다. 로그인 실패·차단, 비밀번호 변경, 탈퇴, 관리자 작업 같은 보안 이벤트는 `board.security` 로거로 남습니다(전체 목록은 [12의 보안 이벤트 목록](docs/12-production-security.md#보안-이벤트-목록)).
 로컬에서 PostgreSQL로 실행해 보려면 `docker-compose.yml`의 주석을 참고하세요.

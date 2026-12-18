@@ -26,7 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.mail.username=test",
         "spring.mail.password=test",
         "board.mail.from=no-reply@test.com",
-        "board.frontend.base-url=https://app.test.com"
+        "board.frontend.base-url=https://app.test.com",
+        // prod는 첨부 저장 폴더가 필수다(docs/43)
+        "board.attachment.dir=build/test-attachments"
 })
 @ActiveProfiles("prod")
 @AutoConfigureMockMvc
