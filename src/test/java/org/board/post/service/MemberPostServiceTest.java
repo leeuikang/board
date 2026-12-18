@@ -140,10 +140,11 @@ class MemberPostServiceTest {
         writer.withdraw("unusable");
         flushAndClear();
 
-        assertThat(CommentResponse.from(commentRepository.findById(live.getId()).orElseThrow()).authorId())
+        assertThat(CommentResponse.from(commentRepository.findById(live.getId()).orElseThrow(), false).authorId())
                 .isEqualTo(other.getId());
-        assertThat(CommentResponse.from(commentRepository.findById(deleted.getId()).orElseThrow()).authorId()).isNull();
-        assertThat(CommentResponse.from(commentRepository.findById(byWithdrawn.getId()).orElseThrow()).authorId())
+        assertThat(CommentResponse.from(commentRepository.findById(deleted.getId()).orElseThrow(), false).authorId())
+                .isNull();
+        assertThat(CommentResponse.from(commentRepository.findById(byWithdrawn.getId()).orElseThrow(), false).authorId())
                 .isNull();
     }
 

@@ -13,6 +13,9 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
 
     boolean existsByPostIdAndMemberId(Long postId, Long memberId);
 
+    /** 로그인한 내가 이 글을 스크랩했는지(docs/44). */
+    boolean existsByPostIdAndMemberEmail(Long postId, String email);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from Bookmark b where b.post.id = :postId and b.member.id = :memberId")
     int deleteByPostIdAndMemberId(@Param("postId") Long postId, @Param("memberId") Long memberId);

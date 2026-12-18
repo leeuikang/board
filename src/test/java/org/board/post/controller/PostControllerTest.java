@@ -56,6 +56,7 @@ class PostControllerTest {
 
     private final PostResponse response = new PostResponse(
             1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false,
+            true, false,
             List.of(new AttachmentResponse(5L, "cat.png", "image/png", 1024, "/api/attachments/5")));
     private final PostSummaryResponse summary = new PostSummaryResponse(
             1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false);
@@ -330,7 +331,9 @@ class PostControllerTest {
 
         mockMvc.perform(get("/api/posts/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("제목"));
+                .andExpect(jsonPath("$.title").value("제목"))
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.bookmarked").value(false));
     }
 
     @Test

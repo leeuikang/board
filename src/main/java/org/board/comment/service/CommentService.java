@@ -105,7 +105,7 @@ public class CommentService {
         Long notifiedId = notify(comment, request.parentId());
         mentionNotifier.notifyFromComment(comment, request.mentionIds(), notifiedId);
         writeRateLimiter.record(WriteRateLimiter.Target.COMMENT, member);
-        return CommentResponse.from(comment);
+        return CommentResponse.from(comment, false); // 새 댓글이라 좋아요가 없다(docs/44)
     }
 
     /**
@@ -156,14 +156,15 @@ public class CommentService {
         shown.addAll(previews);
         Set<Long> blocked = blockedAuthorIds(viewerEmail, shown);
         Predicate<Comment> canSeeHidden = hiddenVisibleTo(viewerEmail, shown);
+        Set<Long> liked = likedCommentIds(viewerEmail, shown);
         Map<Long, List<CommentResponse>> repliesByParent = new HashMap<>();
         for (Comment reply : previews) {
             repliesByParent.computeIfAbsent(reply.getParent().getId(), k -> new ArrayList<>())
                     .add(CommentResponse.from(reply, blocked.contains(reply.getMember().getId()),
-                            canSeeHidden.test(reply)));
+                            canSeeHidden.test(reply), liked.contains(reply.getId())));
         }
         return PageResponse.from(tops.map(c -> CommentThreadResponse.from(c, blocked.contains(c.getMember().getId()),
-                canSeeHidden.test(c), counts.getOrDefault(c.getId(), 0L),
+                canSeeHidden.test(c), liked.contains(c.getId()), counts.getOrDefault(c.getId(), 0L),
                 repliesByParent.getOrDefault(c.getId(), List.of()))));
     }
 
@@ -176,8 +177,9 @@ public class CommentService {
         Page<Comment> replies = commentRepository.findByParentId(commentId, pageable);
         Set<Long> blocked = blockedAuthorIds(viewerEmail, replies.getContent());
         Predicate<Comment> canSeeHidden = hiddenVisibleTo(viewerEmail, replies.getContent());
+        Set<Long> liked = likedCommentIds(viewerEmail, replies.getContent());
         return PageResponse.from(replies.map(c -> CommentResponse.from(c, blocked.contains(c.getMember().getId()),
-                canSeeHidden.test(c))));
+                canSeeHidden.test(c), liked.contains(c.getId()))));
     }
 
     /**
@@ -193,6 +195,15 @@ public class CommentService {
         boolean admin = othersHidden
                 && memberRepository.findByEmail(viewerEmail).map(Member::isAdmin).orElse(false);
         return c -> admin || c.isWrittenBy(viewerEmail);
+    }
+
+    /** 이 댓글들 중 로그인한 내가 좋아요를 누른 댓글의 id(docs/44). 댓글 수와 무관하게 많아야 한 번 읽는다. */
+    private Set<Long> likedCommentIds(String viewerEmail, List<Comment> comments) {
+        if (viewerEmail == null || comments.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> ids = comments.stream().map(Comment::getId).toList();
+        return new HashSet<>(commentLikeRepository.findLikedCommentIds(viewerEmail, ids));
     }
 
     /** 이 댓글들의 작성자 중 로그인한 내가 차단한 회원의 id(docs/30). 차단 수와 무관하게 많아야 한 번 읽는다. */
@@ -217,7 +228,8 @@ public class CommentService {
         checkNotReported(comment); // 신고된 댓글은 바꿀 수 없다(docs/42)
         comment.update(request.content());
         commentRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
-        return CommentResponse.from(comment);
+        return CommentResponse.from(comment, commentLikeRepository.existsByCommentIdAndMemberId(comment.getId(),
+                comment.getMember().getId())); // 작성자 = 요청한 본인(docs/44)
     }
 
     /** 작성자나 관리자가 지운다(docs/13). 관리자가 남의 댓글을 지우면 보안 로그에 남긴다. */

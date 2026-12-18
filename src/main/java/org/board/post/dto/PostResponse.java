@@ -9,6 +9,7 @@ import java.util.List;
 
 /**
  * hidden은 신고로 숨겨졌는지(docs/33). 작성자 본인·관리자가 아니면 제목·본문을 가리고 첨부(docs/42)도 비운다.
+ * liked·bookmarked는 로그인한 내가 좋아요·스크랩했는지이고, 로그인하지 않았으면 false다(docs/44).
  * attachments는 올린 순.
  */
 public record PostResponse(
@@ -24,18 +25,24 @@ public record PostResponse(
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
         boolean hidden,
+        boolean liked,
+        boolean bookmarked,
         List<AttachmentResponse> attachments
 ) {
 
     public static final String HIDDEN_CONTENT = "신고로 숨겨진 글입니다.";
 
-    /** 작성·수정 응답처럼 작성자 본인이 받는 자리. 숨겨졌어도 그대로 보인다. */
+    /** 글 작성 응답. 새 글이라 좋아요·스크랩이 없다. */
     public static PostResponse from(Post post, List<AttachmentResponse> attachments) {
-        return from(post, false, attachments);
+        return from(post, false, false, false, attachments);
     }
 
-    /** mask면 신고로 숨긴 글의 제목·본문·첨부를 가린다(docs/33). 숨기지 않은 글이면 무시한다. */
-    public static PostResponse from(Post post, boolean mask, List<AttachmentResponse> attachments) {
+    /**
+     * mask면 신고로 숨긴 글의 제목·본문·첨부를 가린다(docs/33). 숨기지 않은 글이면 무시한다.
+     * 가려도 liked·bookmarked는 그대로 보여 준다(docs/44).
+     */
+    public static PostResponse from(Post post, boolean mask, boolean liked, boolean bookmarked,
+                                    List<AttachmentResponse> attachments) {
         boolean hide = mask && post.isHidden();
         return new PostResponse(
                 post.getId(),
@@ -50,6 +57,8 @@ public record PostResponse(
                 post.getCreatedAt(),
                 post.getUpdatedAt(),
                 post.isHidden(),
+                liked,
+                bookmarked,
                 hide ? List.of() : attachments
         );
     }
