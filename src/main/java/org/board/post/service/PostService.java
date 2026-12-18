@@ -25,6 +25,7 @@ import org.board.post.dto.PostResponse;
 import org.board.post.dto.PostRevisionResponse;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.dto.PostUpdateRequest;
+import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.board.post.repository.PostRevisionRepository;
@@ -49,6 +50,7 @@ public class PostService {
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
     private final PostLikeRepository postLikeRepository;
+    private final BookmarkRepository bookmarkRepository;
     private final SecurityEventLogger securityEventLogger;
     private final WriteRateLimiter writeRateLimiter;
     private final BoardRepository boardRepository;
@@ -60,7 +62,8 @@ public class PostService {
     private final PostReportRepository postReportRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
-                       PostLikeRepository postLikeRepository, SecurityEventLogger securityEventLogger,
+                       PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
+                       SecurityEventLogger securityEventLogger,
                        WriteRateLimiter writeRateLimiter, BoardRepository boardRepository,
                        ViewCountDeduplicator viewCountDeduplicator,
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
@@ -69,6 +72,7 @@ public class PostService {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
+        this.bookmarkRepository = bookmarkRepository;
         this.securityEventLogger = securityEventLogger;
         this.writeRateLimiter = writeRateLimiter;
         this.boardRepository = boardRepository;
@@ -184,11 +188,16 @@ public class PostService {
     /**
      * 신고로 숨긴 글(docs/33)은 작성자 본인과 관리자에게만 그대로 보이고, 다른 사람에게는 제목·본문을 가린다.
      * 관리자 여부는 숨긴 글을 남이 볼 때만 DB의 현재 역할로 읽는다(docs/13).
+     * 로그인했으면 내가 좋아요·스크랩했는지를 담는다. 가려도 그대로다(docs/44).
      */
     private PostResponse toResponse(Post post, String viewerEmail) {
         boolean canSee = !post.isHidden() || viewerEmail != null && (post.isWrittenBy(viewerEmail)
                 || memberRepository.findByEmail(viewerEmail).map(Member::isAdmin).orElse(false));
-        return PostResponse.from(post, !canSee, attachmentService.findByPost(post.getId()));
+        boolean liked = viewerEmail != null
+                && postLikeRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
+        boolean bookmarked = viewerEmail != null
+                && bookmarkRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
+        return PostResponse.from(post, !canSee, liked, bookmarked, attachmentService.findByPost(post.getId()));
     }
 
     /**
@@ -221,7 +230,9 @@ public class PostService {
             writeRateLimiter.record(WriteRateLimiter.Target.POST_EDIT, member);
         }
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
-        return PostResponse.from(post, attachmentService.findByPost(id));
+        // 작성자 = 요청한 본인. 내가 좋아요·스크랩했는지를 담는다(docs/44)
+        return PostResponse.from(post, false, postLikeRepository.existsByPostIdAndMemberId(id, member.getId()),
+                bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()), attachmentService.findByPost(id));
     }
 
     /**

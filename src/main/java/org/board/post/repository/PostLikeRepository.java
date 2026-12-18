@@ -12,6 +12,9 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
 
     boolean existsByPostIdAndMemberId(Long postId, Long memberId);
 
+    /** 로그인한 내가 이 글에 좋아요를 눌렀는지(docs/44). */
+    boolean existsByPostIdAndMemberEmail(Long postId, String email);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from PostLike l where l.post.id = :postId and l.member.id = :memberId")
     int deleteByPostIdAndMemberId(@Param("postId") Long postId, @Param("memberId") Long memberId);

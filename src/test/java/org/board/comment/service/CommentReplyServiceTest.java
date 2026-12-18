@@ -261,7 +261,7 @@ class CommentReplyServiceTest {
         Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         CommentResponse first = comment(EMAIL, postId, "부모0", null);
         comment(OTHER_EMAIL, postId, "답글", first.id());
-        long few = queryCount(statistics);
+        long few = queryCount(statistics, null);
 
         for (int i = 1; i <= 8; i++) {
             CommentResponse parent = comment(i % 2 == 0 ? EMAIL : OTHER_EMAIL, postId, "부모" + i, null);
@@ -269,16 +269,39 @@ class CommentReplyServiceTest {
                 comment(i % 2 == 0 ? OTHER_EMAIL : EMAIL, postId, "답글" + j, parent.id());
             }
         }
-        long many = queryCount(statistics);
+        long many = queryCount(statistics, null);
 
         assertThat(many).isEqualTo(few);
     }
 
-    private long queryCount(Statistics statistics) {
+    /** 로그인하면 내가 누른 좋아요(docs/44)·차단(docs/30)을 페이지의 댓글 id로 한 번씩만 더 읽는다. */
+    @Test
+    void 로그인한_회원의_목록_조회도_쿼리_수가_댓글_수와_상관없이_일정하다() {
+        Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        CommentResponse first = comment(EMAIL, postId, "부모0", null);
+        CommentResponse firstReply = comment(OTHER_EMAIL, postId, "답글", first.id());
+        commentService.like(OTHER_EMAIL, first.id());
+        commentService.like(OTHER_EMAIL, firstReply.id());
+        long few = queryCount(statistics, OTHER_EMAIL);
+
+        for (int i = 1; i <= 8; i++) {
+            CommentResponse parent = comment(i % 2 == 0 ? EMAIL : OTHER_EMAIL, postId, "부모" + i, null);
+            commentService.like(OTHER_EMAIL, parent.id());
+            for (int j = 0; j < 5; j++) {
+                CommentResponse reply = comment(i % 2 == 0 ? OTHER_EMAIL : EMAIL, postId, "답글" + j, parent.id());
+                commentService.like(OTHER_EMAIL, reply.id());
+            }
+        }
+        long many = queryCount(statistics, OTHER_EMAIL);
+
+        assertThat(many).isEqualTo(few);
+    }
+
+    private long queryCount(Statistics statistics, String viewerEmail) {
         entityManager.flush();
         entityManager.clear();
         statistics.clear();
-        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(null, postId, 0, 10);
+        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(viewerEmail, postId, 0, 10);
         assertThat(list.content()).isNotEmpty();
         return statistics.getPrepareStatementCount();
     }

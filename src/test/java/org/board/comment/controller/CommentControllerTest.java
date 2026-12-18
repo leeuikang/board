@@ -47,9 +47,9 @@ class CommentControllerTest {
     CommentService commentService;
 
     private final CommentResponse response = new CommentResponse(
-            1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now());
+            1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now());
     private final CommentThreadResponse thread = new CommentThreadResponse(
-            1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now(), 1, List.of(response));
+            1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now(), 1, List.of(response));
     private final PageResponse<CommentThreadResponse> page = new PageResponse<>(List.of(thread), 0, 10, 1, 1);
 
     @Test
@@ -321,7 +321,7 @@ class CommentControllerTest {
     @Test
     void 답글_작성은_parentId를_넘기고_201과_parentId를_반환한다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now());
         given(commentService.create(eq("user@test.com"), eq(10L), any(CommentCreateRequest.class))).willReturn(reply);
 
         mockMvc.perform(post("/api/posts/10/comments")
@@ -352,9 +352,9 @@ class CommentControllerTest {
     @Test
     void 목록은_답글_수와_답글을_함께_반환한다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now());
         CommentThreadResponse withReplies = new CommentThreadResponse(
-                1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
+                1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
         given(commentService.findAllByPost("user@test.com", 10L, 0, 10))
                 .willReturn(new PageResponse<>(List.of(withReplies), 0, 10, 1, 1));
 
@@ -369,7 +369,7 @@ class CommentControllerTest {
     @WithAnonymousUser
     void 답글_목록은_로그인_없이_조회할_수_있고_기본_page_0_size_10이다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now());
         given(commentService.findReplies(null, 1L, 0, 10)).willReturn(new PageResponse<>(List.of(reply), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/comments/1/replies"))
@@ -413,11 +413,11 @@ class CommentControllerTest {
     }
 
     @Test
-    void 댓글_목록에_좋아요_수가_들어간다() throws Exception {
+    void 댓글_목록에_좋아요_수와_내가_눌렀는지가_들어간다() throws Exception {
         CommentResponse reply = new CommentResponse(
-                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 3, LocalDateTime.now(), LocalDateTime.now());
+                2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 3, true, LocalDateTime.now(), LocalDateTime.now());
         CommentThreadResponse liked = new CommentThreadResponse(
-                1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 5, LocalDateTime.now(), LocalDateTime.now(),
+                1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 5, true, LocalDateTime.now(), LocalDateTime.now(),
                 1, List.of(reply));
         given(commentService.findAllByPost("user@test.com", 10L, 0, 10))
                 .willReturn(new PageResponse<>(List.of(liked), 0, 10, 1, 1));
@@ -425,6 +425,8 @@ class CommentControllerTest {
         mockMvc.perform(get("/api/posts/10/comments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].likeCount").value(5))
-                .andExpect(jsonPath("$.content[0].replies[0].likeCount").value(3));
+                .andExpect(jsonPath("$.content[0].replies[0].likeCount").value(3))
+                .andExpect(jsonPath("$.content[0].liked").value(true))
+                .andExpect(jsonPath("$.content[0].replies[0].liked").value(true));
     }
 }
