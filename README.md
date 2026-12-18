@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-44 / 45 단계 완료
+44 / 46 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ Spring Boot 게시판 프로젝트.
 | 43 | [첨부 한계 보완](docs/43-attachment-limits.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 44 | [내가 누른 좋아요·스크랩 표시](docs/44-my-reactions.md) | ✅ 완료 |
 | 45 | [신고 처리 완료 알림](docs/45-report-result-notification.md) | ✅ 완료 |
+| 46 | [글 목록의 내가 누른 좋아요 표시](docs/46-list-liked.md) | ⬜ 예정 |
 
 ## 구현된 API
 
