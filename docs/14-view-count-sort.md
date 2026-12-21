@@ -45,7 +45,7 @@
 - 좋아요순은 **(나) `Post.likeCount` 컬럼.** 좋아요·취소·탈퇴 때 글을 잠근 채로 `addLikeCount`(DB에서 한 번에 더하기·빼기)로 바꾸고, 목록·상세·수정 응답의 좋아요 수는 이 컬럼에서 읽는다. 지금까지의 집계 쿼리(`countByPostId`, `countByPostIds`, `PostLikeCount`)는 없앴다.
   - 취소는 지운 행이 있을 때만 줄인다(누르지 않은 글을 취소해도 음수가 되지 않는다). 탈퇴는 그 회원이 좋아요한 글을 잠근 뒤(그 사이 지워진 글은 건너뜀) 줄인다.
   - 마이그레이션 `V5__view_like_count.sql`이 기존 좋아요 수로 `like_count`를 채우고, 정렬용 인덱스 `(like_count, id)`·`(view_count, id)`를 만든다.
-- `sort`는 `latest`·`likes`·`views`만(대소문자 구분), 그 외는 400 `sort: latest, likes, views 중 하나여야 합니다.` 값을 비우면 기본값(`latest`)이다. 내 글 목록(06)은 최신순 그대로. (16 이후) `comments`가 추가되어 메시지는 `sort: latest, likes, views, comments 중 하나여야 합니다.`입니다.
+- `sort`는 `latest`·`likes`·`views`만(대소문자 구분), 그 외는 400 `sort: latest, likes, views 중 하나여야 합니다.` 값을 비우면 기본값(`latest`)이다. 내 글 목록(06)은 최신순 그대로. (16 이후) `comments`가 추가되어 메시지는 `sort: latest, likes, views, comments 중 하나여야 합니다.`입니다. (48 이후) 댓글 목록도 같은 규칙으로 `sort`(`oldest`·`likes`)를 받고, 메시지는 따로입니다(48).
 - 응답에 `viewCount`를 넣는다(작성·목록·검색·상세·수정·내 글 목록). 조회수·좋아요 수는 일괄 갱신이라 `updatedAt`이 바뀌지 않는다.
 
 ## 완료 기준

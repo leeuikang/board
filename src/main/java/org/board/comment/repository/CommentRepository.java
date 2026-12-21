@@ -19,6 +19,16 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @EntityGraph(attributePaths = "member")
     Page<Comment> findByPostIdAndParentIsNull(Long postId, Pageable pageable);
 
+    /**
+     * 최상위 댓글의 좋아요순(docs/48). 삭제 표시된 댓글은 맨 뒤, 그 밖에는 좋아요 수 순이고 같으면 최신 댓글 먼저.
+     * 정렬은 쿼리에 있으므로 Pageable에는 정렬을 주지 않는다.
+     */
+    @EntityGraph(attributePaths = "member")
+    @Query(value = "select c from Comment c where c.post.id = :postId and c.parent is null"
+            + " order by case when c.deletedAt is null then 0 else 1 end, c.likeCount desc, c.id desc",
+            countQuery = "select count(c) from Comment c where c.post.id = :postId and c.parent is null")
+    Page<Comment> findTopLevelByLikes(@Param("postId") Long postId, Pageable pageable);
+
     @EntityGraph(attributePaths = "member")
     Page<Comment> findByParentId(Long parentId, Pageable pageable);
 

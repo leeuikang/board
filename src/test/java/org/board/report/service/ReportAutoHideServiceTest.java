@@ -1,6 +1,7 @@
 package org.board.report.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.comment.domain.CommentSort;
 import org.board.attachment.service.AttachmentService;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
@@ -303,7 +304,7 @@ class ReportAutoHideServiceTest {
         assertThat(commentHidden(top.getId())).isTrue();
 
         for (String email : new String[]{null, VIEWER}) {
-            CommentThreadResponse thread = commentService.findAllByPost(email, post.getId(), 0, 10).content().get(0);
+            CommentThreadResponse thread = commentService.findAllByPost(email, post.getId(), CommentSort.OLDEST, 0, 10).content().get(0);
             assertThat(thread.hidden()).isTrue();
             assertThat(thread.content()).isEqualTo("신고로 숨겨진 댓글입니다.");
             assertThat(thread.author()).isNull();
@@ -316,7 +317,7 @@ class ReportAutoHideServiceTest {
                     .extracting(CommentResponse::content).containsExactly("신고로 숨겨진 댓글입니다.", "멀쩡한 답글");
         }
         for (String email : new String[]{WRITER, ADMIN}) {
-            CommentThreadResponse thread = commentService.findAllByPost(email, post.getId(), 0, 10).content().get(0);
+            CommentThreadResponse thread = commentService.findAllByPost(email, post.getId(), CommentSort.OLDEST, 0, 10).content().get(0);
             assertThat(thread.hidden()).isTrue();
             assertThat(thread.content()).isEqualTo("신고된 댓글");
             assertThat(thread.authorId()).isEqualTo(writer.getId());
@@ -341,7 +342,7 @@ class ReportAutoHideServiceTest {
         reportService.dismissComment(ADMIN, top.getId());
         assertThat(commentHidden(top.getId())).isFalse();
         commentService.update(WRITER, top.getId(), new CommentUpdateRequest("고친 댓글"));
-        assertThat(commentService.findAllByPost(VIEWER, post.getId(), 0, 10).content().get(0).content())
+        assertThat(commentService.findAllByPost(VIEWER, post.getId(), CommentSort.OLDEST, 0, 10).content().get(0).content())
                 .isEqualTo("고친 댓글");
     }
 
@@ -360,7 +361,7 @@ class ReportAutoHideServiceTest {
                 memberRepository.findByEmail(WRITER).orElseThrow()));
         flushAndClear();
 
-        List<CommentThreadResponse> threads = commentService.findAllByPost(VIEWER, post.getId(), 0, 10).content();
+        List<CommentThreadResponse> threads = commentService.findAllByPost(VIEWER, post.getId(), CommentSort.OLDEST, 0, 10).content();
         assertThat(threads.get(0).deleted()).isTrue();
         assertThat(threads.get(0).hidden()).isFalse();
         assertThat(threads.get(0).content()).isEqualTo("삭제된 댓글입니다.");
@@ -369,7 +370,7 @@ class ReportAutoHideServiceTest {
         assertThat(threads.get(1).content()).isEqualTo("신고로 숨겨진 댓글입니다.");
 
         // 숨긴 댓글을 볼 수 있는 관리자가 작성자를 차단했으면 차단으로 가린다
-        CommentThreadResponse forAdmin = commentService.findAllByPost(ADMIN, post.getId(), 0, 10).content().get(1);
+        CommentThreadResponse forAdmin = commentService.findAllByPost(ADMIN, post.getId(), CommentSort.OLDEST, 0, 10).content().get(1);
         assertThat(forAdmin.hidden()).isTrue();
         assertThat(forAdmin.blocked()).isTrue();
         assertThat(forAdmin.content()).isEqualTo("차단한 회원의 댓글입니다.");
@@ -398,7 +399,7 @@ class ReportAutoHideServiceTest {
                 () -> postService.findMine(WRITER, 0, 10),
                 () -> bookmarkService.findMine(VIEWER, 0, 10),
                 () -> commentService.findMine(VIEWER, 0, 10),
-                () -> commentService.findAllByPost(VIEWER, visible.getId(), 0, 10),
+                () -> commentService.findAllByPost(VIEWER, visible.getId(), CommentSort.OLDEST, 0, 10),
                 () -> commentService.findReplies(VIEWER, top.getId(), 0, 10));
         List<Long> before = lists.stream().map(this::queryCount).toList();
 
@@ -416,7 +417,7 @@ class ReportAutoHideServiceTest {
         List<Long> commentLists = lists.subList(9, 11).stream().map(this::queryCount).toList();
         assertThat(commentLists).containsExactly(before.get(9) + 1, before.get(10) + 1);
         // 모두 내 댓글이면 읽지 않는다
-        assertThat(queryCount(() -> commentService.findAllByPost(WRITER, visible.getId(), 0, 10)))
+        assertThat(queryCount(() -> commentService.findAllByPost(WRITER, visible.getId(), CommentSort.OLDEST, 0, 10)))
                 .isEqualTo(before.get(9));
     }
 

@@ -1,5 +1,6 @@
 package org.board.comment.service;
 
+import org.board.comment.domain.CommentSort;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
 import org.board.board.domain.Board;
@@ -89,7 +90,7 @@ class CommentReplyServiceTest {
         comment(EMAIL, postId, "다른 최상위", null);
 
         assertThat(first.parentId()).isEqualTo(parent.id());
-        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(null, postId, 0, 10);
+        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10);
         assertThat(list.totalElements()).isEqualTo(2); // 답글은 최상위 개수에 들지 않는다
         assertThat(list.content()).extracting(CommentThreadResponse::content).containsExactly("부모", "다른 최상위");
         CommentThreadResponse thread = list.content().get(0);
@@ -108,7 +109,7 @@ class CommentReplyServiceTest {
             comment(EMAIL, postId, "답글" + i, parent.id());
         }
 
-        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content().get(0);
         assertThat(thread.replyCount()).isEqualTo(5);
         assertThat(thread.replies()).extracting(CommentResponse::content).containsExactly("답글1", "답글2", "답글3");
 
@@ -155,7 +156,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(EMAIL, parent.id());
 
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).isEmpty();
     }
 
     @Test
@@ -165,7 +166,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(EMAIL, parent.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content().get(0);
         assertThat(thread.deleted()).isTrue();
         assertThat(thread.content()).isEqualTo("삭제된 댓글입니다.");
         assertThat(thread.author()).isNull();
@@ -196,7 +197,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(ADMIN_EMAIL, parent.id());
 
-        CommentThreadResponse thread = commentService.findAllByPost(null, postId, 0, 10).content().get(0);
+        CommentThreadResponse thread = commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content().get(0);
         assertThat(thread.deleted()).isTrue();
         assertThat(thread.replies()).hasSize(1);
     }
@@ -209,10 +210,10 @@ class CommentReplyServiceTest {
         commentService.delete(EMAIL, parent.id());
 
         commentService.delete(OTHER_EMAIL, first.id());
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content().get(0).deleted()).isTrue();
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content().get(0).deleted()).isTrue();
 
         commentService.delete(OTHER_EMAIL, second.id());
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).isEmpty();
         assertThat(jdbcTemplate.queryForObject("select count(*) from comment", Long.class)).isZero();
     }
 
@@ -223,7 +224,7 @@ class CommentReplyServiceTest {
 
         commentService.delete(OTHER_EMAIL, reply.id());
 
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content())
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content())
                 .extracting(CommentThreadResponse::content).containsExactly("부모");
     }
 
@@ -261,7 +262,8 @@ class CommentReplyServiceTest {
         Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         CommentResponse first = comment(EMAIL, postId, "부모0", null);
         comment(OTHER_EMAIL, postId, "답글", first.id());
-        long few = queryCount(statistics, null);
+        long few = queryCount(statistics, null, CommentSort.OLDEST);
+        long fewLikes = queryCount(statistics, null, CommentSort.LIKES);
 
         for (int i = 1; i <= 8; i++) {
             CommentResponse parent = comment(i % 2 == 0 ? EMAIL : OTHER_EMAIL, postId, "부모" + i, null);
@@ -269,9 +271,11 @@ class CommentReplyServiceTest {
                 comment(i % 2 == 0 ? OTHER_EMAIL : EMAIL, postId, "답글" + j, parent.id());
             }
         }
-        long many = queryCount(statistics, null);
+        long many = queryCount(statistics, null, CommentSort.OLDEST);
+        long manyLikes = queryCount(statistics, null, CommentSort.LIKES);
 
         assertThat(many).isEqualTo(few);
+        assertThat(manyLikes).isEqualTo(fewLikes); // 좋아요순(docs/48)도 정렬만 달라 같다
     }
 
     /** 로그인하면 내가 누른 좋아요(docs/44)·차단(docs/30)을 페이지의 댓글 id로 한 번씩만 더 읽는다. */
@@ -282,7 +286,8 @@ class CommentReplyServiceTest {
         CommentResponse firstReply = comment(OTHER_EMAIL, postId, "답글", first.id());
         commentService.like(OTHER_EMAIL, first.id());
         commentService.like(OTHER_EMAIL, firstReply.id());
-        long few = queryCount(statistics, OTHER_EMAIL);
+        long few = queryCount(statistics, OTHER_EMAIL, CommentSort.OLDEST);
+        long fewLikes = queryCount(statistics, OTHER_EMAIL, CommentSort.LIKES);
 
         for (int i = 1; i <= 8; i++) {
             CommentResponse parent = comment(i % 2 == 0 ? EMAIL : OTHER_EMAIL, postId, "부모" + i, null);
@@ -292,16 +297,18 @@ class CommentReplyServiceTest {
                 commentService.like(OTHER_EMAIL, reply.id());
             }
         }
-        long many = queryCount(statistics, OTHER_EMAIL);
+        long many = queryCount(statistics, OTHER_EMAIL, CommentSort.OLDEST);
+        long manyLikes = queryCount(statistics, OTHER_EMAIL, CommentSort.LIKES);
 
         assertThat(many).isEqualTo(few);
+        assertThat(manyLikes).isEqualTo(fewLikes); // 좋아요순(docs/48)도 정렬만 달라 같다
     }
 
-    private long queryCount(Statistics statistics, String viewerEmail) {
+    private long queryCount(Statistics statistics, String viewerEmail, CommentSort sort) {
         entityManager.flush();
         entityManager.clear();
         statistics.clear();
-        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(viewerEmail, postId, 0, 10);
+        PageResponse<CommentThreadResponse> list = commentService.findAllByPost(viewerEmail, postId, sort, 0, 10);
         assertThat(list.content()).isNotEmpty();
         return statistics.getPrepareStatementCount();
     }

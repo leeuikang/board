@@ -1,5 +1,6 @@
 package org.board.comment.controller;
 
+import org.board.comment.domain.CommentSort;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
@@ -27,7 +28,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,7 +72,7 @@ class CommentControllerTest {
 
     @Test
     void 목록은_기본_page_0_size_10으로_200과_댓글_페이지를_반환한다() throws Exception {
-        given(commentService.findAllByPost("user@test.com", 10L, 0, 10)).willReturn(page);
+        given(commentService.findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments"))
                 .andExpect(status().isOk())
@@ -84,12 +87,31 @@ class CommentControllerTest {
 
     @Test
     void 목록은_page와_size를_넘겨받는다() throws Exception {
-        given(commentService.findAllByPost("user@test.com", 10L, 2, 5)).willReturn(page);
+        given(commentService.findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 2, 5)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments").param("page", "2").param("size", "5"))
                 .andExpect(status().isOk());
 
-        verify(commentService).findAllByPost("user@test.com", 10L, 2, 5);
+        verify(commentService).findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 2, 5);
+    }
+
+    @Test
+    void 목록은_sort를_넘겨받고_비우면_오래된_순이다() throws Exception {
+        mockMvc.perform(get("/api/posts/10/comments").param("sort", "likes")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts/10/comments").param("sort", "")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/posts/10/comments").param("sort", "oldest")).andExpect(status().isOk());
+
+        verify(commentService).findAllByPost("user@test.com", 10L, CommentSort.LIKES, 0, 10);
+        verify(commentService, times(2)).findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 0, 10);
+    }
+
+    @Test
+    void 목록의_모르는_sort는_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/posts/10/comments").param("sort", "latest"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("sort: oldest, likes 중 하나여야 합니다."));
+        mockMvc.perform(get("/api/posts/10/comments").param("sort", "LIKES")).andExpect(status().isBadRequest());
+        verifyNoInteractions(commentService);
     }
 
     @Test
@@ -148,7 +170,7 @@ class CommentControllerTest {
 
     @Test
     void 없는_게시글의_목록은_404를_반환한다() throws Exception {
-        given(commentService.findAllByPost("user@test.com", 99L, 0, 10)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
+        given(commentService.findAllByPost("user@test.com", 99L, CommentSort.OLDEST, 0, 10)).willThrow(new BusinessException(ErrorCode.POST_NOT_FOUND));
 
         mockMvc.perform(get("/api/posts/99/comments"))
                 .andExpect(status().isNotFound());
@@ -279,7 +301,7 @@ class CommentControllerTest {
     @Test
     @WithAnonymousUser
     void 로그인_없이_목록_조회는_가능하다() throws Exception {
-        given(commentService.findAllByPost(null, 10L, 0, 10)).willReturn(page);
+        given(commentService.findAllByPost(null, 10L, CommentSort.OLDEST, 0, 10)).willReturn(page);
 
         mockMvc.perform(get("/api/posts/10/comments")).andExpect(status().isOk());
     }
@@ -355,7 +377,7 @@ class CommentControllerTest {
                 2L, 10L, 1L, "답글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now());
         CommentThreadResponse withReplies = new CommentThreadResponse(
                 1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 0, false, LocalDateTime.now(), LocalDateTime.now(), 5, List.of(reply));
-        given(commentService.findAllByPost("user@test.com", 10L, 0, 10))
+        given(commentService.findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 0, 10))
                 .willReturn(new PageResponse<>(List.of(withReplies), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/10/comments"))
@@ -419,7 +441,7 @@ class CommentControllerTest {
         CommentThreadResponse liked = new CommentThreadResponse(
                 1L, 10L, null, "댓글", "작성자", 7L, false, false, false, 5, true, LocalDateTime.now(), LocalDateTime.now(),
                 1, List.of(reply));
-        given(commentService.findAllByPost("user@test.com", 10L, 0, 10))
+        given(commentService.findAllByPost("user@test.com", 10L, CommentSort.OLDEST, 0, 10))
                 .willReturn(new PageResponse<>(List.of(liked), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/posts/10/comments"))
