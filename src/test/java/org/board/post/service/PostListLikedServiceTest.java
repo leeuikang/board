@@ -99,7 +99,8 @@ class PostListLikedServiceTest {
                 .containsExactly(liked);
         assertThat(liked(postService.findAll(READER, "FREE", "글", PostSort.LATEST, 0, 10).content()))
                 .containsExactly(liked);
-        assertThat(liked(postService.findPopular(READER, PostPeriod.WEEK, 10))).containsExactly(liked);
+        assertThat(liked(postService.findPopular(READER, null, PostPeriod.WEEK, 10))).containsExactly(liked);
+        assertThat(liked(postService.findPopular(READER, "FREE", PostPeriod.WEEK, 10))).containsExactly(liked);
         assertThat(liked(postService.findByMember(READER, writer.getId(), 0, 10).posts().content()))
                 .containsExactly(liked);
         assertThat(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content())
@@ -166,7 +167,7 @@ class PostListLikedServiceTest {
                 .hasSize(1).noneMatch(PostSummaryResponse::liked);
         assertThat(postService.findAll(null, "FREE", "글", PostSort.LATEST, 0, 10).content())
                 .hasSize(1).noneMatch(PostSummaryResponse::liked);
-        assertThat(postService.findPopular(null, PostPeriod.WEEK, 10)).hasSize(1).noneMatch(PostSummaryResponse::liked);
+        assertThat(postService.findPopular(null, null, PostPeriod.WEEK, 10)).hasSize(1).noneMatch(PostSummaryResponse::liked);
         assertThat(postService.findByMember(null, writer.getId(), 0, 10).posts().content())
                 .hasSize(1).noneMatch(PostSummaryResponse::liked);
         assertThat(postService.findNotices(null, 10)).hasSize(1).noneMatch(PostSummaryResponse::liked);
@@ -179,7 +180,8 @@ class PostListLikedServiceTest {
         List<Supplier<List<Boolean>>> lists = List.of(
                 () -> likedFlags(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content()),
                 () -> likedFlags(postService.findAll(READER, "FREE", "글", PostSort.LATEST, 0, 10).content()),
-                () -> likedFlags(postService.findPopular(READER, PostPeriod.WEEK, 10)),
+                () -> likedFlags(postService.findPopular(READER, null, PostPeriod.WEEK, 10)),
+                () -> likedFlags(postService.findPopular(READER, "FREE", PostPeriod.WEEK, 10)),
                 () -> likedFlags(postService.findByMember(READER, writer.getId(), 0, 10).posts().content()),
                 () -> likedFlags(postService.findMine(WRITER, 0, 10).content()),
                 () -> likedFlags(postService.findNotices(READER, 10)),

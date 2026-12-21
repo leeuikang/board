@@ -84,16 +84,18 @@ public class PostController {
     }
 
     @Operation(summary = "인기 글 (period: day, week, month 안에 작성된 글을 좋아요순으로)",
-            description = "좋아요가 없는 글과 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
+            description = "좋아요가 없는 글은 빠진다. board가 없으면 관리자만 쓰는 게시판(공지)을 뺀 전체, 있으면 그 게시판만.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
-    @ApiErrors({ErrorCode.INVALID_PERIOD})
+    @ApiErrors({ErrorCode.INVALID_PERIOD, ErrorCode.INVALID_BOARD})
     @GetMapping("/popular")
     public List<PostSummaryResponse> findPopular(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
+            @RequestParam(required = false) @Size(max = 20, message = "20자 이하여야 합니다.") String board,
             @RequestParam(defaultValue = "week") String period,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 50, message = "50 이하여야 합니다.") int size) {
-        return postService.findPopular(principal == null ? null : principal.getName(), PostPeriod.from(period), size);
+        return postService.findPopular(principal == null ? null : principal.getName(), board,
+                PostPeriod.from(period), size);
     }
 
     @Operation(summary = "게시글 상세 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인 제외)")

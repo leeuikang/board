@@ -220,7 +220,7 @@ class DraftServiceTest {
         assertThat(postService.findAll(null, "FREE", "임시", PostSort.LATEST, 0, 10).content()).isEmpty();
         assertThat(postService.findByMember(null, me.getId(), 0, 10).posts().content()).isEmpty();
         assertThat(postService.findMine(ME, 0, 10).content()).isEmpty();
-        assertThat(postService.findPopular(null, PostPeriod.MONTH, 10)).isEmpty();
+        assertThat(postService.findPopular(null, null, PostPeriod.MONTH, 10)).isEmpty();
     }
 
     @Test

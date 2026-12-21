@@ -302,11 +302,22 @@ public class PostService {
     /**
      * 인기 글(docs/34): 기간 안에 작성된 글을 좋아요 수 순으로 size개. 같으면 최신 글 먼저. 좋아요가 0인 글은 빠진다.
      * 로그인했으면(viewerEmail) 차단한 회원의 글을 뺀다(docs/30).
+     * board가 없거나 비어 있으면 공지 게시판을 뺀 전체이고, 있으면 그 게시판만이다. 없는 게시판은 400(글 목록과 같음, docs/47).
      */
-    public List<PostSummaryResponse> findPopular(String viewerEmail, PostPeriod period, int size) {
+    public List<PostSummaryResponse> findPopular(String viewerEmail, String boardCode, PostPeriod period, int size) {
         PageRequest pageable = PageRequest.of(0, size, PostSort.LIKES.toSort());
-        return toSummaries(postRepository.findPopular(period.since(LocalDateTime.now()), viewerEmail, pageable),
-                viewerEmail);
+        LocalDateTime since = period.since(LocalDateTime.now());
+        List<Post> posts;
+        if (boardCode == null || boardCode.isBlank()) {
+            posts = postRepository.findPopular(since, viewerEmail, pageable);
+        } else {
+            Board board = boardRepository.findByCode(boardCode)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD));
+            // 공지 게시판의 글은 차단과 무관하게 보인다(글 목록과 같음, docs/30)
+            String filterBy = board.isAdminOnly() ? null : viewerEmail;
+            posts = postRepository.findPopularInBoard(board.getId(), since, filterBy, pageable);
+        }
+        return toSummaries(posts, viewerEmail);
     }
 
     /**

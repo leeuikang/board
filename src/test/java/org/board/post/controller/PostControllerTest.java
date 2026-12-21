@@ -246,13 +246,13 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 인기_글은_로그인_없이_200이고_기본은_일주일_10개다() throws Exception {
-        given(postService.findPopular(null, PostPeriod.WEEK, 10)).willReturn(List.of(summary));
+        given(postService.findPopular(null, null, PostPeriod.WEEK, 10)).willReturn(List.of(summary));
 
         mockMvc.perform(get("/api/posts/popular"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].board.code").value("FREE"));
-        verify(postService).findPopular(null, PostPeriod.WEEK, 10);
+        verify(postService).findPopular(null, null, PostPeriod.WEEK, 10);
     }
 
     @Test
@@ -261,8 +261,34 @@ class PostControllerTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/posts/popular").param("period", "month").param("size", "1"))
                 .andExpect(status().isOk());
-        verify(postService).findPopular("user@test.com", PostPeriod.DAY, 50);
-        verify(postService).findPopular("user@test.com", PostPeriod.MONTH, 1);
+        verify(postService).findPopular("user@test.com", null, PostPeriod.DAY, 50);
+        verify(postService).findPopular("user@test.com", null, PostPeriod.MONTH, 1);
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 인기_글은_board를_넘기고_없는_게시판이면_400이다() throws Exception {
+        given(postService.findPopular(null, "QNA", PostPeriod.WEEK, 10)).willReturn(List.of(summary));
+        willThrow(new BusinessException(ErrorCode.INVALID_BOARD)).given(postService)
+                .findPopular(null, "NONE", PostPeriod.WEEK, 10);
+
+        mockMvc.perform(get("/api/posts/popular").param("board", "QNA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1));
+        mockMvc.perform(get("/api/posts/popular").param("board", "NONE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("board: 없는 게시판입니다."));
+    }
+
+    @Test
+    void 인기_글의_board가_20자를_넘으면_400이고_모르는_period가_없는_게시판보다_먼저다() throws Exception {
+        mockMvc.perform(get("/api/posts/popular").param("board", "A".repeat(21)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("board: 20자 이하여야 합니다."));
+        mockMvc.perform(get("/api/posts/popular").param("board", "NONE").param("period", "year"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("period: day, week, month 중 하나여야 합니다."));
+        verifyNoInteractions(postService); // 게시판은 서비스에서 확인하므로 period가 먼저 실패하면 부르지 않는다
     }
 
     @Test
