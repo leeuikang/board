@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-46 / 47 단계 완료
+46 / 48 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -58,6 +58,7 @@ Spring Boot 게시판 프로젝트.
 | 45 | [신고 처리 완료 알림](docs/45-report-result-notification.md) | ✅ 완료 |
 | 46 | [글 목록의 내가 누른 좋아요 표시](docs/46-list-liked.md) | ✅ 완료 |
 | 47 | [게시판별 인기 글](docs/47-board-popular-posts.md) | ✅ 완료 |
+| 48 | [댓글 좋아요순 정렬](docs/48-comment-like-sort.md) | ⬜ 예정 |
 
 ## 구현된 API
 
