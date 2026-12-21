@@ -77,9 +77,10 @@ public class PostController {
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @GetMapping("/notices")
     public List<PostSummaryResponse> findNotices(
+            Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 내가 좋아요를 눌렀는지에만 쓴다(docs/46)
             @RequestParam(defaultValue = "3") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 10, message = "10 이하여야 합니다.") int size) {
-        return postService.findNotices(size);
+        return postService.findNotices(principal == null ? null : principal.getName(), size);
     }
 
     @Operation(summary = "인기 글 (period: day, week, month 안에 작성된 글을 좋아요순으로)",

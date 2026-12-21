@@ -9,11 +9,17 @@ import org.board.post.domain.Bookmark;
 import org.board.post.domain.Post;
 import org.board.post.dto.BookmarkedPostResponse;
 import org.board.post.repository.BookmarkRepository;
+import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** 스크랩(docs/18). 좋아요(07)와 같은 방식이지만 수를 두지 않고 본인만 목록을 본다. */
 @Service
@@ -23,12 +29,14 @@ public class BookmarkService {
     private final BookmarkRepository bookmarkRepository;
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
+    private final PostLikeRepository postLikeRepository;
 
     public BookmarkService(BookmarkRepository bookmarkRepository, PostRepository postRepository,
-                           MemberRepository memberRepository) {
+                           MemberRepository memberRepository, PostLikeRepository postLikeRepository) {
         this.bookmarkRepository = bookmarkRepository;
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
+        this.postLikeRepository = postLikeRepository;
     }
 
     /**
@@ -52,14 +60,20 @@ public class BookmarkService {
         bookmarkRepository.deleteByPostIdAndMemberId(postId, member.getId());
     }
 
-    /** 스크랩한 최신순. 신고로 숨긴 글은 빠진다(docs/33). */
+    /**
+     * 스크랩한 최신순. 신고로 숨긴 글은 빠진다(docs/33). 내가 좋아요를 누른 글은 페이지의 글 id로
+     * 많아야 한 번 더 읽는다(docs/46).
+     */
     public PageResponse<BookmarkedPostResponse> findMine(String email, int page, int size) {
         Member member = memberRepository.findByEmail(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        Page<Bookmark> bookmarks = bookmarkRepository.findByMemberIdAndPostHiddenAtIsNull(member.getId(), pageable);
+        List<Long> postIds = bookmarks.getContent().stream().map(b -> b.getPost().getId()).toList();
+        Set<Long> liked = postIds.isEmpty() ? Set.of()
+                : new HashSet<>(postLikeRepository.findLikedPostIds(email, postIds));
         return PageResponse.from(
-                bookmarkRepository.findByMemberIdAndPostHiddenAtIsNull(member.getId(), pageable)
-                        .map(BookmarkedPostResponse::from));
+                bookmarks.map(b -> BookmarkedPostResponse.from(b, liked.contains(b.getPost().getId()))));
     }
 
     private Member getMemberForUpdate(String email) {
