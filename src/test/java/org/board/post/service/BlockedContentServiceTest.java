@@ -1,6 +1,7 @@
 package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.comment.domain.CommentSort;
 import org.board.attachment.service.AttachmentService;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
@@ -155,7 +156,7 @@ class BlockedContentServiceTest {
         deleted.markDeleted();
         flushAndClear();
 
-        List<CommentThreadResponse> threads = commentService.findAllByPost(VIEWER, post.getId(), 0, 10).content();
+        List<CommentThreadResponse> threads = commentService.findAllByPost(VIEWER, post.getId(), CommentSort.OLDEST, 0, 10).content();
         CommentThreadResponse thread = threads.get(0);
         assertThat(thread.blocked()).isTrue();
         assertThat(thread.content()).isEqualTo("차단한 회원의 댓글입니다.");
@@ -174,7 +175,7 @@ class BlockedContentServiceTest {
         assertThat(replies).extracting(CommentResponse::blocked).containsExactly(true, false);
         assertThat(replies.get(0).content()).isEqualTo("차단한 회원의 댓글입니다.");
 
-        CommentThreadResponse anonymous = commentService.findAllByPost(null, post.getId(), 0, 10).content().get(0);
+        CommentThreadResponse anonymous = commentService.findAllByPost(null, post.getId(), CommentSort.OLDEST, 0, 10).content().get(0);
         assertThat(anonymous.blocked()).isFalse();
         assertThat(anonymous.content()).isEqualTo("차단된 댓글");
         assertThat(anonymous.authorId()).isEqualTo(blocked.getId());
@@ -214,7 +215,7 @@ class BlockedContentServiceTest {
                 () -> postService.findAll(VIEWER, null, "글", PostSort.LATEST, 0, 10),
                 () -> postService.findAll(VIEWER, "FREE", "글", PostSort.LATEST, 0, 10),
                 () -> postService.findByMember(VIEWER, other.getId(), 0, 10),
-                () -> commentService.findAllByPost(VIEWER, post.getId(), 0, 10),
+                () -> commentService.findAllByPost(VIEWER, post.getId(), CommentSort.OLDEST, 0, 10),
                 () -> commentService.findReplies(VIEWER, top.getId(), 0, 10));
         List<Long> few = lists.stream().map(this::queryCount).toList();
 

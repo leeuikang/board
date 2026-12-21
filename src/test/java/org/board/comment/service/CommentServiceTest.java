@@ -1,5 +1,6 @@
 package org.board.comment.service;
 
+import org.board.comment.domain.CommentSort;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
 import org.board.board.domain.Board;
@@ -80,7 +81,7 @@ class CommentServiceTest {
         commentService.create(EMAIL, otherPostId, new CommentCreateRequest("다른 글 댓글", null));
         commentService.create(EMAIL, postId, new CommentCreateRequest("둘째", null));
 
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content())
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content())
                 .extracting(CommentThreadResponse::content)
                 .containsExactly("첫째", "둘째");
     }
@@ -91,7 +92,7 @@ class CommentServiceTest {
             commentService.create(EMAIL, postId, new CommentCreateRequest("댓글" + i, null));
         }
 
-        PageResponse<CommentThreadResponse> second = commentService.findAllByPost(null, postId, 1, 2);
+        PageResponse<CommentThreadResponse> second = commentService.findAllByPost(null, postId, CommentSort.OLDEST, 1, 2);
 
         assertThat(second.content()).extracting(CommentThreadResponse::content).containsExactly("댓글3", "댓글4");
         assertThat(second.page()).isEqualTo(1);
@@ -118,7 +119,7 @@ class CommentServiceTest {
 
         commentService.delete(EMAIL, created.id());
 
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).isEmpty();
     }
 
     @Test
@@ -128,7 +129,7 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.update(OTHER_EMAIL, created.id(), new CommentUpdateRequest("해킹")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).extracting(CommentThreadResponse::content).containsExactly("댓글");
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).extracting(CommentThreadResponse::content).containsExactly("댓글");
     }
 
     @Test
@@ -138,7 +139,7 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.delete("none@test.com", created.id()))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.UNAUTHORIZED);
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).hasSize(1);
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).hasSize(1);
     }
 
     @Test
@@ -148,7 +149,7 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.delete(OTHER_EMAIL, created.id()))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).hasSize(1);
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).hasSize(1);
     }
 
     @Test
@@ -161,12 +162,12 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.update("admin@test.com", created.id(), new CommentUpdateRequest("바꿈")))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FORBIDDEN);
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content())
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content())
                 .extracting(CommentThreadResponse::content).containsExactly("댓글");
 
         commentService.delete("admin@test.com", created.id());
 
-        assertThat(commentService.findAllByPost(null, postId, 0, 10).content()).isEmpty();
+        assertThat(commentService.findAllByPost(null, postId, CommentSort.OLDEST, 0, 10).content()).isEmpty();
     }
 
     @Test
@@ -174,7 +175,7 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.create(EMAIL, 999L, new CommentCreateRequest("댓글", null)))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.POST_NOT_FOUND);
-        assertThatThrownBy(() -> commentService.findAllByPost(null, 999L, 0, 10))
+        assertThatThrownBy(() -> commentService.findAllByPost(null, 999L, CommentSort.OLDEST, 0, 10))
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.POST_NOT_FOUND);
     }

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import org.board.comment.domain.CommentSort;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
@@ -47,18 +48,20 @@ public class CommentController {
         return commentService.create(principal.getName(), postId, request);
     }
 
-    @Operation(summary = "댓글 목록 (최상위 댓글 + 답글 수·처음 3개)")
+    @Operation(summary = "댓글 목록 (최상위 댓글 + 답글 수·처음 3개, sort: oldest, likes)")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
-    @ApiErrors({ErrorCode.POST_NOT_FOUND})
+    @ApiErrors({ErrorCode.INVALID_COMMENT_SORT, ErrorCode.POST_NOT_FOUND})
     @GetMapping("/api/posts/{postId}/comments")
     public PageResponse<CommentThreadResponse> findAllByPost(
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 댓글을 가린다(docs/30)
             @PathVariable Long postId,
+            @RequestParam(defaultValue = "oldest") String sort,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
-        return commentService.findAllByPost(principal == null ? null : principal.getName(), postId, page, size);
+        return commentService.findAllByPost(principal == null ? null : principal.getName(), postId,
+                CommentSort.from(sort), page, size);
     }
 
     @Operation(summary = "답글 목록")

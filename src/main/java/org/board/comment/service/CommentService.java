@@ -4,6 +4,7 @@ import org.board.audit.domain.AdminAuditAction;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.domain.Comment;
 import org.board.comment.domain.CommentLike;
+import org.board.comment.domain.CommentSort;
 import org.board.comment.dto.CommentCreateRequest;
 import org.board.comment.dto.CommentResponse;
 import org.board.comment.dto.CommentThreadResponse;
@@ -131,15 +132,18 @@ public class CommentService {
     }
 
     /**
-     * 최상위 댓글을 오래된 순으로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다.
+     * 최상위 댓글을 정한 순서(오래된 순·좋아요순, docs/48)로, 각각에 답글 수와 처음 몇 개의 답글을 담는다. 쿼리 수는 댓글 수와 무관하다.
      * 로그인했으면(viewerEmail) 차단한 회원의 댓글·답글은 자리를 남기고 가린다(docs/30).
      */
-    public PageResponse<CommentThreadResponse> findAllByPost(String viewerEmail, Long postId, int page, int size) {
+    public PageResponse<CommentThreadResponse> findAllByPost(String viewerEmail, Long postId, CommentSort sort,
+                                                             int page, int size) {
         if (!postRepository.existsById(postId)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
-        Page<Comment> tops = commentRepository.findByPostIdAndParentIsNull(postId, pageable);
+        Page<Comment> tops = sort == CommentSort.LIKES
+                ? commentRepository.findTopLevelByLikes(postId, PageRequest.of(page, size)) // 정렬은 쿼리에 있다
+                : commentRepository.findByPostIdAndParentIsNull(postId,
+                        PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id")));
         List<Long> ids = tops.map(Comment::getId).getContent();
         Map<Long, Long> counts = new HashMap<>();
         List<Comment> previews = new ArrayList<>();

@@ -28,6 +28,7 @@ public enum ErrorCode {
     SUSPEND_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "reason: 정지하려면 사유가 필요합니다."),
     SUSPEND_DAYS_REQUIRED(HttpStatus.BAD_REQUEST, "suspendDays: 사유를 보내려면 정지 기간이 필요합니다."),
     INVALID_SORT(HttpStatus.BAD_REQUEST, "sort: latest, likes, views, comments 중 하나여야 합니다."),
+    INVALID_COMMENT_SORT(HttpStatus.BAD_REQUEST, "sort: oldest, likes 중 하나여야 합니다."),
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "period: day, week, month 중 하나여야 합니다."),
     INVALID_NOTIFICATION_SETTING(HttpStatus.BAD_REQUEST, "알림 종류는 COMMENT, REPLY, MENTION, REPORT_PROCESSED 중 하나이고 값은 true 또는 false여야 합니다."),
     EMPTY_DRAFT(HttpStatus.BAD_REQUEST, "title: 제목이나 본문 중 하나는 있어야 합니다."),
