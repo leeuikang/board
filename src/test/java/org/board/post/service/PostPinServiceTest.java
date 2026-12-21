@@ -73,7 +73,7 @@ class PostPinServiceTest {
     private List<String> notices(int size) {
         entityManager.flush();
         entityManager.clear();
-        return postService.findNotices(size).stream().map(PostSummaryResponse::title).toList();
+        return postService.findNotices(null, size).stream().map(PostSummaryResponse::title).toList();
     }
 
     private ErrorCode errorOf(Runnable action) {
@@ -215,7 +215,7 @@ class PostPinServiceTest {
         entityManager.flush();
         entityManager.clear();
         statistics.clear();
-        List<PostSummaryResponse> list = postService.findNotices(10);
+        List<PostSummaryResponse> list = postService.findNotices(null, 10);
         assertThat(list).allMatch(p -> p.author() != null && p.board() != null);
         return statistics.getPrepareStatementCount();
     }

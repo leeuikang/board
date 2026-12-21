@@ -59,7 +59,7 @@ class PostControllerTest {
             true, false,
             List.of(new AttachmentResponse(5L, "cat.png", "image/png", 1024, "/api/attachments/5")));
     private final PostSummaryResponse summary = new PostSummaryResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false);
+            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), false, true);
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
@@ -222,16 +222,25 @@ class PostControllerTest {
     @Test
     @WithAnonymousUser
     void 고정_공지는_로그인_없이_200이고_size_기본값은_3이다() throws Exception {
-        given(postService.findNotices(3)).willReturn(List.of(summary));
-        given(postService.findNotices(10)).willReturn(List.of());
+        given(postService.findNotices(null, 3)).willReturn(List.of(summary));
+        given(postService.findNotices(null, 10)).willReturn(List.of());
 
         mockMvc.perform(get("/api/posts/notices"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].board.code").value("FREE"));
         mockMvc.perform(get("/api/posts/notices").param("size", "10")).andExpect(status().isOk());
-        verify(postService).findNotices(3);
-        verify(postService).findNotices(10);
+        verify(postService).findNotices(null, 3);
+        verify(postService).findNotices(null, 10);
+    }
+
+    @Test
+    void 로그인했으면_고정_공지에_로그인한_이메일을_넘기고_liked를_돌려준다() throws Exception {
+        given(postService.findNotices("user@test.com", 3)).willReturn(List.of(summary));
+
+        mockMvc.perform(get("/api/posts/notices"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].liked").value(true));
     }
 
     @Test

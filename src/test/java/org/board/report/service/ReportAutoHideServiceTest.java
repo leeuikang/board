@@ -195,7 +195,7 @@ class ReportAutoHideServiceTest {
                     .extracting(PostSummaryResponse::id).containsExactly(other);
         }
         assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
-        assertThat(postService.findNotices(3)).isEmpty();
+        assertThat(postService.findNotices(null, 3)).isEmpty();
         assertThat(bookmarkService.findMine(VIEWER, 0, 10).content()).isEmpty();
 
         // 작성자 본인의 내 글 목록에는 hidden과 함께 나온다
@@ -394,7 +394,7 @@ class ReportAutoHideServiceTest {
                 () -> postService.findAll(VIEWER, null, "글", PostSort.LATEST, 0, 10),
                 () -> postService.findAll(VIEWER, "FREE", "글", PostSort.LATEST, 0, 10),
                 () -> postService.findByMember(VIEWER, writer.getId(), 0, 10),
-                () -> postService.findNotices(3),
+                () -> postService.findNotices(null, 3),
                 () -> postService.findMine(WRITER, 0, 10),
                 () -> bookmarkService.findMine(VIEWER, 0, 10),
                 () -> commentService.findMine(VIEWER, 0, 10),

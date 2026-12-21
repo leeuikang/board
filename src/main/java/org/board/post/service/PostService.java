@@ -41,7 +41,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -124,12 +126,12 @@ public class PostService {
                     ? postRepository.searchInBoard(board.getId(), escapeLike(keyword.strip()), filterBy, pageable)
                     : postRepository.findByBoardId(board.getId(), filterBy, pageable);
         }
-        return toPageResponse(posts);
+        return toPageResponse(posts, viewerEmail);
     }
 
     public PageResponse<PostSummaryResponse> findMine(String email, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        return toPageResponse(postRepository.findByMemberEmail(email, pageable));
+        return toPageResponse(postRepository.findByMemberEmail(email, pageable), email);
     }
 
     /**
@@ -144,11 +146,26 @@ public class PostService {
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
         return new MemberPostsResponse(member.getNickname(),
-                toPageResponse(postRepository.findByMemberId(memberId, viewerEmail, pageable)));
+                toPageResponse(postRepository.findByMemberId(memberId, viewerEmail, pageable), viewerEmail));
     }
 
-    private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts) {
-        return PageResponse.from(posts.map(PostSummaryResponse::from));
+    private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts, String viewerEmail) {
+        Set<Long> liked = likedPostIds(viewerEmail, posts.getContent());
+        return PageResponse.from(posts.map(p -> PostSummaryResponse.from(p, liked.contains(p.getId()))));
+    }
+
+    private List<PostSummaryResponse> toSummaries(List<Post> posts, String viewerEmail) {
+        Set<Long> liked = likedPostIds(viewerEmail, posts);
+        return posts.stream().map(p -> PostSummaryResponse.from(p, liked.contains(p.getId()))).toList();
+    }
+
+    /** 이 글들 중 로그인한 내가 좋아요를 누른 글의 id(docs/46). 글 수와 무관하게 많아야 한 번 읽는다. */
+    private Set<Long> likedPostIds(String viewerEmail, List<Post> posts) {
+        if (viewerEmail == null || posts.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> ids = posts.stream().map(Post::getId).toList();
+        return new HashSet<>(postLikeRepository.findLikedPostIds(viewerEmail, ids));
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */
@@ -273,11 +290,13 @@ public class PostService {
         postRepository.delete(post);
     }
 
-    /** 고정 공지(docs/24): 고정된 글을 고정한 시각 최신순으로 size개. 게시판과 무관하다. 신고로 숨긴 글은 빠진다(docs/33). */
-    public List<PostSummaryResponse> findNotices(int size) {
+    /**
+     * 고정 공지(docs/24): 고정된 글을 고정한 시각 최신순으로 size개. 게시판과 무관하다. 신고로 숨긴 글은 빠진다(docs/33).
+     * 로그인 정보(viewerEmail)는 내가 좋아요를 눌렀는지에만 쓰고, 차단과는 무관하게 보인다(docs/30, 46).
+     */
+    public List<PostSummaryResponse> findNotices(String viewerEmail, int size) {
         PageRequest pageable = PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "pinnedAt", "id"));
-        return postRepository.findByPinnedAtIsNotNullAndHiddenAtIsNull(pageable).stream()
-                .map(PostSummaryResponse::from).toList();
+        return toSummaries(postRepository.findByPinnedAtIsNotNullAndHiddenAtIsNull(pageable), viewerEmail);
     }
 
     /**
@@ -286,8 +305,8 @@ public class PostService {
      */
     public List<PostSummaryResponse> findPopular(String viewerEmail, PostPeriod period, int size) {
         PageRequest pageable = PageRequest.of(0, size, PostSort.LIKES.toSort());
-        return postRepository.findPopular(period.since(LocalDateTime.now()), viewerEmail, pageable).stream()
-                .map(PostSummaryResponse::from).toList();
+        return toSummaries(postRepository.findPopular(period.since(LocalDateTime.now()), viewerEmail, pageable),
+                viewerEmail);
     }
 
     /**

@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-44 / 46 단계 완료
+45 / 46 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Spring Boot 게시판 프로젝트.
 | 43 | [첨부 한계 보완](docs/43-attachment-limits.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 44 | [내가 누른 좋아요·스크랩 표시](docs/44-my-reactions.md) | ✅ 완료 |
 | 45 | [신고 처리 완료 알림](docs/45-report-result-notification.md) | ✅ 완료 |
-| 46 | [글 목록의 내가 누른 좋아요 표시](docs/46-list-liked.md) | ⬜ 예정 |
+| 46 | [글 목록의 내가 누른 좋아요 표시](docs/46-list-liked.md) | ✅ 완료 |
 
 ## 구현된 API
 
@@ -82,7 +82,7 @@ Spring Boot 게시판 프로젝트.
 | 탈퇴 🔒 | DELETE | /api/members/me | 204 (본문에 비밀번호, 글·댓글은 "탈퇴한 회원"으로 남음, 좋아요(글·댓글)·스크랩·받은 알림·알림 설정·차단(내가 한 것과 나를 대상으로 한 것)·임시 글은 지워짐, 관리자는 403, 현재 비밀번호를 3번 연속 틀리면 로그인처럼 5분간 429) |
 | 내 글 목록 🔒 | GET | /api/members/me/posts?page=0&size=10 | 200 + 페이지 (신고로 숨긴 글도 `hidden: true`로 나옴) |
 | 내 댓글 목록 🔒 | GET | /api/members/me/comments?page=0&size=10 | 200 + 페이지 (게시글 제목 포함, 답글이면 `parentId` 포함, 삭제 표시된 댓글 제외, 신고로 숨긴 댓글은 `hidden: true`, 신고로 숨긴 남의 글이면 제목을 가림) |
-| 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`, 스크랩한 최신순, 신고로 숨긴 글 제외) |
+| 내 스크랩 목록 🔒 | GET | /api/members/me/bookmarks?page=0&size=10 | 200 + 페이지 (글 요약 + `bookmarkedAt`·`liked`, 스크랩한 최신순, 신고로 숨긴 글 제외) |
 | 내 알림 목록 🔒 | GET | /api/members/me/notifications?page=0&size=10 | 200 + 페이지 (`{id, type, postId, commentId, actor, actorId, createdAt, read, report}`, 최신순, 글에서 부른 멘션이면 `commentId`는 null. 신고 처리 완료 알림은 `postId`·`commentId`·`actor`·`actorId`가 null이고 `report: {target, reason, reportedAt}`를 담음, 다른 알림은 `report`가 null, 45) |
 | 회원 차단 🔒 | POST | /api/members/{id}/block | 204 (이미 차단했어도 204, 자기 자신·숫자가 아닌 id는 400, 없는 회원·탈퇴한 회원은 404, 1,000명을 넘으면 409, 상대에게 알리지 않음) |
 | 차단 해제 🔒 | DELETE | /api/members/{id}/block | 204 (차단하지 않았어도 204, 숫자가 아닌 id는 400, 없는 회원·탈퇴한 회원은 404) |
@@ -95,7 +95,7 @@ Spring Boot 게시판 프로젝트.
 | 게시글 작성 🔒 | POST | /api/posts | 201 (본문에 `board` 필수, 없거나 모르는 게시판은 400, 관리자 전용 게시판(공지)에 일반 회원은 403, 이메일 미인증은 403, 1분에 3개를 넘으면 429, 관리자 제외. `mentionIds`(회원 id 배열, 선택)로 부른 회원에게 알림, 5명을 넘거나 양수가 아닌 id는 400. `attachmentIds`(먼저 올린 파일 id 배열, 선택)로 이미지를 붙임, 남의 파일·다른 글에 붙은 파일·없는 파일은 400, 5개를 넘으면 400, 42) |
 | 게시글 목록·검색 | GET | /api/posts?board=&keyword=&sort=latest&page=0&size=10 | 200 + 페이지 (본문 제외, `board`가 없으면 관리자 전용 게시판을 뺀 전체, 모르는 게시판은 400, `sort`는 latest·likes·views·comments, 모르는 값은 400, 로그인했으면 차단한 회원의 글 제외(관리자 전용 게시판의 글은 제외하지 않음), 신고로 숨긴 글 제외) |
 | 게시글 상세 | GET | /api/posts/{id} | 200 (같은 사람이 1시간 안에 처음 보면 조회수 1 증가, 작성자 본인은 세지 않음. 신고로 숨긴 글은 `hidden: true`이고 작성자 본인·관리자가 아니면 제목·본문을 "신고로 숨겨진 글입니다."로 가림. `attachments: [{id, originalName, contentType, size, url}]` 올린 순, 숨긴 글을 가릴 때는 빈 배열, 42. 로그인했으면 내가 좋아요·스크랩했는지 `liked`·`bookmarked`, 아니면 `false`, 44) |
-| 고정 공지 | GET | /api/posts/notices?size=3 | 200 + 글 요약 배열 (관리자가 고정한 글, 고정한 시각 최신순, `size` 1–10, 신고로 숨긴 글 제외) |
+| 고정 공지 | GET | /api/posts/notices?size=3 | 200 + 글 요약 배열 (관리자가 고정한 글, 고정한 시각 최신순, `size` 1–10, 신고로 숨긴 글 제외, 로그인했으면 내가 좋아요했는지 `liked`, 46) |
 | 인기 글 | GET | /api/posts/popular?period=week&size=10 | 200 + 글 요약 배열 (`period`(day·week·month) 안에 작성된 글을 좋아요순, 같으면 최신 글 먼저, `size` 1–50, 좋아요 없는 글·공지 게시판·숨긴 글·차단한 회원의 글 제외, 모르는 `period`는 400) |
 | 임시 저장 🔒 | POST | /api/drafts | 201 + 임시 글 `{id, board, title, content, createdAt, updatedAt}` (제목·본문 모두 비면 400, 20개를 넘으면 409) |
 | 내 임시 글 목록 🔒 | GET | /api/drafts?page=0&size=10 | 200 + 페이지 (본문 제외, 최근 저장순) |
@@ -141,7 +141,7 @@ Spring Boot 게시판 프로젝트.
 
 목록은 기본 10개씩 보여줍니다(`page` 0–10,000,000, `size` 1–100). 게시글 목록은 `sort`로 정렬하고(기본 최신순), 댓글 목록은 오래된 순, 신고 목록은 최근 신고 순, 정지 회원 목록은 끝 시각이 빠른 순(영구 정지는 맨 뒤), 나머지는 최신순입니다. 고정 공지는 페이지 없이 `size` 1–10(기본 3)이고 고정한 시각 최신순입니다. 인기 글(34)도 페이지 없이 `size` 1–50(기본 10)입니다. 임시 글 목록(35)은 최근 저장순, 글 수정 이력(36)은 최신 수정순입니다.
 페이지 응답은 `{content, page, size, totalElements, totalPages}` 형식입니다.
-게시글 응답에는 좋아요 수(`likeCount`)·댓글 수(`commentCount`, 답글 포함, 삭제 표시된 댓글 제외)·조회수(`viewCount`)가 들어갑니다. 정렬에서 값이 같으면 최신 글이 먼저입니다. (37 이후) 댓글·답글 응답(목록·답글 목록·작성·수정·내 댓글 목록)에도 좋아요 수(`likeCount`)가 들어가고, 가려진 댓글도 수는 그대로 보입니다. (44 이후) 글 상세·작성·수정 응답에는 로그인한 내가 좋아요·스크랩했는지(`liked`·`bookmarked`), 댓글·답글 목록과 댓글 작성·수정 응답에는 내가 좋아요했는지(`liked`)가 들어갑니다. 로그인하지 않았거나 작성 응답이면 `false`이고, 가려진 글·댓글도 실제 값을 보여 줍니다. 글 목록·내 댓글 목록에는 넣지 않습니다.
+게시글 응답에는 좋아요 수(`likeCount`)·댓글 수(`commentCount`, 답글 포함, 삭제 표시된 댓글 제외)·조회수(`viewCount`)가 들어갑니다. 정렬에서 값이 같으면 최신 글이 먼저입니다. (37 이후) 댓글·답글 응답(목록·답글 목록·작성·수정·내 댓글 목록)에도 좋아요 수(`likeCount`)가 들어가고, 가려진 댓글도 수는 그대로 보입니다. (44 이후) 글 상세·작성·수정 응답에는 로그인한 내가 좋아요·스크랩했는지(`liked`·`bookmarked`), 댓글·답글 목록과 댓글 작성·수정 응답에는 내가 좋아요했는지(`liked`)가 들어갑니다. 로그인하지 않았거나 작성 응답이면 `false`이고, 가려진 글·댓글도 실제 값을 보여 줍니다. 내 댓글 목록에는 넣지 않습니다. (46 이후) 글 목록(목록·검색·인기 글·회원 글·내 글·고정 공지)의 글 요약과 내 스크랩 목록에도 내가 좋아요했는지(`liked`)가 들어갑니다. 로그인하지 않았으면 `false`이고, 내 글 목록의 숨긴 글도 실제 값입니다. 목록의 `bookmarked`는 없습니다.
 
 - **오류 응답**: 모든 오류는 `{ "status": 404, "message": "..." }` 형식으로 돌려줍니다(400·401·403·404·405·409·413·415·429·500).
 - **검증 규칙**:

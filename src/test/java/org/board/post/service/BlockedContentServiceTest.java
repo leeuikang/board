@@ -127,7 +127,7 @@ class BlockedContentServiceTest {
         assertThat(titles(VIEWER, "NOTICE", null)).containsExactly("운영 공지");
         assertThat(titles(VIEWER, "NOTICE", "공지")).containsExactly("운영 공지");
         assertThat(titles(VIEWER, "FREE", null)).isEmpty();
-        assertThat(postService.findNotices(3)).extracting(PostSummaryResponse::id).containsExactly(pinned);
+        assertThat(postService.findNotices(null, 3)).extracting(PostSummaryResponse::id).containsExactly(pinned);
         assertThat(postService.findById(pinned, null, "127.0.0.1").title()).isEqualTo("고정한 글");
     }
 
@@ -225,9 +225,9 @@ class BlockedContentServiceTest {
         List<Long> many = lists.stream().map(this::queryCount).toList();
 
         assertThat(many).isEqualTo(few);
-        // 글 목록은 비로그인과 같은 쿼리 수다(차단 조건은 같은 쿼리의 not exists)
+        // 차단 조건은 같은 쿼리의 not exists라 더 읽지 않는다. 비로그인보다 하나 많은 것은 내가 누른 좋아요 읽기다(docs/46)
         assertThat(queryCount(() -> postService.findAll(null, null, null, PostSort.LATEST, 0, 10)))
-                .isEqualTo(few.get(0));
+                .isEqualTo(few.get(0) - 1);
     }
 
     private long queryCount(Supplier<Object> list) {
