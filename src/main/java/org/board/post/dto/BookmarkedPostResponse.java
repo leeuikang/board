@@ -20,6 +20,7 @@ public record BookmarkedPostResponse(
         long viewCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
+        LocalDateTime editedAt,
         LocalDateTime bookmarkedAt,
         boolean liked
 ) {
@@ -28,6 +29,6 @@ public record BookmarkedPostResponse(
         PostSummaryResponse post = PostSummaryResponse.from(bookmark.getPost(), liked);
         return new BookmarkedPostResponse(post.id(), post.board(), post.title(), post.author(), post.authorId(),
                 post.likeCount(), post.commentCount(), post.viewCount(), post.createdAt(), post.updatedAt(),
-                bookmark.getCreatedAt(), post.liked());
+                post.editedAt(), bookmark.getCreatedAt(), post.liked());
     }
 }

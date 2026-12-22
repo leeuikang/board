@@ -10,6 +10,7 @@ import java.util.List;
 /**
  * hidden은 신고로 숨겨졌는지(docs/33). 작성자 본인·관리자가 아니면 제목·본문을 가리고 첨부(docs/42)도 비운다.
  * liked·bookmarked는 로그인한 내가 좋아요·스크랩했는지이고, 로그인하지 않았으면 false다(docs/44).
+ * editedAt은 제목·본문을 마지막으로 고친 시각이고 고친 적 없으면 null이다. 숨긴 글도 그대로 보여 준다(docs/49).
  * attachments는 올린 순.
  */
 public record PostResponse(
@@ -24,6 +25,7 @@ public record PostResponse(
         long viewCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
+        LocalDateTime editedAt,
         boolean hidden,
         boolean liked,
         boolean bookmarked,
@@ -56,6 +58,7 @@ public record PostResponse(
                 post.getViewCount(),
                 post.getCreatedAt(),
                 post.getUpdatedAt(),
+                post.getEditedAt(),
                 post.isHidden(),
                 liked,
                 bookmarked,

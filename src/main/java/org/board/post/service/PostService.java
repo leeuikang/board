@@ -242,8 +242,8 @@ public class PostService {
         boolean edited = !request.title().equals(post.getTitle()) || !request.content().equals(post.getContent());
         if (edited) {
             writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST_EDIT, member);
-            postRevisionRepository.save(new PostRevision(post));
-            post.update(request.title(), request.content());
+            PostRevision revision = postRevisionRepository.save(new PostRevision(post));
+            post.update(request.title(), request.content(), revision.getCreatedAt()); // editedAt = 이력 시각(docs/49)
             writeRateLimiter.record(WriteRateLimiter.Target.POST_EDIT, member);
         }
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
