@@ -6,11 +6,14 @@ import org.board.comment.domain.Comment;
 import org.board.comment.repository.CommentRepository;
 import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
+import org.board.post.domain.Bookmark;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.domain.PostLike;
+import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.repository.ViewerReaction;
 import org.board.post.service.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,11 +24,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 실제 PostgreSQL에서만 확인할 수 있는 것: Flyway 스키마와 엔티티 일치(ddl-auto=validate),
- * ON DELETE CASCADE, text 컬럼 검색. Docker가 없으면 건너뛴다.
+ * ON DELETE CASCADE, text 컬럼 검색, 목록의 좋아요·스크랩 읽기(docs/50). Docker가 없으면 건너뛴다.
  * 테스트끼리 DB를 같이 쓰므로 전체 개수가 아니라 각 테스트가 만든 데이터만 확인한다.
  */
 @SpringBootTest
@@ -54,6 +59,9 @@ class PostPostgresTest {
 
     @Autowired
     PostLikeRepository postLikeRepository;
+
+    @Autowired
+    BookmarkRepository bookmarkRepository;
 
     @Autowired
     PostService postService;
@@ -121,5 +129,19 @@ class PostPostgresTest {
         assertThat(searchCount("100%")).isEqualTo(1);
         assertThat(searchCount("snake_case")).isEqualTo(1);
         assertThat(searchCount("wow!yes")).isEqualTo(1);
+    }
+
+    @Test
+    void 로그인한_목록은_좋아요와_스크랩을_한_쿼리로_따로_읽는다() {
+        Post liked = savePost("reaction-writer1@example.com", "좋아요한 글", "본문");
+        Post bookmarked = savePost("reaction-writer2@example.com", "스크랩한 글", "본문");
+        Member reader = memberRepository.save(new Member("reaction-reader@example.com", "pw", "독자"));
+        postLikeRepository.save(new PostLike(liked, reader));
+        bookmarkRepository.save(new Bookmark(bookmarked, reader));
+
+        // select 절의 case when exists가 PostgreSQL에서도 boolean으로 읽히는지(docs/50)
+        assertThat(postRepository.findViewerReactions(reader.getEmail(), List.of(liked.getId(), bookmarked.getId())))
+                .containsExactlyInAnyOrder(new ViewerReaction(liked.getId(), true, false),
+                        new ViewerReaction(bookmarked.getId(), false, true));
     }
 }

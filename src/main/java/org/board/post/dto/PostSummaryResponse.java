@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 /**
  * 목록용. 본문은 상세 조회(PostResponse)에서만 돌려준다. hidden은 신고로 숨겨졌는지(docs/33)이고,
- * 숨긴 글은 내 글 목록에만 나온다. liked는 로그인한 내가 좋아요를 눌렀는지이고 로그인하지 않았으면 false(docs/46).
+ * 숨긴 글은 내 글 목록에만 나온다. liked·bookmarked는 로그인한 내가 좋아요를 눌렀는지·스크랩했는지이고 로그인하지 않았으면 false(docs/46·50).
  * editedAt은 제목·본문을 마지막으로 고친 시각(docs/49), 고친 적 없으면 null.
  */
 public record PostSummaryResponse(
@@ -23,10 +23,11 @@ public record PostSummaryResponse(
         LocalDateTime updatedAt,
         LocalDateTime editedAt,
         boolean hidden,
-        boolean liked
+        boolean liked,
+        boolean bookmarked
 ) {
 
-    public static PostSummaryResponse from(Post post, boolean liked) {
+    public static PostSummaryResponse from(Post post, boolean liked, boolean bookmarked) {
         return new PostSummaryResponse(
                 post.getId(),
                 BoardResponse.from(post.getBoard()),
@@ -40,7 +41,8 @@ public record PostSummaryResponse(
                 post.getUpdatedAt(),
                 post.getEditedAt(),
                 post.isHidden(),
-                liked
+                liked,
+                bookmarked
         );
     }
 }

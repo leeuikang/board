@@ -29,6 +29,7 @@ import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.board.post.repository.PostRevisionRepository;
+import org.board.post.repository.ViewerReaction;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -41,9 +42,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -150,22 +152,32 @@ public class PostService {
     }
 
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts, String viewerEmail) {
-        Set<Long> liked = likedPostIds(viewerEmail, posts.getContent());
-        return PageResponse.from(posts.map(p -> PostSummaryResponse.from(p, liked.contains(p.getId()))));
+        Map<Long, ViewerReaction> reactions = viewerReactions(viewerEmail, posts.getContent());
+        return PageResponse.from(posts.map(p -> toSummary(p, reactions)));
     }
 
     private List<PostSummaryResponse> toSummaries(List<Post> posts, String viewerEmail) {
-        Set<Long> liked = likedPostIds(viewerEmail, posts);
-        return posts.stream().map(p -> PostSummaryResponse.from(p, liked.contains(p.getId()))).toList();
+        Map<Long, ViewerReaction> reactions = viewerReactions(viewerEmail, posts);
+        return posts.stream().map(p -> toSummary(p, reactions)).toList();
     }
 
-    /** 이 글들 중 로그인한 내가 좋아요를 누른 글의 id(docs/46). 글 수와 무관하게 많아야 한 번 읽는다. */
-    private Set<Long> likedPostIds(String viewerEmail, List<Post> posts) {
+    private static PostSummaryResponse toSummary(Post post, Map<Long, ViewerReaction> reactions) {
+        ViewerReaction reaction = reactions.get(post.getId());
+        return PostSummaryResponse.from(post, reaction != null && reaction.liked(),
+                reaction != null && reaction.bookmarked());
+    }
+
+    /**
+     * 이 글들에 로그인한 내가 좋아요를 눌렀는지·스크랩했는지(docs/46·50), 글 id별. 두 값을 한 쿼리로, 글 수와 무관하게
+     * 많아야 한 번 읽는다. 로그인하지 않았으면 읽지 않고 비어 있어 모두 false다.
+     */
+    private Map<Long, ViewerReaction> viewerReactions(String viewerEmail, List<Post> posts) {
         if (viewerEmail == null || posts.isEmpty()) {
-            return Set.of();
+            return Map.of();
         }
         List<Long> ids = posts.stream().map(Post::getId).toList();
-        return new HashSet<>(postLikeRepository.findLikedPostIds(viewerEmail, ids));
+        return postRepository.findViewerReactions(viewerEmail, ids).stream()
+                .collect(Collectors.toMap(ViewerReaction::postId, Function.identity()));
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */

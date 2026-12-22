@@ -73,7 +73,7 @@ Spring Boot 4.1 / Java 17로 게시글·댓글·회원 기능을 갖춘 게시�
 - [x] [47. 게시판별 인기 글](47-board-popular-posts.md) — 34의 인기 글에 23의 게시판 조건(`board=`)을 더하고, 30의 차단·46의 `liked`를 그대로 쓴다
 - [x] [48. 댓글 좋아요순 정렬](48-comment-like-sort.md) — 37의 댓글 좋아요 수로 03·15의 댓글 목록을 정렬하고, 14의 정렬 파라미터 규칙을 따른다
 - [x] [49. 글 수정 여부 표시](49-post-edited.md) — 36의 수정 이력과 같은 기준(제목·본문이 바뀐 수정)으로 글 응답에 `editedAt`을 넣는다
-- [ ] [50. 글 목록의 내가 스크랩한 표시](50-list-bookmarked.md) — 46의 `liked`와 같은 방식으로 18의 스크랩을 글 목록에 `bookmarked`로 표시한다
+- [x] [50. 글 목록의 내가 스크랩한 표시](50-list-bookmarked.md) — 46의 `liked`와 같은 방식으로 18의 스크랩을 글 목록에 `bookmarked`로 표시한다
 
 단계마다 `./gradlew test`로 테스트를, `code-reviewer`로 변경 사항을 확인합니다.
 
