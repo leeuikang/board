@@ -56,6 +56,12 @@ public class Post extends BaseTimeEntity {
      */
     private LocalDateTime hiddenAt;
 
+    /**
+     * 제목·본문을 마지막으로 고친 시각(docs/49). null이면 고친 적 없는 글. 수정 이력(docs/36)을 남기는 수정에서만 바뀌고,
+     * 그 이력의 createdAt과 같다. 게시판 이동·첨부 변경은 바꾸지 않는다.
+     */
+    private LocalDateTime editedAt;
+
     protected Post() {
     }
 
@@ -74,9 +80,11 @@ public class Post extends BaseTimeEntity {
         return hiddenAt != null;
     }
 
-    public void update(String title, String content) {
+    /** editedAt은 이 수정으로 남긴 이력의 시각(docs/49). */
+    public void update(String title, String content, LocalDateTime editedAt) {
         this.title = title;
         this.content = content;
+        this.editedAt = editedAt;
     }
 
     public void moveTo(Board board) {
@@ -97,6 +105,10 @@ public class Post extends BaseTimeEntity {
 
     public String getContent() {
         return content;
+    }
+
+    public LocalDateTime getEditedAt() {
+        return editedAt;
     }
 
     public long getViewCount() {
