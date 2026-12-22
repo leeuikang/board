@@ -20,7 +20,7 @@
 ## 결정
 
 - **탈퇴하면 스크랩을 지운다.** `MemberService.withdraw`에서 좋아요를 지운 뒤 `BookmarkRepository.deleteByMemberId`로 지운다. 스크랩은 글에 수가 없어 좋아요와 달리 글을 잠그지 않는다. 회원을 먼저 잠그므로 탈퇴 중에 새 스크랩이 생기지 않는다.
-- 글 응답에 **`bookmarked`를 넣지 않는다**(07의 `liked`와 같음). **스크랩 수도 보여주지 않는다.** (44 이후) 글 상세·작성·수정 응답에 `bookmarked`가 들어갑니다. 스크랩 수는 여전히 보여주지 않습니다([44](44-my-reactions.md)).
+- 글 응답에 **`bookmarked`를 넣지 않는다**(07의 `liked`와 같음). **스크랩 수도 보여주지 않는다.** (44 이후) 글 상세·작성·수정 응답에 `bookmarked`가 들어갑니다. 스크랩 수는 여전히 보여주지 않습니다([44](44-my-reactions.md)). (50 이후) 글 목록(목록·검색·인기 글·회원 글·내 글·고정 공지)에도 `bookmarked`가 들어갑니다. 내 스크랩 목록에는 넣지 않습니다([50](50-list-bookmarked.md)).
 - 저장은 새 테이블 `bookmark`(`V9__bookmark.sql`). `unique(post_id, member_id)`, 글 FK `ON DELETE CASCADE`, 목록용 인덱스 `(member_id, id)`.
 - 코드는 `post/` 패키지(`Bookmark`·`BookmarkRepository`·`BookmarkService`·`BookmarkController`)에 두고, 내 스크랩 목록은 06의 내 글·댓글 목록과 같은 `MyActivityController`에 둔다.
 - 내 스크랩 목록 응답: `{id, title, author, likeCount, commentCount, viewCount, createdAt, updatedAt, bookmarkedAt}`(글 요약 + 스크랩한 시각). 글과 작성자를 함께 읽어 쿼리 수가 일정하다. 스크랩한 최신순(스크랩 id 큰 순). (27 이후) `author` 뒤에 `authorId`(탈퇴한 작성자면 null)가 들어갑니다. (23 이후) `id` 뒤에 `board`(`{code, name, adminOnly}`)가 들어갑니다. (46 이후) 끝(`bookmarkedAt` 뒤)에 내가 좋아요했는지 `liked`가 들어갑니다(46). (49 이후) `updatedAt` 뒤(`bookmarkedAt` 앞)에 제목·본문을 마지막으로 고친 시각 `editedAt`(고친 적 없으면 null)이 들어갑니다(49).

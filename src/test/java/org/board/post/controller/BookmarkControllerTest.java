@@ -94,6 +94,7 @@ class BookmarkControllerTest {
                 .andExpect(jsonPath("$.content[0].commentCount").value(2))
                 .andExpect(jsonPath("$.content[0].bookmarkedAt").value("2026-11-26T11:00:00"))
                 .andExpect(jsonPath("$.content[0].liked").value(true))
+                .andExpect(jsonPath("$.content[0].bookmarked").doesNotExist()) // 늘 true라 넣지 않는다(docs/50)
                 .andExpect(jsonPath("$.totalElements").value(6));
     }
 

@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,20 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             not exists (select 1 from MemberBlock b
                         where b.blocker.email = :viewerEmail and b.blocked.id = p.member.id)
             """;
+
+    /**
+     * 이 글들에 로그인한 내가 좋아요를 눌렀는지·스크랩했는지(docs/46·50). 글마다 한 줄이고, 두 값을 한 쿼리로 읽어 글 수와 무관하게
+     * 한 번만 읽는다.
+     */
+    @Query("""
+            select new org.board.post.repository.ViewerReaction(p.id,
+                case when exists (select 1 from PostLike l where l.post.id = p.id and l.member.email = :email)
+                     then true else false end,
+                case when exists (select 1 from Bookmark b where b.post.id = p.id and b.member.email = :email)
+                     then true else false end)
+            from Post p where p.id in :postIds
+            """)
+    List<ViewerReaction> findViewerReactions(@Param("email") String email, @Param("postIds") Collection<Long> postIds);
 
     /** 한 게시판의 글(docs/23). 신고로 숨긴 글은 빠진다(docs/33). 관리자만 쓰는 게시판(공지)이면 서비스가 viewerEmail을 null로 넘겨 차단과 무관하게 보인다(docs/30). */
     @EntityGraph(attributePaths = {"member", "board"})

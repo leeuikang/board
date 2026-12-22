@@ -226,7 +226,7 @@ class BlockedContentServiceTest {
         List<Long> many = lists.stream().map(this::queryCount).toList();
 
         assertThat(many).isEqualTo(few);
-        // 차단 조건은 같은 쿼리의 not exists라 더 읽지 않는다. 비로그인보다 하나 많은 것은 내가 누른 좋아요 읽기다(docs/46)
+        // 차단 조건은 같은 쿼리의 not exists라 더 읽지 않는다. 비로그인보다 하나 많은 것은 내가 누른 좋아요·스크랩을 한 쿼리로 읽기다(docs/46·50)
         assertThat(queryCount(() -> postService.findAll(null, null, null, PostSort.LATEST, 0, 10)))
                 .isEqualTo(few.get(0) - 1);
     }
