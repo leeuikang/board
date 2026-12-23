@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-50 / 51 단계 완료
+50 / 52 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -62,6 +62,7 @@ Spring Boot 게시판 프로젝트.
 | 49 | [글 수정 여부 표시](docs/49-post-edited.md) | ✅ 완료 |
 | 50 | [글 목록의 내가 스크랩한 표시](docs/50-list-bookmarked.md) | ✅ 완료 |
 | 51 | [댓글 수정 여부 표시](docs/51-comment-edited.md) | ✅ 완료 |
+| 52 | [붙지 않은 첨부 지우기](docs/52-attachment-delete.md) | ⬜ 예정 |
 
 ## 구현된 API
 
