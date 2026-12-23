@@ -17,7 +17,8 @@ public record CommentResponse(
         long likeCount,
         boolean liked,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        LocalDateTime editedAt
 ) {
 
     static final String DELETED_CONTENT = "삭제된 댓글입니다.";
@@ -59,7 +60,8 @@ public record CommentResponse(
                 comment.getLikeCount(), // 가려진 댓글도 그대로 보여 준다(docs/37)
                 liked,
                 comment.getCreatedAt(),
-                comment.getUpdatedAt()
+                comment.getUpdatedAt(),
+                comment.getEditedAt()
         );
     }
 }

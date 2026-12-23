@@ -19,7 +19,8 @@ public record MyCommentResponse(
         boolean hidden,
         long likeCount,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        LocalDateTime editedAt
 ) {
 
     public static MyCommentResponse from(Comment comment) {
@@ -35,7 +36,8 @@ public record MyCommentResponse(
                 comment.isHidden(),
                 comment.getLikeCount(),
                 comment.getCreatedAt(),
-                comment.getUpdatedAt()
+                comment.getUpdatedAt(),
+                comment.getEditedAt()
         );
     }
 }
