@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AttachmentUnattachedLimitIntegrationTest {
 
-    private static final String LIMIT_MESSAGE = "글에 붙지 않은 파일이 너무 많습니다. 올린 파일을 글에 붙인 뒤 다시 올려 주세요.";
+    private static final String LIMIT_MESSAGE = "글에 붙지 않은 파일이 너무 많습니다. 올린 파일을 글에 붙이거나 지운 뒤 다시 올려 주세요.";
 
     @Autowired
     MockMvc mockMvc;
@@ -124,6 +124,20 @@ class AttachmentUnattachedLimitIntegrationTest {
         assertThat(filesOnDisk()).as("거절된 올리기는 디스크에 파일을 남기지 않는다").isEqualTo(files);
 
         createPost(member, "[" + first + "]");
+        uploadPng(member);
+        assertLimitExceeded(member);
+    }
+
+    @Test
+    void 한도에_닿은_뒤_하나를_지우면_다시_올릴_수_있다() throws Exception {
+        MockHttpSession member = signUpAndLogin("delete@unattached.com", false);
+        long first = uploadPng(member);
+        uploadPng(member);
+        uploadPng(member);
+        assertLimitExceeded(member);
+
+        mockMvc.perform(delete("/api/attachments/" + first).session(member)).andExpect(status().isNoContent());
+
         uploadPng(member);
         assertLimitExceeded(member);
     }

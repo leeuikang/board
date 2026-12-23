@@ -1,5 +1,7 @@
 package org.board.member.controller;
 
+import org.board.attachment.dto.UnattachedFileResponse;
+import org.board.attachment.service.AttachmentService;
 import org.board.board.dto.BoardResponse;
 import org.board.comment.dto.MyCommentResponse;
 import org.board.comment.service.CommentService;
@@ -42,6 +44,9 @@ class MyActivityControllerTest {
 
     @MockitoBean
     BookmarkService bookmarkService;
+
+    @MockitoBean
+    AttachmentService attachmentService;
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
@@ -107,5 +112,35 @@ class MyActivityControllerTest {
         mockMvc.perform(get("/api/members/me/comments"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void 붙지_않은_내_파일_목록은_200과_올린_시각을_포함한_페이지를_반환한다() throws Exception {
+        UnattachedFileResponse file = new UnattachedFileResponse(5L, "cat.png", "image/png", 3, "/api/attachments/5",
+                LocalDateTime.of(2026, 1, 2, 3, 4, 5));
+        given(attachmentService.findMyUnattached("user@test.com", 0, 10))
+                .willReturn(new PageResponse<>(List.of(file), 0, 10, 1, 1));
+
+        mockMvc.perform(get("/api/members/me/attachments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.content[0].originalName").value("cat.png"))
+                .andExpect(jsonPath("$.content[0].contentType").value("image/png"))
+                .andExpect(jsonPath("$.content[0].size").value(3))
+                .andExpect(jsonPath("$.content[0].url").value("/api/attachments/5"))
+                .andExpect(jsonPath("$.content[0].createdAt").value("2026-01-02T03:04:05"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void 붙지_않은_내_파일_목록의_page_size가_범위를_벗어나면_400을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/members/me/attachments").param("page", "-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/attachments").param("size", "101")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 붙지_않은_내_파일_목록은_로그인_없이_요청하면_401을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/members/me/attachments")).andExpect(status().isUnauthorized());
     }
 }

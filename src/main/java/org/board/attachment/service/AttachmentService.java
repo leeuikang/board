@@ -4,8 +4,10 @@ import org.board.attachment.domain.Attachment;
 import org.board.attachment.domain.ImageType;
 import org.board.attachment.dto.AttachmentFile;
 import org.board.attachment.dto.AttachmentResponse;
+import org.board.attachment.dto.UnattachedFileResponse;
 import org.board.attachment.repository.AttachmentRepository;
 import org.board.attachment.storage.AttachmentStorage;
+import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
@@ -16,6 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,7 +38,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** 이미지 첨부(docs/42): 올리기, 받기, 글에 붙이기, 고아 파일 정리. */
+/** 이미지 첨부(docs/42): 올리기, 받기, 글에 붙이기, 붙지 않은 파일 목록·지우기(docs/52), 고아 파일 정리. */
 @Service
 @Transactional(readOnly = true)
 public class AttachmentService {
@@ -167,6 +171,30 @@ public class AttachmentService {
         attaching.forEach(a -> a.attachTo(post));
     }
 
+    /** 글에 붙지 않은 내 파일(떼어진 파일 포함), 최신순(docs/52). 한도(docs/43)가 세는 파일과 같다. */
+    public PageResponse<UnattachedFileResponse> findMyUnattached(String email, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return PageResponse.from(attachmentRepository.findByUploaderEmailAndPostIsNull(email, pageable)
+                .map(UnattachedFileResponse::from));
+    }
+
+    /**
+     * 올린 회원이 글에 붙지 않은 파일을 지운다(docs/52). 첨부 행만 잠근 뒤 확인하므로, 붙이기가 먼저면 409이고 지우기가
+     * 먼저면 붙이기가 400이다. 남의 파일은 관리자에게도 없는 파일과 같은 404다. 정지 중에도 된다(docs/21의 자기 글 삭제처럼).
+     */
+    @Transactional
+    public void delete(String email, Long id) {
+        Attachment attachment = attachmentRepository.findAllByIdForUpdate(List.of(id)).stream()
+                .filter(a -> a.getUploader().getEmail().equals(email))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.ATTACHMENT_NOT_FOUND));
+        if (attachment.getPost() != null) {
+            throw new BusinessException(ErrorCode.ATTACHMENT_IN_USE);
+        }
+        attachmentRepository.delete(attachment);
+        deleteFilesAfterCommit(List.of(attachment.getStoredName()));
+    }
+
     /** 매시간, 글에 붙지 않은 채 orphan-ttl이 지난 파일을 지운다. 서버가 여러 대여도 행을 잠그고 지워 결과가 같다. */
     @Scheduled(cron = "${board.attachment.cleanup-cron}")
     @Transactional
@@ -175,8 +203,7 @@ public class AttachmentService {
     }
 
     /**
-     * 행을 지우고, 커밋된 뒤에 디스크 파일을 지운다. 디스크 삭제는 되돌릴 수 없어 이 정리 작업에서만 한다.
-     * 디스크 삭제가 실패하면 행 없는 파일이 남는다(docs/42의 정리 범위).
+     * 행을 지우고, 커밋된 뒤에 디스크 파일을 지운다.
      */
     @Transactional
     public int deleteOrphans(LocalDateTime now) {
@@ -185,15 +212,21 @@ public class AttachmentService {
             return 0;
         }
         attachmentRepository.deleteAllInBatch(orphans);
-        List<String> storedNames = orphans.stream().map(Attachment::getStoredName).toList();
+        deleteFilesAfterCommit(orphans.stream().map(Attachment::getStoredName).toList());
+        log.info("글에 붙지 않은 채 {} 지난 첨부 파일 {}개를 지웠습니다.", orphanTtl, orphans.size());
+        return orphans.size();
+    }
+
+    /**
+     * 디스크 삭제는 되돌릴 수 없어 커밋된 뒤에만 한다. 실패하면 행 없는 파일이 남는다(docs/42의 정리 범위).
+     */
+    private void deleteFilesAfterCommit(List<String> storedNames) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 storedNames.forEach(AttachmentService.this::deleteQuietly);
             }
         });
-        log.info("글에 붙지 않은 채 {} 지난 첨부 파일 {}개를 지웠습니다.", orphanTtl, orphans.size());
-        return orphans.size();
     }
 
     private void deleteQuietly(String storedName) {
