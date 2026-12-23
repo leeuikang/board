@@ -15,6 +15,7 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Entity
 public class Comment extends BaseTimeEntity {
@@ -69,6 +70,14 @@ public class Comment extends BaseTimeEntity {
 
     public void update(String content) {
         this.content = content;
+    }
+
+    /**
+     * 본문을 마지막으로 고친 시각(docs/51). 고친 적 없거나 삭제 표시됐으면 null이다. updatedAt은 본문 수정과 삭제 표시 때만
+     * 바뀐다(좋아요 수·숨김은 일괄 갱신). 엔티티로 바꾸는 값이 더 생기면 이 계산이 어긋난다.
+     */
+    public LocalDateTime getEditedAt() {
+        return isDeleted() || Objects.equals(getCreatedAt(), getUpdatedAt()) ? null : getUpdatedAt();
     }
 
     public boolean isDeleted() {
