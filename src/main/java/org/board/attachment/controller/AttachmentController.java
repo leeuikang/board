@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -72,5 +73,13 @@ public class AttachmentController {
                         .filename(file.originalName(), StandardCharsets.UTF_8).build().toString())
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
                 .body(file.content());
+    }
+
+    @Operation(summary = "붙지 않은 파일 지우기 (올린 회원만, 글에 붙은 파일은 글에서 먼저 빼야 한다)")
+    @ApiErrors({ErrorCode.ATTACHMENT_NOT_FOUND, ErrorCode.ATTACHMENT_IN_USE})
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(Principal principal, @PathVariable Long id) {
+        attachmentService.delete(principal.getName(), id);
     }
 }

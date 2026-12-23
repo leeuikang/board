@@ -13,6 +13,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,9 +31,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -42,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 이미지 첨부(docs/42): 올리기·붙이기·받기·고아 파일 정리. 올리기 한도(429)는 WriteRateLimitIntegrationTest에서 본다. */
+/** 이미지 첨부(docs/42): 올리기·붙이기·받기·지우기(docs/52)·고아 파일 정리. 올리기 한도(429)는 WriteRateLimitIntegrationTest에서 본다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AttachmentIntegrationTest {
@@ -57,6 +61,9 @@ class AttachmentIntegrationTest {
 
     @Autowired
     AttachmentService attachmentService;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @Value("${board.attachment.dir}")
     String dir;
@@ -529,6 +536,271 @@ class AttachmentIntegrationTest {
                     assertThat(attachmentRows(file)).as("round %d", round).isZero();
                     assertThat(stored).as("round %d", round).doesNotExist();
                 }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    // 붙지 않은 파일 지우기·목록(docs/52)
+
+    private ResultActions deleteFile(MockHttpSession session, long id) throws Exception {
+        return mockMvc.perform(delete("/api/attachments/" + id).session(session));
+    }
+
+    @Test
+    void 붙지_않은_내_파일을_지우면_DB와_디스크에서_없어지고_다시_지우면_404() throws Exception {
+        MockHttpSession uploader = signUpAndLogin("uploader@attach-remove.com");
+        long id = uploadPng(uploader);
+        Path stored = storedFile(id);
+        assertThat(stored).exists();
+
+        deleteFile(uploader, id).andExpect(status().isNoContent());
+
+        assertThat(attachmentRows(id)).isZero();
+        assertThat(stored).doesNotExist();
+        mockMvc.perform(get("/api/attachments/" + id).session(uploader)).andExpect(status().isNotFound());
+        deleteFile(uploader, id).andExpect(status().isNotFound());
+        writePost(uploader, id).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 남의_파일은_관리자도_지울_수_없고_없는_파일과_같은_404() throws Exception {
+        MockHttpSession uploader = signUpAndLogin("uploader@attach-remove-other.com");
+        MockHttpSession admin = signUpAndLogin("admin@attach-remove-other.com");
+        jdbcTemplate.update("update member set role = 'ADMIN' where email = ?", "admin@attach-remove-other.com");
+        long unattached = uploadPng(uploader);
+        long attached = uploadPng(uploader);
+        createPost(uploader, attached);
+
+        for (long id : new long[]{unattached, attached, 999999}) {
+            deleteFile(admin, id).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.message").value("파일을 찾을 수 없습니다."));
+        }
+        mockMvc.perform(delete("/api/attachments/" + unattached)).andExpect(status().isUnauthorized());
+
+        assertThat(storedFile(unattached)).exists();
+        assertThat(storedFile(attached)).exists();
+    }
+
+    @Test
+    void 글에_붙은_파일은_409이고_글에서_빼거나_글을_지우면_지울_수_있다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@attach-remove-used.com");
+        long edited = uploadPng(writer);
+        long deleted = uploadPng(writer);
+        long editedPost = createPost(writer, edited);
+        long deletedPost = createPost(writer, deleted);
+
+        deleteFile(writer, edited).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("글에 붙은 파일은 지울 수 없습니다. 글에서 먼저 빼 주세요."));
+        assertThat(storedFile(edited)).exists();
+        mockMvc.perform(get("/api/posts/" + editedPost)).andExpect(jsonPath("$.attachments[0].id").value(edited));
+
+        editPost(writer, editedPost, "[]").andExpect(status().isOk());
+        mockMvc.perform(delete("/api/posts/" + deletedPost).session(writer)).andExpect(status().isNoContent());
+        for (long id : new long[]{edited, deleted}) {
+            Path stored = storedFile(id);
+            deleteFile(writer, id).andExpect(status().isNoContent());
+            assertThat(stored).doesNotExist();
+        }
+    }
+
+    @Test
+    void 정지된_회원도_붙지_않은_자기_파일을_지울_수_있다() throws Exception {
+        MockHttpSession suspended = signUpAndLogin("suspended@attach-remove.com");
+        long id = uploadPng(suspended);
+        jdbcTemplate.update("update member set suspended = true, suspended_until = ? where email = ?",
+                Timestamp.from(Instant.now().plus(1, ChronoUnit.DAYS)), "suspended@attach-remove.com");
+
+        deleteFile(suspended, id).andExpect(status().isNoContent());
+        assertThat(attachmentRows(id)).isZero();
+    }
+
+    @Test
+    void 지우는_트랜잭션이_롤백되면_행과_디스크_파일이_남는다() throws Exception {
+        String email = "rollback@attach-remove.com";
+        long id = uploadPng(signUpAndLogin(email));
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            attachmentService.delete(email, id);
+            status.setRollbackOnly();
+        });
+
+        assertThat(attachmentRows(id)).isOne();
+        assertThat(storedFile(id)).exists();
+    }
+
+    @Test
+    void 지우기와_글에_붙이기가_겹치면_어느_한쪽만_이긴다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@attach-remove-race.com");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                long file = uploadPng(writer);
+                Path stored = storedFile(file);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> attach = executor.submit(() -> {
+                    start.await();
+                    return writePost(writer, file).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> remove = executor.submit(() -> {
+                    start.await();
+                    return deleteFile(writer, file).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+
+                List<Integer> statuses = List.of(attach.get(10, TimeUnit.SECONDS), remove.get(10, TimeUnit.SECONDS));
+                assertThat(statuses).as("round %d", round).isIn(List.of(201, 409), List.of(400, 204));
+                if (statuses.get(0) == 201) {
+                    assertThat(postIdOf(file)).as("round %d", round).isNotNull();
+                    assertThat(stored).as("round %d", round).exists();
+                } else {
+                    assertThat(attachmentRows(file)).as("round %d", round).isZero();
+                    assertThat(stored).as("round %d", round).doesNotExist();
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void 같은_파일을_동시에_지우면_한_번만_204이고_나머지는_404() throws Exception {
+        MockHttpSession uploader = signUpAndLogin("uploader@attach-remove-twice.com");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                long file = uploadPng(uploader);
+                CountDownLatch start = new CountDownLatch(1);
+                List<Future<Integer>> results = new ArrayList<>();
+                for (int i = 0; i < 2; i++) {
+                    results.add(executor.submit(() -> {
+                        start.await();
+                        return deleteFile(uploader, file).andReturn().getResponse().getStatus();
+                    }));
+                }
+                start.countDown();
+
+                assertThat(List.of(results.get(0).get(10, TimeUnit.SECONDS), results.get(1).get(10, TimeUnit.SECONDS)))
+                        .as("round %d", round).containsExactlyInAnyOrder(204, 404);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void 목록은_붙지_않은_내_파일만_최신순_페이지로_준다() throws Exception {
+        MockHttpSession member = signUpAndLogin("member@attach-list.com");
+        uploadPng(signUpAndLogin("other@attach-list.com"));
+        long detached = uploadPng(member);
+        long attached = uploadPng(member);
+        long fresh = uploadPng(member);
+        long postId = createPost(member, detached);
+        createPost(member, attached);
+        editPost(member, postId, "[]").andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/members/me/attachments").session(member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(fresh))
+                .andExpect(jsonPath("$.content[1].id").value(detached));
+        mockMvc.perform(get("/api/members/me/attachments").param("page", "1").param("size", "1").session(member))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(detached));
+    }
+
+    @Test
+    void 미인증_회원도_붙지_않은_자기_파일을_지울_수_있다() throws Exception {
+        String email = "unverified@attach-remove.com";
+        MockHttpSession member = signUpAndLogin(email);
+        long id = uploadPng(member);
+        jdbcTemplate.update("update member set email_verified_at = null where email = ?", email);
+
+        deleteFile(member, id).andExpect(status().isNoContent());
+        assertThat(attachmentRows(id)).isZero();
+    }
+
+    @Test
+    void 붙이는_트랜잭션이_먼저_잠그면_지우기는_기다렸다가_409() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@attach-remove-wait.com");
+        long file = uploadPng(writer);
+        long postId = createPost(writer);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> remove = new TransactionTemplate(transactionManager).execute(status -> {
+                jdbcTemplate.update("update attachment set post_id = ? where id = ?", postId, file);
+                Future<Integer> waiting = executor.submit(
+                        () -> deleteFile(writer, file).andReturn().getResponse().getStatus());
+                // 커밋하기 전에는 끝나지 않는다: 행 잠금을 기다린다
+                assertThatThrownBy(() -> waiting.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                return waiting;
+            });
+
+            assertThat(remove.get(10, TimeUnit.SECONDS)).isEqualTo(409);
+            assertThat(postIdOf(file)).isEqualTo(postId);
+            assertThat(storedFile(file)).exists();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void 파일_지우기와_글_삭제가_겹쳐도_500이_없고_글은_지워진다() throws Exception {
+        MockHttpSession writer = signUpAndLogin("writer@attach-remove-postdelete.com");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                long file = uploadPng(writer);
+                Path stored = storedFile(file);
+                long postId = createPost(writer, file);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> removePost = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(delete("/api/posts/" + postId).session(writer)).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> removeFile = executor.submit(() -> {
+                    start.await();
+                    return deleteFile(writer, file).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+
+                assertThat(removePost.get(10, TimeUnit.SECONDS)).as("round %d", round).isEqualTo(204);
+                int status = removeFile.get(10, TimeUnit.SECONDS);
+                assertThat(status).as("round %d", round).isIn(204, 409);
+                assertThat(attachmentRows(file)).as("round %d", round).isEqualTo(status == 204 ? 0 : 1);
+                assertThat(Files.exists(stored)).as("round %d", round).isEqualTo(status == 409);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void 지우기와_정리_작업이_겹쳐도_500이_없고_파일은_지워진다() throws Exception {
+        MockHttpSession uploader = signUpAndLogin("uploader@attach-remove-cleanup.com");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 10; round++) {
+                long file = uploadPng(uploader);
+                Path stored = storedFile(file);
+                jdbcTemplate.update("update attachment set created_at = ? where id = ?",
+                        Timestamp.valueOf(LocalDateTime.now().minusHours(25)), file);
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Integer> remove = executor.submit(() -> {
+                    start.await();
+                    return deleteFile(uploader, file).andReturn().getResponse().getStatus();
+                });
+                Future<Integer> cleanup = executor.submit(() -> {
+                    start.await();
+                    return attachmentService.deleteOrphans(LocalDateTime.now());
+                });
+                start.countDown();
+
+                assertThat(remove.get(10, TimeUnit.SECONDS)).as("round %d", round).isIn(204, 404);
+                cleanup.get(10, TimeUnit.SECONDS);
+                assertThat(attachmentRows(file)).as("round %d", round).isZero();
+                assertThat(stored).as("round %d", round).doesNotExist();
             }
         } finally {
             executor.shutdownNow();

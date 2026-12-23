@@ -1,5 +1,6 @@
 package org.board.post.controller;
 
+import org.board.attachment.service.AttachmentService;
 import org.board.board.dto.BoardResponse;
 import org.board.comment.service.CommentService;
 import org.board.global.config.PermitAllLoginStateChecker;
@@ -44,6 +45,9 @@ class BookmarkControllerTest {
 
     @MockitoBean
     BookmarkService bookmarkService;
+
+    @MockitoBean
+    AttachmentService attachmentService; // MyActivityController가 쓴다(docs/52)
 
     @MockitoBean
     PostService postService;

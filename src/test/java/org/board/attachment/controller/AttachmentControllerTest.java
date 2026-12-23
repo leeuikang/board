@@ -22,6 +22,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -99,5 +102,29 @@ class AttachmentControllerTest {
         mockMvc.perform(get("/api/attachments/5"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("파일을 찾을 수 없습니다."));
+    }
+
+    @Test
+    void 지우면_204를_반환한다() throws Exception {
+        mockMvc.perform(delete("/api/attachments/5")).andExpect(status().isNoContent());
+
+        verify(attachmentService).delete("user@test.com", 5L);
+    }
+
+    @Test
+    void 없는_파일을_지우면_404_글에_붙은_파일이면_409() throws Exception {
+        willThrow(new BusinessException(ErrorCode.ATTACHMENT_NOT_FOUND)).given(attachmentService).delete("user@test.com", 5L);
+        willThrow(new BusinessException(ErrorCode.ATTACHMENT_IN_USE)).given(attachmentService).delete("user@test.com", 6L);
+
+        mockMvc.perform(delete("/api/attachments/5")).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/attachments/6"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 로그인하지_않으면_지울_수_없다() throws Exception {
+        mockMvc.perform(delete("/api/attachments/5")).andExpect(status().isUnauthorized());
     }
 }
