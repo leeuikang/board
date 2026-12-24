@@ -50,7 +50,7 @@ class MyActivityControllerTest {
 
     @Test
     void 내_글_목록은_200과_페이지를_반환한다() throws Exception {
-        PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 0, 0, 0, LocalDateTime.now(), LocalDateTime.now(), null, false, false, false);
+        PostSummaryResponse post = new PostSummaryResponse(1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, null, 0, 0, 0, LocalDateTime.now(), LocalDateTime.now(), null, false, false, false);
         given(postService.findMine("user@test.com", 0, 10)).willReturn(new PageResponse<>(List.of(post), 0, 10, 1, 1));
 
         mockMvc.perform(get("/api/members/me/posts"))

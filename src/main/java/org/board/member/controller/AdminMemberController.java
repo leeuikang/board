@@ -14,10 +14,12 @@ import org.board.global.exception.ErrorCode;
 import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
+import org.board.member.service.MemberProfileService;
 import org.board.member.service.MemberService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,9 +36,11 @@ import java.security.Principal;
 public class AdminMemberController {
 
     private final MemberService memberService;
+    private final MemberProfileService memberProfileService;
 
-    public AdminMemberController(MemberService memberService) {
+    public AdminMemberController(MemberService memberService, MemberProfileService memberProfileService) {
         this.memberService = memberService;
+        this.memberProfileService = memberProfileService;
     }
 
     @Operation(summary = "회원 역할 변경 (관리자)")
@@ -48,7 +52,7 @@ public class AdminMemberController {
         memberService.changeRole(principal.getName(), request);
     }
 
-    @Operation(summary = "회원 정지 (관리자)", description = "days를 빼면 영구 정지. 정지된 회원은 글·댓글 작성·수정, 신고, 닉네임 수정을 할 수 없다.")
+    @Operation(summary = "회원 정지 (관리자)", description = "days를 빼면 영구 정지. 정지된 회원은 글·댓글 작성·수정, 신고, 프로필(닉네임·자기소개·이미지) 수정을 할 수 없다.")
     @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.CANNOT_SUSPEND_ADMIN, ErrorCode.MEMBER_NOT_FOUND})
     @PutMapping("/suspension")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -79,5 +83,13 @@ public class AdminMemberController {
                           @Email(message = "이메일 형식이 올바르지 않습니다.")
                           @Size(max = 255, message = "이메일은 255자 이하여야 합니다.") String email) {
         memberService.unsuspend(principal.getName(), email);
+    }
+
+    @Operation(summary = "프로필 초기화 (관리자)", description = "자기소개와 프로필 이미지를 지운다. 닉네임은 그대로다. 지울 것이 없어도 204.")
+    @ApiErrors({ErrorCode.FORBIDDEN, ErrorCode.MEMBER_NOT_FOUND, ErrorCode.MEMBER_WITHDRAWN})
+    @DeleteMapping("/{id}/profile")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetProfile(Principal principal, @PathVariable Long id) {
+        memberProfileService.reset(principal.getName(), id);
     }
 }

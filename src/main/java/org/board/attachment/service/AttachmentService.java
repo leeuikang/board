@@ -7,6 +7,7 @@ import org.board.attachment.dto.AttachmentResponse;
 import org.board.attachment.dto.UnattachedFileResponse;
 import org.board.attachment.repository.AttachmentRepository;
 import org.board.attachment.storage.AttachmentStorage;
+import org.board.attachment.storage.ImageFiles;
 import org.board.global.dto.PageResponse;
 import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
@@ -24,19 +25,13 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 /** 이미지 첨부(docs/42): 올리기, 받기, 글에 붙이기, 붙지 않은 파일 목록·지우기(docs/52), 고아 파일 정리. */
 @Service
@@ -51,6 +46,7 @@ public class AttachmentService {
     private final MemberRepository memberRepository;
     private final WriteRateLimiter writeRateLimiter;
     private final AttachmentStorage storage;
+    private final ImageFiles imageFiles;
     private final long maxFileSize;
     private final int maxPerPost;
     private final int maxUnattached;
@@ -58,6 +54,7 @@ public class AttachmentService {
 
     public AttachmentService(AttachmentRepository attachmentRepository, MemberRepository memberRepository,
                              WriteRateLimiter writeRateLimiter, AttachmentStorage storage,
+                             ImageFiles imageFiles,
                              @Value("${board.attachment.max-file-size}") DataSize maxFileSize,
                              @Value("${board.attachment.max-per-post}") int maxPerPost,
                              @Value("${board.attachment.max-unattached}") int maxUnattached,
@@ -66,6 +63,7 @@ public class AttachmentService {
         this.memberRepository = memberRepository;
         this.writeRateLimiter = writeRateLimiter;
         this.storage = storage;
+        this.imageFiles = imageFiles;
         this.maxFileSize = maxFileSize.toBytes();
         this.maxPerPost = maxPerPost;
         this.maxUnattached = maxUnattached;
@@ -78,14 +76,7 @@ public class AttachmentService {
      */
     @Transactional
     public AttachmentResponse upload(String email, MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException(ErrorCode.EMPTY_ATTACHMENT);
-        }
-        if (file.getSize() > maxFileSize) { // multipart 설정이 먼저 막지만, 설정과 무관하게 한 번 더 본다
-            throw new BusinessException(ErrorCode.ATTACHMENT_TOO_LARGE);
-        }
-        ImageType type = ImageType.detect(head(file))
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNSUPPORTED_ATTACHMENT_TYPE));
+        ImageType type = imageFiles.check(file, maxFileSize);
 
         Member member = memberRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
@@ -94,21 +85,7 @@ public class AttachmentService {
         writeRateLimiter.checkAllowed(WriteRateLimiter.Target.ATTACHMENT, member);
         checkUnattachedLimit(member);
 
-        String storedName = UUID.randomUUID().toString(); // 원래 이름은 경로에 쓰지 않는다
-        // 쓰다가 실패해 일부만 남은 파일도 지우도록 쓰기 전에 등록한다
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) { // 결과를 모르면(UNKNOWN) 남긴다: 커밋됐다면 파일 없는 행이 된다
-                    deleteQuietly(storedName);
-                }
-            }
-        });
-        try {
-            storage.store(storedName, file.getInputStream());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        String storedName = imageFiles.store(file);
         Attachment attachment = attachmentRepository.save(new Attachment(member, storedName,
                 originalName(file.getOriginalFilename()), type.getContentType(), file.getSize()));
         writeRateLimiter.record(WriteRateLimiter.Target.ATTACHMENT, member);
@@ -192,7 +169,7 @@ public class AttachmentService {
             throw new BusinessException(ErrorCode.ATTACHMENT_IN_USE);
         }
         attachmentRepository.delete(attachment);
-        deleteFilesAfterCommit(List.of(attachment.getStoredName()));
+        imageFiles.deleteAfterCommit(List.of(attachment.getStoredName()));
     }
 
     /** 매시간, 글에 붙지 않은 채 orphan-ttl이 지난 파일을 지운다. 서버가 여러 대여도 행을 잠그고 지워 결과가 같다. */
@@ -212,37 +189,9 @@ public class AttachmentService {
             return 0;
         }
         attachmentRepository.deleteAllInBatch(orphans);
-        deleteFilesAfterCommit(orphans.stream().map(Attachment::getStoredName).toList());
+        imageFiles.deleteAfterCommit(orphans.stream().map(Attachment::getStoredName).toList());
         log.info("글에 붙지 않은 채 {} 지난 첨부 파일 {}개를 지웠습니다.", orphanTtl, orphans.size());
         return orphans.size();
-    }
-
-    /**
-     * 디스크 삭제는 되돌릴 수 없어 커밋된 뒤에만 한다. 실패하면 행 없는 파일이 남는다(docs/42의 정리 범위).
-     */
-    private void deleteFilesAfterCommit(List<String> storedNames) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                storedNames.forEach(AttachmentService.this::deleteQuietly);
-            }
-        });
-    }
-
-    private void deleteQuietly(String storedName) {
-        try {
-            storage.delete(storedName);
-        } catch (RuntimeException e) {
-            log.warn("첨부 파일 {}을(를) 디스크에서 지우지 못했습니다.", storedName, e);
-        }
-    }
-
-    private static byte[] head(MultipartFile file) {
-        try (InputStream in = file.getInputStream()) {
-            return in.readNBytes(ImageType.HEADER_LENGTH);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     /**

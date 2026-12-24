@@ -1,5 +1,6 @@
 package org.board.member.service;
 
+import org.board.attachment.storage.ImageFiles;
 import org.board.audit.domain.AdminAuditAction;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.repository.CommentLikeRepository;
@@ -69,6 +70,7 @@ public class MemberService {
     private final CommentLikeRepository commentLikeRepository;
     private final NotificationSettingRepository notificationSettingRepository;
     private final AdminAuditLogService adminAuditLogService;
+    private final ImageFiles imageFiles;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -80,7 +82,7 @@ public class MemberService {
                          EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
                          CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
                          NotificationSettingRepository notificationSettingRepository,
-                         AdminAuditLogService adminAuditLogService) {
+                         AdminAuditLogService adminAuditLogService, ImageFiles imageFiles) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -98,6 +100,7 @@ public class MemberService {
         this.commentLikeRepository = commentLikeRepository;
         this.notificationSettingRepository = notificationSettingRepository;
         this.adminAuditLogService = adminAuditLogService;
+        this.imageFiles = imageFiles;
     }
 
     @Transactional
@@ -123,11 +126,20 @@ public class MemberService {
         return MemberResponse.from(getMember(email));
     }
 
+    /** 보낸 필드만 바꾼다(docs/53). */
     @Transactional
-    public MemberResponse updateNickname(String email, MemberUpdateRequest request) {
+    public MemberResponse updateMe(String email, MemberUpdateRequest request) {
+        if (request.nickname() == null && request.bio() == null) {
+            throw new BusinessException(ErrorCode.EMPTY_MEMBER_UPDATE);
+        }
         Member member = getMemberForUpdate(email);
-        member.checkCanWrite(); // 닉네임은 글·댓글마다 공개로 보이므로 정지 중이면 403(docs/21)
-        member.updateNickname(request.nickname());
+        member.checkCanWrite(); // 닉네임·자기소개는 공개로 보이므로 정지 중이면 403(docs/21)
+        if (request.nickname() != null) {
+            member.updateNickname(request.nickname());
+        }
+        if (request.bio() != null) {
+            member.updateBio(request.bio());
+        }
         return MemberResponse.from(member);
     }
 
@@ -198,6 +210,9 @@ public class MemberService {
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
         notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
+        if (member.getProfileImageName() != null) {
+            imageFiles.deleteAfterCommit(List.of(member.getProfileImageName())); // 프로필 이미지(docs/53)
+        }
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());

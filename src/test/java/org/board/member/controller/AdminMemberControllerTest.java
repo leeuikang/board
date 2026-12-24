@@ -9,6 +9,7 @@ import org.board.member.domain.Role;
 import org.board.member.dto.MemberSuspendRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
+import org.board.member.service.MemberProfileService;
 import org.board.member.service.MemberService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,9 @@ class AdminMemberControllerTest {
 
     @MockitoBean
     MemberService memberService;
+
+    @MockitoBean
+    MemberProfileService memberProfileService;
 
     private ResultActions changeRole(String body) throws Exception {
         return mockMvc.perform(put("/api/admin/members/role")

@@ -73,6 +73,17 @@ public class Member extends BaseTimeEntity {
     /** 메일의 링크로 인증한 시각(docs/29). null이면 미인증이고 글·댓글 작성과 신고를 할 수 없다. 요청마다 이 값을 본다. */
     private Instant emailVerifiedAt;
 
+    /** 자기소개(docs/53). 없으면 null. */
+    @Column(length = 200)
+    private String bio;
+
+    /** 프로필 이미지의 디스크 파일 이름(UUID)과 올릴 때 확인한 형식(docs/53). 이미지가 없으면 둘 다 null. */
+    @Column(length = 36)
+    private String profileImageName;
+
+    @Column(length = 20)
+    private String profileImageType;
+
     protected Member() {
     }
 
@@ -179,7 +190,7 @@ public class Member extends BaseTimeEntity {
         this.suspendedById = null;
     }
 
-    /** 글·댓글 작성·수정, 신고, 닉네임 수정 전에 부른다(docs/21). 정지 중이면 403. */
+    /** 글·댓글 작성·수정, 신고, 프로필(닉네임·자기소개·이미지) 수정 전에 부른다(docs/21·53). 정지 중이면 403. */
     public void checkCanWrite() {
         if (isSuspended()) {
             throw new MemberSuspendedException(suspendedUntil);
@@ -208,6 +219,39 @@ public class Member extends BaseTimeEntity {
         this.nickname = nickname;
     }
 
+    /** 비었으면 null로 둔다(docs/53). */
+    public void updateBio(String bio) {
+        this.bio = bio == null || bio.isBlank() ? null : bio.strip();
+    }
+
+    public String getBio() {
+        return bio;
+    }
+
+    public void changeProfileImage(String storedName, String contentType) {
+        this.profileImageName = storedName;
+        this.profileImageType = contentType;
+    }
+
+    public void removeProfileImage() {
+        this.profileImageName = null;
+        this.profileImageType = null;
+    }
+
+    public String getProfileImageName() {
+        return profileImageName;
+    }
+
+    public String getProfileImageType() {
+        return profileImageType;
+    }
+
+    /** 이미지가 없으면 null(탈퇴하면 이미지도 지운다). v는 파일마다 달라, 이미지를 바꾸면 브라우저가 새로 받는다. */
+    public String getProfileImageUrl() {
+        return profileImageName == null ? null
+                : "/api/members/" + id + "/profile-image?v=" + profileImageName.substring(0, 8);
+    }
+
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
         this.credentialsChangedAt = Instant.now();
@@ -227,7 +271,7 @@ public class Member extends BaseTimeEntity {
      * 탈퇴 처리. 글·댓글이 가리키는 행은 남기되, 이메일을 이메일 형식이 아닌 회원별 고유 값으로 바꿔
      * 같은 이메일로 다시 가입할 수 있게 하고, 로그인할 수 없는 비밀번호로 덮어쓴다.
      * 정지 중이면 원래 이메일의 해시와 정지 끝 시각을 남겨, 정지가 끝날 때까지 재가입을 막는다(docs/21).
-     * 정지 사유와 정지한 시각·관리자(docs/26)는 익명화를 위해 지운다.
+     * 정지 사유와 정지한 시각·관리자(docs/26), 자기소개와 프로필 이미지(docs/53)는 익명화를 위해 지운다.
      */
     public void withdraw(String unusableEncodedPassword) {
         if (isSuspended()) {
@@ -236,6 +280,8 @@ public class Member extends BaseTimeEntity {
         this.suspensionReason = null;
         this.suspendedAt = null;
         this.suspendedById = null;
+        this.bio = null;
+        removeProfileImage();
         this.email = WITHDRAWN_EMAIL_PREFIX + id;
         this.password = unusableEncodedPassword;
         this.nickname = WITHDRAWN_NICKNAME;

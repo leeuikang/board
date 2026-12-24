@@ -15,6 +15,7 @@ public record BookmarkedPostResponse(
         String title,
         String author,
         Long authorId,
+        String authorImageUrl,
         long likeCount,
         long commentCount,
         long viewCount,
@@ -28,6 +29,7 @@ public record BookmarkedPostResponse(
     public static BookmarkedPostResponse from(Bookmark bookmark, boolean liked) {
         PostSummaryResponse post = PostSummaryResponse.from(bookmark.getPost(), liked, true);
         return new BookmarkedPostResponse(post.id(), post.board(), post.title(), post.author(), post.authorId(),
+                post.authorImageUrl(),
                 post.likeCount(), post.commentCount(), post.viewCount(), post.createdAt(), post.updatedAt(),
                 post.editedAt(), bookmark.getCreatedAt(), post.liked());
     }

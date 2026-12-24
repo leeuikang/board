@@ -3,6 +3,7 @@ package org.board.report.service;
 import jakarta.persistence.EntityManager;
 import org.board.comment.domain.CommentSort;
 import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.ImageFiles;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
@@ -63,7 +64,7 @@ import static org.board.member.MemberFixtures.verified;
  * 신고 자동 숨김(docs/33). 기준(application.properties): 가입한 지 7일이 지난 회원의 처리되지 않은 신고 5개.
  */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, ReportService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, CommentService.class,
+@Import({AdminAuditLogService.class, ReportService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class,
         BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, ReportProcessedNotifier.class, JpaAuditingConfig.class})
 class ReportAutoHideServiceTest {
 

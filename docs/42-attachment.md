@@ -68,6 +68,7 @@
 - **CSP (리뷰 후 추가):** 앞부분만 진짜 이미지이고 뒤에 HTML을 붙인 폴리글랏 파일은 매직 바이트 확인을 통과합니다. `nosniff`만으로도 이미지로 다뤄지지만, 응답이 API와 같은 출처에서 나가므로 한 겹 더 `Content-Security-Policy: default-src 'none'; sandbox`를 붙여 문서로 열려도 스크립트가 돌지 않고 같은 출처의 쿠키·API와 격리되게 합니다. `<img>`로 보여 주거나 주소를 여는 것은 그대로 됩니다. 첨부를 다른 도메인에서 내려주는 방법은 인프라가 바뀌어 범위 밖입니다.
 - **운영 저장 폴더:** 기본값은 `./data/attachments`(`.gitignore`에 `/data/`)이고, 운영에서는 환경변수 `BOARD_ATTACHMENT_DIR`로 배포와 무관하게 남는 폴더를 지정합니다(README "설정 (운영)"). (43 이후) `prod`에는 기본값이 없어 지정하지 않으면 시작에 실패합니다.
 - **multipart 요청 한도:** `spring.servlet.multipart.max-request-size`는 6MB로 고정입니다. `board.attachment.max-file-size`를 그보다 크게 올릴 때는 함께 올립니다.
+- (53 이후) 파일 확인과 롤백·커밋에 맞춘 디스크 쓰기·지우기는 `ImageFiles`로 옮겨 프로필 이미지(53)와 함께 씁니다. 프로필 이미지도 같은 폴더에 두고 올리기 한도도 합쳐 세지만, 첨부 테이블·정리 작업·붙지 않은 파일 한도(43)와는 무관합니다.
 - **패키지:** `attachment/`에 controller·service·repository·domain·dto와 저장소 구현을 두는 `storage`를 둡니다.
 
 ### 신고된 글·댓글 잠금 (리뷰 후 추가)

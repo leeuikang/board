@@ -3,6 +3,7 @@ package org.board.post.service;
 import jakarta.persistence.EntityManager;
 import org.board.comment.domain.CommentSort;
 import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.ImageFiles;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
@@ -43,7 +44,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 차단한 회원의 글·댓글·알림(docs/30). 로그인한 내 요청에만 적용되고, 로그인하지 않으면 지금과 같다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class BlockedContentServiceTest {
 

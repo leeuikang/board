@@ -5,6 +5,7 @@ public enum AdminAuditAction {
     ROLE_CHANGED(AdminAuditTargetType.MEMBER),
     MEMBER_SUSPENDED(AdminAuditTargetType.MEMBER),
     MEMBER_UNSUSPENDED(AdminAuditTargetType.MEMBER),
+    PROFILE_RESET(AdminAuditTargetType.MEMBER),
     POST_DELETED(AdminAuditTargetType.POST),
     COMMENT_DELETED(AdminAuditTargetType.COMMENT),
     POST_REPORTS_DISMISSED(AdminAuditTargetType.POST),

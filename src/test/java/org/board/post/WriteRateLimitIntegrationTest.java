@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -397,5 +398,9 @@ class WriteRateLimitIntegrationTest {
                 .andExpect(jsonPath("$.message").value("파일을 너무 자주 올렸습니다. 잠시 후 다시 시도해 주세요."));
         assertThat(jdbcTemplate.queryForObject("select count(*) from attachment a join member m on a.uploader_id = m.id"
                 + " where m.email = ?", Long.class, "writer@limit-attachment.com")).isEqualTo(10);
+        // 프로필 이미지(docs/53)도 첨부와 합쳐서 센다
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/members/me/profile-image").session(writer)
+                        .file(new MockMultipartFile("file", "a.png", "image/png", png)))
+                .andExpect(status().isTooManyRequests());
     }
 }

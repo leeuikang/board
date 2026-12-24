@@ -2,6 +2,7 @@ package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
 import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.ImageFiles;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.notification.service.MentionNotifier;
@@ -37,7 +38,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 글의 댓글 수(docs/16). */
 @DataJpaTest
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class CommentCountServiceTest {
 
     static final String EMAIL = "writer@test.com";

@@ -11,6 +11,7 @@ public record CommentResponse(
         String content,
         String author,
         Long authorId,
+        String authorImageUrl,
         boolean deleted,
         boolean hidden,
         boolean blocked,
@@ -54,6 +55,7 @@ public record CommentResponse(
                         : comment.getContent(),
                 masked ? null : comment.getMember().getNickname(),
                 masked ? null : comment.getMember().getIdUnlessWithdrawn(),
+                masked ? null : comment.getMember().getProfileImageUrl(), // 탈퇴한 회원은 이미지가 없다(docs/53)
                 deleted,
                 hidden,
                 blocked,

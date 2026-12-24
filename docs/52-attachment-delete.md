@@ -60,6 +60,6 @@
 
 ## 구현 메모
 
-- **지우기:** `AttachmentService.delete`가 글에 붙일 때 쓰는 `findAllByIdForUpdate`로 행을 잠그고 확인합니다. 커밋 뒤 디스크 삭제는 고아 파일 정리와 같은 `deleteFilesAfterCommit`을 씁니다.
+- **지우기:** `AttachmentService.delete`가 글에 붙일 때 쓰는 `findAllByIdForUpdate`로 행을 잠그고 확인합니다. 커밋 뒤 디스크 삭제는 고아 파일 정리와 같은 `deleteFilesAfterCommit`을 씁니다. (53 이후) 이 메서드는 프로필 이미지와 함께 쓰도록 `ImageFiles.deleteAfterCommit`으로 옮겼습니다([53](53-member-profile.md)).
 - **오류:** 글에 붙은 내 파일은 409 `글에 붙은 파일은 지울 수 없습니다. 글에서 먼저 빼 주세요.`(`ATTACHMENT_IN_USE`)입니다. 남의 파일은 글에 붙었는지와 상관없이 404입니다.
 - **목록:** 다른 내 목록과 함께 `MyActivityController`에 둡니다. 정렬은 id 내림차순(최신순)입니다.

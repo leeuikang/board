@@ -55,11 +55,11 @@ class PostControllerTest {
     PostService postService;
 
     private final PostResponse response = new PostResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), null, false,
+            1L, new BoardResponse("FREE", "자유", false), "제목", "본문", "작성자", 7L, null, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), null, false,
             true, false,
             List.of(new AttachmentResponse(5L, "cat.png", "image/png", 1024, "/api/attachments/5")));
     private final PostSummaryResponse summary = new PostSummaryResponse(
-            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), null, false, true, true);
+            1L, new BoardResponse("FREE", "자유", false), "제목", "작성자", 7L, null, 3, 2, 7, LocalDateTime.now(), LocalDateTime.now(), null, false, true, true);
 
     @Test
     void 작성하면_201과_생성된_글을_반환한다() throws Exception {
