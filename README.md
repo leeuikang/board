@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-51 / 52 단계 완료
+51 / 56 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -63,6 +63,10 @@ Spring Boot 게시판 프로젝트.
 | 50 | [글 목록의 내가 스크랩한 표시](docs/50-list-bookmarked.md) | ✅ 완료 |
 | 51 | [댓글 수정 여부 표시](docs/51-comment-edited.md) | ✅ 완료 |
 | 52 | [붙지 않은 첨부 지우기](docs/52-attachment-delete.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 53 | [회원 프로필](docs/53-member-profile.md) | ⬜ 예정 |
+| 54 | [투표](docs/54-poll.md) | ⬜ 예정 |
+| 55 | [쪽지](docs/55-message.md) | ⬜ 예정 |
+| 56 | [소셜 로그인 (구글·카카오)](docs/56-social-login.md) | ⬜ 예정 |
 
 ## 구현된 API
 
