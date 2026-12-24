@@ -2,6 +2,7 @@ package org.board.post.service;
 
 import jakarta.persistence.EntityManager;
 import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.ImageFiles;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.board.repository.BoardRepository;
@@ -34,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 글 목록의 내가 누른 좋아요 표시(docs/46). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostListLikedServiceTest {
 
     static final String READER = "reader@test.com";

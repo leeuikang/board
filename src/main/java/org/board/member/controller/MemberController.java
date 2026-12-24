@@ -60,11 +60,11 @@ public class MemberController {
         return memberService.findByEmail(principal.getName());
     }
 
-    @Operation(summary = "닉네임 수정")
-    @ApiErrors({ErrorCode.MEMBER_SUSPENDED})
+    @Operation(summary = "닉네임·자기소개 수정 (보낸 필드만 바꿈)")
+    @ApiErrors({ErrorCode.EMPTY_MEMBER_UPDATE, ErrorCode.MEMBER_SUSPENDED})
     @PatchMapping("/me")
     public MemberResponse updateMe(Principal principal, @Valid @RequestBody MemberUpdateRequest request) {
-        return memberService.updateNickname(principal.getName(), request);
+        return memberService.updateMe(principal.getName(), request);
     }
 
     /** 이미 인증했으면 메일 없이 204다(docs/29). */

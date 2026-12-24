@@ -1,5 +1,7 @@
 package org.board.member.service;
 
+import org.board.attachment.storage.ImageFiles;
+import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.board.domain.Board;
 import org.board.board.repository.BoardRepository;
@@ -45,7 +47,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @DataJpaTest
-@Import({AdminAuditLogService.class, MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
+@Import({AdminAuditLogService.class, MemberService.class, ImageFiles.class, LocalAttachmentStorage.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
         EmailVerificationService.class, EmailVerificationRateLimiter.class,
         EmailChangeService.class, EmailChangeRateLimiter.class})
 class MemberServiceTest {
@@ -146,7 +148,7 @@ class MemberServiceTest {
     void 닉네임을_수정한다() {
         memberService.signUp(new MemberSignUpRequest("a@test.com", "password1", "닉네임"));
 
-        MemberResponse updated = memberService.updateNickname("a@test.com", new MemberUpdateRequest("새닉"));
+        MemberResponse updated = memberService.updateMe("a@test.com", new MemberUpdateRequest("새닉", null));
 
         assertThat(updated.nickname()).isEqualTo("새닉");
         assertThat(memberRepository.findByEmail("a@test.com").orElseThrow().getNickname()).isEqualTo("새닉");

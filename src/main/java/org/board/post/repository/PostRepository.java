@@ -56,6 +56,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @EntityGraph(attributePaths = {"member", "board"})
     Page<Post> findByMemberEmail(String email, Pageable pageable);
 
+    /** 프로필의 글 수(docs/53). 로그인하지 않은 사람이 보는 회원 글 목록의 전체 수와 같다. */
+    @Query("select count(p) from Post p where p.member.id = :memberId and p.hiddenAt is null")
+    long countVisibleByMemberId(@Param("memberId") Long memberId);
+
     /**
      * 회원 글 목록(docs/27). 내 글처럼 게시판과 무관하게 모두(공지 포함). 차단한 회원이면 공지만 남는다(docs/30). 신고로 숨긴 글은 빠진다(docs/33).
      */

@@ -24,6 +24,8 @@ public enum ErrorCode {
     ALREADY_DELETED(HttpStatus.NOT_FOUND, "요청한 대상이 이미 삭제되었습니다."),
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
     MEMBER_WITHDRAWN(HttpStatus.NOT_FOUND, "탈퇴한 회원입니다."),
+    PROFILE_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "프로필 이미지가 없습니다."),
+    EMPTY_MEMBER_UPDATE(HttpStatus.BAD_REQUEST, "nickname: 닉네임이나 자기소개 중 하나는 있어야 합니다."),
     REPORT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "detail: 기타 사유는 설명이 필요합니다."),
     SUSPEND_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "reason: 정지하려면 사유가 필요합니다."),
     SUSPEND_DAYS_REQUIRED(HttpStatus.BAD_REQUEST, "suspendDays: 사유를 보내려면 정지 기간이 필요합니다."),

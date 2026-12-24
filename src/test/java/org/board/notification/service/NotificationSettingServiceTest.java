@@ -2,6 +2,7 @@ package org.board.notification.service;
 
 import jakarta.persistence.EntityManager;
 import org.board.attachment.service.AttachmentService;
+import org.board.attachment.storage.ImageFiles;
 import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.comment.dto.CommentCreateRequest;
@@ -41,7 +42,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 알림 설정(docs/39): 값 검증, 저장, 알림을 만들 때의 확인. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, NotificationSettingService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ViewCountDeduplicator.class,
+@Import({AdminAuditLogService.class, NotificationSettingService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class,
         CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class NotificationSettingServiceTest {

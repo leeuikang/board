@@ -72,6 +72,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("select c.member.id from Comment c where c.id = :id")
     Optional<Long> findMemberIdById(@Param("id") Long id);
 
+    /** 프로필의 댓글·답글 수(docs/53). 삭제 표시·숨긴 댓글과 숨긴 글의 댓글은 세지 않는다. */
+    @Query("select count(c) from Comment c where c.member.id = :memberId and c.deletedAt is null "
+            + "and c.hiddenAt is null and c.post.hiddenAt is null")
+    long countVisibleByMemberId(@Param("memberId") Long memberId);
+
     interface ReplyCount {
         Long getParentId();
 

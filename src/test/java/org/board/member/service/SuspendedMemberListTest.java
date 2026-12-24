@@ -1,6 +1,8 @@
 package org.board.member.service;
 
 import jakarta.persistence.EntityManager;
+import org.board.attachment.storage.ImageFiles;
+import org.board.attachment.storage.LocalAttachmentStorage;
 import org.board.audit.service.AdminAuditLogService;
 import org.board.global.config.JpaAuditingConfig;
 import org.board.global.dto.PageResponse;
@@ -27,7 +29,7 @@ import static org.assertj.core.api.Assertions.within;
 
 /** 정지 회원 목록(docs/26). */
 @DataJpaTest
-@Import({AdminAuditLogService.class, MemberService.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
+@Import({AdminAuditLogService.class, MemberService.class, ImageFiles.class, LocalAttachmentStorage.class, SecurityEventLogger.class, JpaAuditingConfig.class, MemberServiceTest.EncoderConfig.class,
         EmailVerificationService.class, EmailVerificationRateLimiter.class,
         EmailChangeService.class, EmailChangeRateLimiter.class})
 class SuspendedMemberListTest {

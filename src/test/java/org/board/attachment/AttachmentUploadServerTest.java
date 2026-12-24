@@ -79,15 +79,19 @@ class AttachmentUploadServerTest {
     }
 
     private HttpResponse<String> upload(byte[] file) throws Exception {
+        return send("POST", "/api/attachments", file);
+    }
+
+    private HttpResponse<String> send(String method, String path, byte[] file) throws Exception {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         body.write(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cat.png\"\r\n"
                 + "Content-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         body.write(file);
         body.write(("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        return client.send(HttpRequest.newBuilder(uri("/api/attachments"))
+        return client.send(HttpRequest.newBuilder(uri(path))
                 .header("Cookie", sessionCookie)
                 .header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(),
                 HttpResponse.BodyHandlers.ofString());
     }
 
@@ -113,6 +117,19 @@ class AttachmentUploadServerTest {
                 .when(writeRateLimiter).record(eq(WriteRateLimiter.Target.ATTACHMENT), any());
 
         HttpResponse<String> response = upload(PNG);
+
+        assertThat(response.statusCode()).isEqualTo(500);
+        assertThat(storedFiles()).containsExactlyInAnyOrderElementsOf(before);
+    }
+
+    @Test
+    void 프로필_이미지를_바꾸다_실패하면_이전_파일이_남고_새_파일은_지운다() throws Exception { // docs/53
+        assertThat(send("PUT", "/api/members/me/profile-image", PNG).statusCode()).isEqualTo(200);
+        List<Path> before = storedFiles();
+        doThrow(new IllegalStateException("테스트: 저장 실패"))
+                .when(writeRateLimiter).record(eq(WriteRateLimiter.Target.ATTACHMENT), any());
+
+        HttpResponse<String> response = send("PUT", "/api/members/me/profile-image", PNG);
 
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(storedFiles()).containsExactlyInAnyOrderElementsOf(before);

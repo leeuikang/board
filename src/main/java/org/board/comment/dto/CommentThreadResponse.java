@@ -13,6 +13,7 @@ public record CommentThreadResponse(
         String content,
         String author,
         Long authorId,
+        String authorImageUrl,
         boolean deleted,
         boolean hidden,
         boolean blocked,
@@ -29,8 +30,8 @@ public record CommentThreadResponse(
                                              boolean liked, long replyCount, List<CommentResponse> replies) {
         CommentResponse base = CommentResponse.from(comment, authorBlocked, canSeeHidden, liked);
         return new CommentThreadResponse(base.id(), base.postId(), base.parentId(), base.content(), base.author(),
-                base.authorId(), base.deleted(), base.hidden(), base.blocked(), base.likeCount(), base.liked(),
-                base.createdAt(), base.updatedAt(), base.editedAt(),
+                base.authorId(), base.authorImageUrl(), base.deleted(), base.hidden(), base.blocked(),
+                base.likeCount(), base.liked(), base.createdAt(), base.updatedAt(), base.editedAt(),
                 replyCount, replies);
     }
 }
