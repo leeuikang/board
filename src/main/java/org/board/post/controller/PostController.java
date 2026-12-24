@@ -48,7 +48,7 @@ public class PostController {
     @Operation(summary = "게시글 작성")
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.MEMBER_SUSPENDED, ErrorCode.EMAIL_NOT_VERIFIED,
             ErrorCode.ADMIN_ONLY_BOARD, ErrorCode.POST_RATE_LIMITED, ErrorCode.INVALID_ATTACHMENTS,
-            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED})
+            ErrorCode.ATTACHMENT_LIMIT_EXCEEDED, ErrorCode.DUPLICATE_POLL_OPTION, ErrorCode.INVALID_POLL_END})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(Principal principal, @Valid @RequestBody PostCreateRequest request) {

@@ -17,6 +17,7 @@ import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.dto.NotificationResponse;
+import org.board.poll.service.PollService;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
 import org.board.post.service.PostService;
@@ -38,7 +39,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 멘션 알림(docs/38). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class,
+@Import({AdminAuditLogService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, CommentService.class,
         SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class MentionNotificationServiceTest {
 

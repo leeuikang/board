@@ -14,6 +14,7 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.DraftRequest;
@@ -37,7 +38,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 임시 저장(docs/35). 실패한 게시가 롤백되어 임시 글이 남는 것과 동시 저장은 DraftIntegrationTest가 본다. */
 @DataJpaTest(properties = "board.write-limit.post=3") // 테스트 설정은 한도를 크게 둔다. 게시가 한도를 함께 세는지 보려고 실제 값
-@Import({AdminAuditLogService.class, DraftService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class,
+@Import({AdminAuditLogService.class, DraftService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class,
         WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class, LocalValidatorFactoryBean.class})
 class DraftServiceTest {
 

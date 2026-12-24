@@ -17,6 +17,7 @@ import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostPeriod;
 import org.board.post.dto.PostSummaryResponse;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 인기 글(docs/34)과 게시판별 인기 글(docs/47). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostPopularServiceTest {
 
     static final String VIEWER = "viewer@test.com";

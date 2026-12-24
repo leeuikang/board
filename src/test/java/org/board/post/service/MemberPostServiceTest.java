@@ -21,6 +21,7 @@ import org.board.notification.domain.Notification;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.dto.NotificationResponse;
 import org.board.notification.repository.NotificationRepository;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.dto.MemberPostsResponse;
 import org.board.post.dto.PostSummaryResponse;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 회원 글 목록과 응답의 작성자 id(docs/27). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class MemberPostServiceTest {
 
     @Autowired

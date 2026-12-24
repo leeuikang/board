@@ -13,6 +13,7 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.notification.service.MentionNotifier;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
@@ -37,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 글 목록들의 수정 여부 표시(docs/49). editedAt은 글 컬럼이라 목록 쿼리가 늘지 않는다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostEditedServiceTest {
 
     static final String READER = "reader@test.com";

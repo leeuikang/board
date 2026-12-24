@@ -23,6 +23,7 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.notification.repository.NotificationRepository;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostSummaryResponse;
@@ -44,7 +45,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 차단한 회원의 글·댓글·알림(docs/30). 로그인한 내 요청에만 적용되고, 로그인하지 않으면 지금과 같다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class BlockedContentServiceTest {
 
