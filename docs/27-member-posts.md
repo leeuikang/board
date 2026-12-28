@@ -45,6 +45,7 @@
 - **구현:** `MemberPostController`(post 패키지)·`PostService.findByMember`·`PostRepository.findByMemberId`(작성자·게시판을 함께 읽음). 응답의 id는 `Member.getIdUnlessWithdrawn()`으로 채웁니다.
 
 - (53 이후) 회원 프로필(`GET /api/members/{id}`)이 더해졌고, `authorId`가 있는 글·댓글 응답에 `authorImageUrl`도 나옵니다(53). 공개 경로는 여기처럼 숫자 id만입니다.
+- (55 이후) 쪽지를 보낼 때 받는 회원도 이 id로 가리키고, 쪽지 응답의 `partnerId`도 탈퇴한 회원이면 null입니다([55](55-message.md)).
 - (33 이후) 신고로 숨긴 글은 회원 글 목록에서 빠집니다. 그 회원 본인이 봐도 빠지고, 본인은 내 글 목록에서 `hidden: true`로 봅니다(33).
 
 ## 완료 기준

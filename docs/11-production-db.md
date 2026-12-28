@@ -73,4 +73,5 @@ H2 내장 DB에서 운영용 DB로 옮깁니다. 새 엔드포인트는 없고, 
   - 고정·해제와 글 삭제가 겹치는 경우(V14, `PostPinConcurrencyIntegrationTest`).
   - 같은 토큰으로 동시에 재설정하는 경우(V17, `PasswordResetIntegrationTest`).
   - 목록의 `not exists` 차단 조건(로그인한 요청과 `viewerEmail` null), 서로 동시에 차단해도 교착이 없는지(H2는 FK 확인에 잠그지 않아 잡지 못함), 목록 쿼리 계획(`EXPLAIN`)(V19).
+  - 서로에게 동시에 쪽지를 보내기, 양쪽이 동시에 지우기, 쪽지를 주고받은 두 회원의 동시 탈퇴에 교착·500이 없는지(V34, `MessagePostgresTest`).
 - 결정: 교착·잠금 실패는 **500 유지**(정한 잠금 순서로 교착이 없어야 하므로 별도 매핑하지 않음), 이메일 소문자 CHECK 제약은 **두지 않음**(앱에서 소문자로 통일).

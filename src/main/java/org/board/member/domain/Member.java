@@ -190,7 +190,7 @@ public class Member extends BaseTimeEntity {
         this.suspendedById = null;
     }
 
-    /** 글·댓글 작성·수정, 신고, 프로필(닉네임·자기소개·이미지) 수정 전에 부른다(docs/21·53). 정지 중이면 403. */
+    /** 글·댓글 작성·수정, 신고, 프로필(닉네임·자기소개·이미지) 수정, 쪽지 보내기 전에 부른다(docs/21·53·55). 정지 중이면 403. */
     public void checkCanWrite() {
         if (isSuspended()) {
             throw new MemberSuspendedException(suspendedUntil);
@@ -206,7 +206,7 @@ public class Member extends BaseTimeEntity {
     }
 
     /**
-     * 글·댓글·답글 작성, 신고 전에 정지 확인({@link #checkCanWrite()}) 다음에 부른다(docs/29). 미인증이면 403.
+     * 글·댓글·답글 작성, 신고, 파일 올리기(docs/42), 투표(docs/54), 쪽지 보내기(docs/55) 전에 정지 확인({@link #checkCanWrite()}) 다음에 부른다(docs/29). 미인증이면 403.
      * 관리자는 DB에서 직접 만들므로 확인하지 않는다.
      */
     public void checkEmailVerified() {

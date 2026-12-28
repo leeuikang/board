@@ -23,6 +23,7 @@ import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.RefreshTokenRepository;
+import org.board.message.repository.MessageRepository;
 import org.board.notification.repository.NotificationRepository;
 import org.board.notification.repository.NotificationSettingRepository;
 import org.board.post.repository.BookmarkRepository;
@@ -40,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
@@ -71,6 +73,7 @@ public class MemberService {
     private final NotificationSettingRepository notificationSettingRepository;
     private final AdminAuditLogService adminAuditLogService;
     private final ImageFiles imageFiles;
+    private final MessageRepository messageRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -82,7 +85,8 @@ public class MemberService {
                          EmailChangeService emailChangeService, PostDraftRepository postDraftRepository,
                          CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
                          NotificationSettingRepository notificationSettingRepository,
-                         AdminAuditLogService adminAuditLogService, ImageFiles imageFiles) {
+                         AdminAuditLogService adminAuditLogService, ImageFiles imageFiles,
+                         MessageRepository messageRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -101,6 +105,7 @@ public class MemberService {
         this.notificationSettingRepository = notificationSettingRepository;
         this.adminAuditLogService = adminAuditLogService;
         this.imageFiles = imageFiles;
+        this.messageRepository = messageRepository;
     }
 
     @Transactional
@@ -210,12 +215,22 @@ public class MemberService {
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
         notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
+        emptyMessageBoxes(member.getId()); // 상대의 쪽지함에는 "탈퇴한 회원"으로 남는다(docs/55)
         if (member.getProfileImageName() != null) {
             imageFiles.deleteAfterCommit(List.of(member.getProfileImageName())); // 프로필 이미지(docs/53)
         }
         member.withdraw(passwordEncoder.encode(UUID.randomUUID().toString()));
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         securityEventLogger.withdrawn(member.getId());
+    }
+
+    /** 양쪽 쪽지함을 비운다(docs/55). 상대가 이미 지운 쪽지는 양쪽이 지운 것이 되어 행을 지운다. */
+    private void emptyMessageBoxes(Long memberId) {
+        messageRepository.lockAllByMemberId(memberId); // id 순으로 먼저 잠가 동시 탈퇴끼리 교착하지 않는다
+        LocalDateTime now = LocalDateTime.now();
+        messageRepository.emptySentBox(memberId, now);
+        messageRepository.emptyReceivedBox(memberId, now);
+        messageRepository.deleteDeletedByBoth(memberId);
     }
 
     /**
