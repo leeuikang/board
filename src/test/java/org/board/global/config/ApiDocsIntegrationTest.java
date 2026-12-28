@@ -100,6 +100,7 @@ class ApiDocsIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(publicOps).containsExactlyInAnyOrder(
                 "POST /api/members", "POST /api/auth/login", "POST /api/auth/logout",
                 "GET /api/members/{id}", "GET /api/members/{id}/profile-image", // docs/53
+                "GET /api/auth/oauth2/{provider}", "POST /api/auth/oauth2/sign-up", // docs/56
                 "GET /api/posts", "GET /api/posts/{id}", "GET /api/posts/{postId}/comments",
                 "GET /api/comments/{id}/replies", "GET /api/boards", "GET /api/posts/notices", "GET /api/posts/popular",
                 "GET /api/members/{id}/posts",

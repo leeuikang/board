@@ -10,6 +10,7 @@ import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.MemberSuspendedException;
 import org.board.member.domain.Member;
+import org.board.member.domain.MemberTokenType;
 import org.board.member.domain.Role;
 import org.board.member.dto.EmailChangeRequest;
 import org.board.member.dto.MemberResponse;
@@ -22,7 +23,9 @@ import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
+import org.board.member.repository.MemberTokenRepository;
 import org.board.member.repository.RefreshTokenRepository;
+import org.board.member.repository.SocialAccountRepository;
 import org.board.message.repository.MessageRepository;
 import org.board.notification.repository.NotificationRepository;
 import org.board.notification.repository.NotificationSettingRepository;
@@ -74,6 +77,8 @@ public class MemberService {
     private final AdminAuditLogService adminAuditLogService;
     private final ImageFiles imageFiles;
     private final MessageRepository messageRepository;
+    private final SocialAccountRepository socialAccountRepository;
+    private final MemberTokenRepository memberTokenRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -86,7 +91,8 @@ public class MemberService {
                          CommentRepository commentRepository, CommentLikeRepository commentLikeRepository,
                          NotificationSettingRepository notificationSettingRepository,
                          AdminAuditLogService adminAuditLogService, ImageFiles imageFiles,
-                         MessageRepository messageRepository) {
+                         MessageRepository messageRepository, SocialAccountRepository socialAccountRepository,
+                         MemberTokenRepository memberTokenRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -106,6 +112,8 @@ public class MemberService {
         this.adminAuditLogService = adminAuditLogService;
         this.imageFiles = imageFiles;
         this.messageRepository = messageRepository;
+        this.socialAccountRepository = socialAccountRepository;
+        this.memberTokenRepository = memberTokenRepository;
     }
 
     @Transactional
@@ -159,6 +167,7 @@ public class MemberService {
         // 회원을 잠근 뒤 토큰을 폐기한다(회원 → 토큰 순서, 재발급과 같음). 세션 모드는 토큰이 없어 바뀌는 행이 없다.
         refreshTokenRepository.revokeAllByMemberId(member.getId(), Instant.now());
         emailChangeService.cancelPendingLinks(member.getId()); // 요청해 둔 이메일 변경 링크도 무효(docs/32)
+        memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.SOCIAL_LINK); // 소셜 계정 연결 주소도(docs/56)
         securityEventLogger.passwordChanged(member.getId());
     }
 
@@ -216,6 +225,7 @@ public class MemberService {
         notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         emptyMessageBoxes(member.getId()); // 상대의 쪽지함에는 "탈퇴한 회원"으로 남는다(docs/55)
+        socialAccountRepository.deleteByMemberId(member.getId()); // 같은 소셜 계정으로 다시 가입할 수 있다(docs/56)
         if (member.getProfileImageName() != null) {
             imageFiles.deleteAfterCommit(List.of(member.getProfileImageName())); // 프로필 이미지(docs/53)
         }
@@ -374,8 +384,10 @@ public class MemberService {
      * 72바이트를 넘는 값은 저장된 비밀번호와 같을 수 없고, BCrypt 비교에 넣으면 오류가 날 수 있어 바로 틀린 것으로 본다.
      * 탈취한 세션·토큰으로 현재 비밀번호를 대입하지 못하도록 로그인과 같은 실패 횟수를 쓴다(막힌 동안에는 맞아도 429).
      * 실패 기록은 메모리에 남으므로 이 메서드가 던진 예외로 트랜잭션이 롤백돼도 지워지지 않는다.
+     * 소셜 계정 연결(docs/56)도 쓴다. member는 잠근 채로 넘긴다.
      */
-    private void checkCurrentPassword(Member member, String rawPassword) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void checkCurrentPassword(Member member, String rawPassword) {
         String email = member.getEmail();
         if (loginAttemptService.isLocked(email)) {
             throw new BusinessException(ErrorCode.PASSWORD_ATTEMPTS_EXCEEDED);

@@ -9,6 +9,7 @@ import org.board.member.dto.PasswordResetConfirmRequest;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.MemberTokenRepository;
 import org.board.member.repository.RefreshTokenRepository;
+import org.board.member.repository.SocialAccountRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -36,6 +37,7 @@ public class PasswordResetService {
     private final MemberRepository memberRepository;
     private final MemberTokenRepository memberTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final SocialAccountRepository socialAccountRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
     private final PasswordResetRateLimiter rateLimiter;
@@ -44,13 +46,15 @@ public class PasswordResetService {
     private final Duration tokenTtl;
 
     public PasswordResetService(MemberRepository memberRepository, MemberTokenRepository memberTokenRepository,
-                                RefreshTokenRepository refreshTokenRepository, PasswordEncoder passwordEncoder,
+                                RefreshTokenRepository refreshTokenRepository,
+                                SocialAccountRepository socialAccountRepository, PasswordEncoder passwordEncoder,
                                 LoginAttemptService loginAttemptService, PasswordResetRateLimiter rateLimiter,
                                 SecurityEventLogger securityEventLogger, ApplicationEventPublisher eventPublisher,
                                 @Value("${board.password-reset.token-ttl}") Duration tokenTtl) {
         this.memberRepository = memberRepository;
         this.memberTokenRepository = memberTokenRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.socialAccountRepository = socialAccountRepository;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
         this.rateLimiter = rateLimiter;
@@ -113,6 +117,9 @@ public class PasswordResetService {
         refreshTokenRepository.revokeAllByMemberId(member.getId(), now);
         // 요청해 둔 이메일 변경 링크도 무효(docs/32). 비밀번호를 빼앗긴 뒤 되찾는 경로이므로 특히 필요하다
         memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.EMAIL_CHANGE);
+        // 남이 연결해 둔 소셜 계정으로 계속 로그인하지 못하게 연결도 모두 끊는다(docs/56). 주인은 다시 연결한다
+        memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.SOCIAL_LINK);
+        socialAccountRepository.deleteByMemberId(member.getId());
         loginAttemptService.reset(member.getEmail());
         securityEventLogger.passwordReset(member.getId());
         if (!member.isEmailVerified()) { // 메일 링크를 열었으니 메일함을 가진 것이 확인됐다(docs/29)

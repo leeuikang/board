@@ -4,6 +4,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.board.global.exception.ErrorCode;
 import org.board.global.exception.ErrorResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -47,6 +48,10 @@ public class SecurityConfig {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"),
             // 액세스 토큰이 만료된 뒤에 부르므로 공개. 리프레시 토큰 쿠키로 확인한다(JWT 모드에만 있음, docs/12)
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/refresh"),
+            // 소셜 로그인의 시작·콜백·가입 마치기(docs/56). 콜백은 제공자에서 돌아오는 화면 이동이다
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/auth/oauth2/*"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/auth/oauth2/*/callback"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/oauth2/sign-up"),
             // 비밀번호를 잊은 사용자가 부른다(docs/28)
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/password-reset/confirm"),
@@ -76,6 +81,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
                                             AuthModeConfigurer authMode, LoginStateChecker loginStateChecker,
+                                            ObjectProvider<SocialLoginConfigurer> socialLogin,
                                             @Value("${board.cors.allowed-origins:}") List<String> allowedOrigins) {
         AuthenticationEntryPoint entryPoint =
                 (req, res, ex) -> writeError(objectMapper, res, ErrorCode.UNAUTHORIZED);
@@ -99,6 +105,7 @@ public class SecurityConfig {
                 // 인증(세션 복원·토큰 검증) 뒤, 권한 검사 전에 로그인 상태가 아직 유효한지 본다
                 .addFilterBefore(new CredentialsCheckFilter(loginStateChecker), AuthorizationFilter.class);
         authMode.configure(http, entryPoint);
+        socialLogin.ifAvailable(configurer -> configurer.configure(http));
         return http.build();
     }
 

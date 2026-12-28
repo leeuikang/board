@@ -13,4 +13,8 @@ public interface LoginHandler {
 
     Object login(Authentication authentication, MemberResponse member,
                  HttpServletRequest request, HttpServletResponse response);
+
+    /** 소셜 로그인(docs/56)이 제공자에 다녀오는 동안 쓴 세션을 끝낸다. 세션 모드는 로그인 상태가 든 세션이라 그대로 둔다. */
+    default void endTemporarySession(HttpServletRequest request) {
+    }
 }

@@ -57,7 +57,7 @@
 - `HttpOnly`라 스크립트로 읽을 수 없어 XSS로 훔칠 수 없습니다. `Strict`라 다른 사이트에서 시작한 요청에는 실리지 않아, CSRF 보호를 꺼 둔 상태(09)에서도 다른 사이트가 재발급·로그아웃을 시킬 수 없습니다.
 - `Path=/api/auth`라 글·댓글 같은 다른 요청에는 실리지 않고, 재발급·로그아웃에만 실립니다.
 - 액세스 토큰이 이미 만료된 뒤에 부르므로 `/api/auth/refresh`는 공개 경로(`SecurityConfig.PUBLIC_ENDPOINTS`)에 넣고, 쿠키만으로 확인합니다. 로그아웃도 액세스 토큰 없이 쿠키만으로 폐기할 수 있습니다.
-- 다른 출처(같은 사이트)의 프론트엔드는 재발급·로그아웃 요청에 `credentials: 'include'`를 붙여야 쿠키가 실립니다(1번의 `allowCredentials(true)`).
+- 다른 출처(같은 사이트)의 프론트엔드는 재발급·로그아웃 요청에 `credentials: 'include'`를 붙여야 쿠키가 실립니다(1번의 `allowCredentials(true)`). (56 이후) 소셜 로그인 경로(`/api/auth/oauth2`)도 이 `Path` 아래라 쿠키가 실리지만 쓰지 않습니다. JWT 모드도 소셜 로그인을 하는 동안에는 세션 쿠키를 쓰므로, 가입 마치기와 연결 시작에도 `credentials: 'include'`가 필요합니다(56).
 - **회전(rotation):** 재발급할 때마다 쓴 리프레시 토큰을 폐기하고 새 토큰을 줍니다.
 - **재사용 감지:** 이미 폐기된 리프레시 토큰이 다시 오면 탈취된 것으로 보고, 그 토큰에서 이어진 토큰(같은 로그인에서 나온 것)을 모두 폐기합니다. 정상 사용자도 그 기기에서 다시 로그인해야 합니다.
 - **폐기 시점:** 로그아웃하면 그 토큰이 속한 로그인(묶음)의 토큰을 모두, 비밀번호 변경·탈퇴하면 그 회원의 토큰을 모두 폐기합니다. (28 이후) 비밀번호 재설정도 그 회원의 토큰을 모두 폐기합니다. (32 이후) 이메일을 바꿔도 그 회원의 토큰을 모두 폐기합니다. 재발급할 때는 회원이 있는지(탈퇴하지 않았는지) 확인합니다. 비밀번호 변경·탈퇴는 같은 트랜잭션에서 토큰을 폐기하므로, 10의 `credentialsChangedAt` 비교는 따로 하지 않습니다(폐기로 같은 효과).
@@ -85,6 +85,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 - 세션 쿠키 `Secure`는 11에서 이미 켰습니다.
 - (19 이후) `prod` 프로필은 API 문서(`springdoc.api-docs`·`springdoc.swagger-ui`)를 끕니다. 문서 경로는 404입니다.
 - (42 이후) 파일 올리기(42) 때문에 프록시의 요청 본문 한도를 `spring.servlet.multipart.max-request-size`(6MB) 이상으로 둡니다. 더 작으면 프록시가 앱의 `{status, message}`가 아닌 413을 돌려줍니다.
+- (56 이후) 소셜 로그인의 콜백 주소와 연결 주소는 요청의 `Host`로 만들므로, 프록시가 원래 `Host`를 넘겨야 합니다(56).
 
 ### 보안 이벤트 로그
 지금은 처리되지 않은 예외(500)만 로그에 남습니다(`GlobalExceptionHandler`). 공격을 알아차리고 사고 후 추적할 수 있게 아래를 남깁니다.
@@ -101,7 +102,7 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 
 | 이벤트 | 언제 | 남기는 값 | 단계 |
 | --- | --- | --- | --- |
-| `LOGIN_SUCCESS` | 로그인 성공 | memberId | 12 |
+| `LOGIN_SUCCESS` | 로그인 성공(이메일·비밀번호. 소셜은 아래 `SOCIAL_LOGIN_SUCCESS`) | memberId | 12 |
 | `LOGIN_FAILURE` | 로그인 실패 | memberId 또는 마스킹한 이메일 | 12 |
 | `LOGIN_BLOCKED` | 실패 횟수 초과로 막힘(429) | memberId 또는 마스킹한 이메일 | 12 |
 | `PASSWORD_CHANGED` | 비밀번호 변경 | memberId | 12 |
@@ -114,8 +115,10 @@ TLS는 앱 앞의 리버스 프록시(또는 로드밸런서)에서 처리하고
 | `MEMBER_SUSPENDED`·`MEMBER_UNSUSPENDED` | 회원 정지·해제(해제는 실제로 풀린 경우만, 사유는 남기지 않음) | adminId, memberId, (정지) until 또는 `PERMANENT` | 21 |
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(실제로 바뀐 경우만) | adminId, postId | 24 |
 | `PASSWORD_RESET_REQUESTED`·`PASSWORD_RESET` | 재설정 메일 요청(가입된 회원만)·재설정 | memberId | 28 |
-| `EMAIL_VERIFIED` | 이메일 인증 | memberId | 29 |
+| `EMAIL_VERIFIED` | 이메일 인증(56 이후 구글이 인증한 이메일로 소셜 가입할 때 포함) | memberId | 29 |
 | `EMAIL_CHANGE_REQUESTED`·`EMAIL_CHANGED` | 이메일 변경 요청·변경(이메일 원문은 남기지 않음) | memberId | 32 |
+| `SOCIAL_LOGIN_SUCCESS`·`SOCIAL_LOGIN_FAILURE` | 소셜 로그인(가입 직후 포함) 성공·실패(연결 실패 포함) | (성공) memberId, provider, (실패) 돌려보낸 오류 코드 reason, OAuth 오류 코드 detail | 56 |
+| `SOCIAL_LINKED`·`SOCIAL_UNLINKED` | 소셜 계정 연결·해제 | memberId, provider | 56 |
 | `POST_AUTO_HIDDEN`·`COMMENT_AUTO_HIDDEN` | 신고 자동 숨김 | postId·commentId, count | 33 |
 | `POST_UNHIDDEN`·`COMMENT_UNHIDDEN` | 기각으로 숨김 해제 | adminId, postId·commentId | 33 |
 

@@ -120,6 +120,7 @@ public class EmailChangeService {
         refreshTokenRepository.revokeAllByMemberId(member.getId(), now);
         // 이전 이메일로 간 재설정 링크가 남아 있으면 이전 메일함을 가진 사람이 비밀번호를 바꿀 수 있으므로 지운다(회원 → 토큰)
         memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.PASSWORD_RESET);
+        memberTokenRepository.deleteByMemberIdAndType(member.getId(), MemberTokenType.SOCIAL_LINK); // 소셜 계정 연결 주소도(docs/56)
         securityEventLogger.emailChanged(member.getId());
         if (oldEmailVerified) { // 인증한 적 없는 이전 이메일은 주인이 확인되지 않아 알림을 보내지 않는다
             eventPublisher.publishEvent(new EmailChangedEvent(oldEmail));

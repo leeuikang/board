@@ -84,6 +84,10 @@ public class Member extends BaseTimeEntity {
     @Column(length = 20)
     private String profileImageType;
 
+    /** 소셜로 가입해 아직 비밀번호를 정하지 않았으면 false(docs/56). 재설정 메일로 정하면 true가 된다. */
+    @Column(nullable = false)
+    private boolean passwordSet = true;
+
     protected Member() {
     }
 
@@ -110,6 +114,13 @@ public class Member extends BaseTimeEntity {
         this.credentialsChangedAt = Instant.now();
     }
 
+    /** 소셜로 가입한 회원(docs/56). 비밀번호는 아무도 모르는 값이다. */
+    public static Member withoutPassword(String email, String unusableEncodedPassword, String nickname) {
+        Member member = new Member(email, unusableEncodedPassword, nickname);
+        member.passwordSet = false;
+        return member;
+    }
+
     public Long getId() {
         return id;
     }
@@ -120,6 +131,10 @@ public class Member extends BaseTimeEntity {
 
     public String getPassword() {
         return password;
+    }
+
+    public boolean isPasswordSet() {
+        return passwordSet;
     }
 
     public String getNickname() {
@@ -254,6 +269,7 @@ public class Member extends BaseTimeEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+        this.passwordSet = true;
         this.credentialsChangedAt = Instant.now();
     }
 

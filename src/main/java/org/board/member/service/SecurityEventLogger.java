@@ -2,6 +2,7 @@ package org.board.member.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.board.member.domain.Role;
+import org.board.member.domain.SocialProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -130,6 +131,26 @@ public class SecurityEventLogger {
 
     public void memberUnsuspended(Long adminId, Long memberId) {
         log.info("event=MEMBER_UNSUSPENDED adminId={} memberId={} ip={}", adminId, memberId, clientIp());
+    }
+
+    /** 소셜 로그인(docs/56). 소셜로 가입한 직후도 포함한다. */
+    public void socialLoginSucceeded(Long memberId, SocialProvider provider) {
+        log.info("event=SOCIAL_LOGIN_SUCCESS memberId={} provider={} ip={}", memberId, provider, clientIp());
+    }
+
+    /** 소셜 로그인·연결 실패. detail은 OAuth 오류 코드이고, 주소로 꾸며 보낼 수 있는 값이라 특수 문자를 바꾸고 자른다. */
+    public void socialLoginFailed(SocialLoginError error, String detail) {
+        String safe = detail.replaceAll("[^A-Za-z0-9_-]", "?");
+        log.warn("event=SOCIAL_LOGIN_FAILURE reason={} detail={} ip={}", error.code(),
+                safe.substring(0, Math.min(safe.length(), 50)), clientIp());
+    }
+
+    public void socialLinked(Long memberId, SocialProvider provider) {
+        log.info("event=SOCIAL_LINKED memberId={} provider={} ip={}", memberId, provider, clientIp());
+    }
+
+    public void socialUnlinked(Long memberId, SocialProvider provider) {
+        log.info("event=SOCIAL_UNLINKED memberId={} provider={} ip={}", memberId, provider, clientIp());
     }
 
     private static String subject(Long memberId, String email) {

@@ -2,6 +2,7 @@ package org.board.member.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.board.member.dto.MemberResponse;
 import org.board.member.dto.TokenLoginResponse;
 import org.board.member.service.JwtTokenService;
@@ -29,5 +30,18 @@ public class JwtLoginHandler implements LoginHandler {
         String refreshToken = refreshTokenService.issue(authentication.getName());
         response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookies.create(refreshToken));
         return new TokenLoginResponse(jwtTokenService.issue(authentication.getName()), "Bearer", member);
+    }
+
+    /** 로그인 상태는 토큰에 있으므로 세션을 남기지 않는다. */
+    @Override
+    public void endTemporarySession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            try {
+                session.invalidate();
+            } catch (IllegalStateException e) {
+                // 같은 세션의 다른 요청(가입을 두 번 누름 등)이 먼저 끝냈다
+            }
+        }
     }
 }
