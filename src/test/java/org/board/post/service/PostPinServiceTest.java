@@ -15,6 +15,7 @@ import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.dto.PostSummaryResponse;
 import org.board.post.repository.PostRepository;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** 고정 공지(docs/24). */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class PostPinServiceTest {
 

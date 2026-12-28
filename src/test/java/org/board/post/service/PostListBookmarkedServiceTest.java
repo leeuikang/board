@@ -13,6 +13,7 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.notification.service.MentionNotifier;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostSort;
@@ -35,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 글 목록의 내가 스크랩한 표시(docs/50). 좋아요(docs/46)와 한 쿼리로 읽는다. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, BookmarkService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostListBookmarkedServiceTest {
 
     static final String READER = "reader@test.com";

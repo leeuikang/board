@@ -15,6 +15,7 @@ import org.board.member.domain.Member;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -38,7 +39,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 글의 댓글 수(docs/16). */
 @DataJpaTest
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class CommentCountServiceTest {
 
     static final String EMAIL = "writer@test.com";

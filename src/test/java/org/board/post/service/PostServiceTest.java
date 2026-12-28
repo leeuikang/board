@@ -17,6 +17,7 @@ import org.board.member.domain.Role;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.dto.PostCreateRequest;
@@ -41,7 +42,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.board.member.MemberFixtures.verified;
 
 @DataJpaTest
-@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
+@Import({AdminAuditLogService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, JpaAuditingConfig.class})
 class PostServiceTest {
 
     static final String EMAIL = "writer@test.com";

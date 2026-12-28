@@ -26,6 +26,7 @@ import org.board.member.repository.MemberBlockRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Bookmark;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
@@ -64,7 +65,7 @@ import static org.board.member.MemberFixtures.verified;
  * 신고 자동 숨김(docs/33). 기준(application.properties): 가입한 지 7일이 지난 회원의 처리되지 않은 신고 5개.
  */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, ReportService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class, CommentService.class,
+@Import({AdminAuditLogService.class, ReportService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class, CommentService.class,
         BookmarkService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class, ReportProcessedNotifier.class, JpaAuditingConfig.class})
 class ReportAutoHideServiceTest {
 

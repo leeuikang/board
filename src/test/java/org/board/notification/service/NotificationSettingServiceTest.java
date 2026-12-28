@@ -18,6 +18,7 @@ import org.board.member.service.WriteRateLimiter;
 import org.board.notification.domain.NotificationType;
 import org.board.notification.dto.NotificationResponse;
 import org.board.notification.repository.NotificationSettingRepository;
+import org.board.poll.service.PollService;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.service.PostService;
 import org.board.post.service.ViewCountDeduplicator;
@@ -42,7 +43,7 @@ import static org.board.member.MemberFixtures.verified;
 
 /** 알림 설정(docs/39): 값 검증, 저장, 알림을 만들 때의 확인. */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
-@Import({AdminAuditLogService.class, NotificationSettingService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, ViewCountDeduplicator.class,
+@Import({AdminAuditLogService.class, NotificationSettingService.class, NotificationService.class, PostService.class, AttachmentService.class, LocalAttachmentStorage.class, ImageFiles.class, PollService.class, ViewCountDeduplicator.class,
         CommentService.class, SecurityEventLogger.class, WriteRateLimiter.class, MentionNotifier.class,
         JpaAuditingConfig.class})
 class NotificationSettingServiceTest {

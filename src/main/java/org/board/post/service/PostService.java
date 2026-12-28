@@ -14,6 +14,8 @@ import org.board.member.repository.MemberRepository;
 import org.board.member.service.SecurityEventLogger;
 import org.board.member.service.WriteRateLimiter;
 import org.board.notification.service.MentionNotifier;
+import org.board.poll.dto.PollResponse;
+import org.board.poll.service.PollService;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostLike;
 import org.board.post.domain.PostPeriod;
@@ -64,6 +66,7 @@ public class PostService {
     private final AdminAuditLogService adminAuditLogService;
     private final AttachmentService attachmentService;
     private final PostReportRepository postReportRepository;
+    private final PollService pollService;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -72,7 +75,7 @@ public class PostService {
                        ViewCountDeduplicator viewCountDeduplicator,
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
                        AdminAuditLogService adminAuditLogService, AttachmentService attachmentService,
-                       PostReportRepository postReportRepository) {
+                       PostReportRepository postReportRepository, PollService pollService) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -86,10 +89,12 @@ public class PostService {
         this.adminAuditLogService = adminAuditLogService;
         this.attachmentService = attachmentService;
         this.postReportRepository = postReportRepository;
+        this.pollService = pollService;
     }
 
     @Transactional
     public PostResponse create(String email, PostCreateRequest request) {
+        pollService.validate(request.poll()); // 요청 값 오류(400)라 잠그기 전에 본다(docs/54)
         Member member = getMemberForUpdate(email);
         // 회원 → 게시판 순서로 잠근다(docs/23). 없는 게시판은 요청 값 오류라 정지·권한보다 먼저 400이다
         Board board = getBoardForShare(request.board());
@@ -103,8 +108,9 @@ public class PostService {
         if (request.attachmentIds() != null) { // 회원 → 게시판 다음에 첨부를 잠근다(docs/42)
             attachmentService.replace(post, member, request.attachmentIds());
         }
+        PollResponse poll = pollService.create(post, request.poll());
         writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
-        return PostResponse.from(post, attachmentService.findByPost(post.getId()));
+        return PostResponse.from(post, attachmentService.findByPost(post.getId()), poll);
     }
 
     /**
@@ -226,7 +232,8 @@ public class PostService {
                 && postLikeRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
         boolean bookmarked = viewerEmail != null
                 && bookmarkRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
-        return PostResponse.from(post, !canSee, liked, bookmarked, attachmentService.findByPost(post.getId()));
+        return PostResponse.from(post, !canSee, liked, bookmarked, attachmentService.findByPost(post.getId()),
+                canSee ? pollService.findByPost(post.getId(), viewerEmail) : null);
     }
 
     /**
@@ -261,7 +268,8 @@ public class PostService {
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         // 작성자 = 요청한 본인. 내가 좋아요·스크랩했는지를 담는다(docs/44)
         return PostResponse.from(post, false, postLikeRepository.existsByPostIdAndMemberId(id, member.getId()),
-                bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()), attachmentService.findByPost(id));
+                bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()), attachmentService.findByPost(id),
+                pollService.findByPost(id, email));
     }
 
     /**
