@@ -35,6 +35,7 @@ class DocsConsistencyTest {
     private static final Set<String> README_ONLY = Set.of(
             "POST /api/auth/logout",   // Security 필터가 처리한다
             "POST /api/auth/refresh",  // JWT 모드에서만 등록된다
+            "GET /api/auth/oauth2/{provider}/callback", // Security 필터가 처리한다
             "GET /actuator/health");   // actuator
 
     /** 공개 경로 설정(PUBLIC_ENDPOINTS)에 없지만 로그인 없이 되는 요청. 로그아웃은 로그인 검사보다 먼저 처리된다. */
