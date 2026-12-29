@@ -15,11 +15,13 @@ import org.board.notification.service.ReportProcessedNotifier;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
 import org.board.post.service.PostService;
+import org.board.report.domain.MessageReport;
 import org.board.report.domain.ReportTarget;
 import org.board.report.dto.ReportResolveRequest;
 import org.board.report.dto.ReportResolveResponse;
 import org.board.report.dto.ReportResolveResponse.Suspension;
 import org.board.report.repository.CommentReportRepository;
+import org.board.report.repository.MessageReportRepository;
 import org.board.report.repository.PendingReport;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -34,6 +37,7 @@ import java.util.List;
  * 신고 승인(docs/41): 글·댓글을 지우고, suspendDays가 있으면 작성자를 정지하고, 작업 기록에 남기고, 신고한 회원에게
  * 처리 완료를 알린다(docs/45). 모두 한 트랜잭션이다.
  * 정지할 때는 작성자 회원을 먼저 잠그고 글을 잠근다(회원 → 글, docs/10).
+ * 쪽지 신고(docs/57)는 쪽지를 지우지 않고, 글 대신 신고 행을 잠근다.
  */
 @Service
 @Transactional(readOnly = true)
@@ -41,6 +45,7 @@ public class ReportResolveService {
 
     private final PostReportRepository postReportRepository;
     private final CommentReportRepository commentReportRepository;
+    private final MessageReportRepository messageReportRepository;
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
@@ -52,13 +57,15 @@ public class ReportResolveService {
     private final ReportProcessedNotifier reportProcessedNotifier;
 
     public ReportResolveService(PostReportRepository postReportRepository,
-                                CommentReportRepository commentReportRepository, PostRepository postRepository,
+                                CommentReportRepository commentReportRepository,
+                                MessageReportRepository messageReportRepository, PostRepository postRepository,
                                 CommentRepository commentRepository, MemberRepository memberRepository,
                                 PostService postService, CommentService commentService, MemberService memberService,
                                 SecurityEventLogger securityEventLogger, AdminAuditLogService adminAuditLogService,
                                 ReportProcessedNotifier reportProcessedNotifier) {
         this.postReportRepository = postReportRepository;
         this.commentReportRepository = commentReportRepository;
+        this.messageReportRepository = messageReportRepository;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.memberRepository = memberRepository;
@@ -127,6 +134,31 @@ public class ReportResolveService {
         reportProcessedNotifier.notifyProcessed(ReportTarget.COMMENT, pending);
         adminAuditLogService.record(admin, AdminAuditAction.COMMENT_REPORTS_RESOLVED, commentId,
                 auditDetail(result));
+        return result;
+    }
+
+    /** 쪽지는 공개된 내용이 아니라 지우지 않는다. 신고를 처리됨으로 바꾸고, suspendDays가 있으면 보낸 회원을 정지한다(docs/57). */
+    @Transactional
+    public ReportResolveResponse resolveMessage(String email, Long messageId, ReportResolveRequest request) {
+        Member admin = requireAdmin(email);
+        checkSuspension(request);
+        Member sender = null;
+        if (request.suspendDays() != null) {
+            Long senderId = messageReportRepository.findSenderIdByMessageId(messageId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.MESSAGE_NOT_FOUND));
+            sender = memberRepository.findByIdForUpdate(senderId).orElseThrow(); // 회원 행은 탈퇴해도 남는다
+        }
+        MessageReport report = messageReportRepository.findByMessageIdForUpdate(messageId)
+                .filter(r -> !r.isSentBy(admin.getId())) // 자기가 보낸 쪽지의 신고는 없는 것처럼 404
+                .orElseThrow(() -> new BusinessException(ErrorCode.MESSAGE_NOT_FOUND));
+        if (report.isProcessed()) {
+            throw new BusinessException(ErrorCode.NO_PENDING_REPORTS);
+        }
+        ReportResolveResponse result = suspendAuthor(admin, sender, request, 1);
+        report.process(LocalDateTime.now());
+        securityEventLogger.messageReportsResolved(admin.getId(), messageId);
+        reportProcessedNotifier.notifyProcessed(ReportTarget.MESSAGE, List.of(PendingReport.from(report)));
+        adminAuditLogService.record(admin, AdminAuditAction.MESSAGE_REPORTS_RESOLVED, messageId, auditDetail(result));
         return result;
     }
 

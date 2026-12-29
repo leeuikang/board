@@ -16,6 +16,7 @@
 | `POST_DELETED`·`COMMENT_DELETED` | 남의 글·댓글 삭제(13) | 글·댓글 |
 | `POST_REPORTS_DISMISSED`·`COMMENT_REPORTS_DISMISSED` | 신고 기각(13·17) | 글·댓글 |
 | `POST_REPORTS_RESOLVED`·`COMMENT_REPORTS_RESOLVED` | 신고 승인(41). detail `count=승인한 신고 수`, 작성자를 정지했으면 `, until=초 단위 끝 시각`(정지는 `MEMBER_SUSPENDED`로도 남김), 이미 같거나 더 긴 정지 중이라 그대로 두었으면 `, kept=기존 끝 시각 또는 PERMANENT` | 글·댓글 |
+| `MESSAGE_REPORTS_DISMISSED`·`MESSAGE_REPORTS_RESOLVED` | 쪽지 신고 기각·승인(57). detail은 기각이 `count=1`, 승인은 위 신고 승인과 같음 | 쪽지 |
 | `POST_PINNED`·`POST_UNPINNED` | 글 고정·해제(24) | 글 |
 | `BOARD_CREATED`·`BOARD_UPDATED`·`BOARD_DELETED` | 게시판 만들기·수정·삭제(23) | 게시판 |
 
@@ -25,10 +26,10 @@
 
 ## 규칙
 
-- **항목:** `{id, adminId, adminNickname, action, targetType, targetId, detail, createdAt}`. `targetType`은 `MEMBER`·`POST`·`COMMENT`·`BOARD`, `targetId`는 회원·글·댓글 id 또는 게시판 코드입니다. `detail`은 작업별 값(정지 끝 시각 또는 `PERMANENT`, 바꾼 역할, 기각한 신고 수, 게시판 이름)을 짧은 문자열로 담습니다. (41 이후) 기각의 `unhidden`, 게시판 수정의 `adminOnly`, 신고 승인의 `count`·`until`·`kept`도 담습니다. 값은 위 "남기는 작업" 표가 기준입니다.
+- **항목:** `{id, adminId, adminNickname, action, targetType, targetId, detail, createdAt}`. `targetType`은 `MEMBER`·`POST`·`COMMENT`·`BOARD`, `targetId`는 회원·글·댓글 id 또는 게시판 코드입니다. (57 이후) 쪽지 신고 처리는 `MESSAGE`와 쪽지 id입니다. `detail`은 작업별 값(정지 끝 시각 또는 `PERMANENT`, 바꾼 역할, 기각한 신고 수, 게시판 이름)을 짧은 문자열로 담습니다. (41 이후) 기각의 `unhidden`, 게시판 수정의 `adminOnly`, 신고 승인의 `count`·`until`·`kept`도 담습니다. 값은 위 "남기는 작업" 표가 기준입니다.
 - **남기지 않는 값:** 지운 글·댓글의 내용, 정지 사유, 이메일. 정지 사유는 21의 `member_suspension` 기록에 이미 있습니다.
 - **같은 트랜잭션:** 작업과 같은 트랜잭션에서 넣습니다. 실패해 되돌린 작업은 기록되지 않고, 기록이 실패하면 작업도 실패합니다.
-- **실제로 바뀐 경우만:** 13·21·24처럼 아무것도 바뀌지 않은 요청(이미 같은 역할, 정지 중이 아닌 회원의 해제, 이미 고정된 글)은 남기지 않습니다. 기각은 신고가 0개여도 남깁니다(13의 보안 로그 `count=0`과 같음).
+- **실제로 바뀐 경우만:** 13·21·24처럼 아무것도 바뀌지 않은 요청(이미 같은 역할, 정지 중이 아닌 회원의 해제, 이미 고정된 글)은 남기지 않습니다. 기각은 신고가 0개여도 남깁니다(13의 보안 로그 `count=0`과 같음). (57 이후) 쪽지 신고의 기각은 처리할 신고가 없으면 404·409라 남지 않습니다(57).
 - **FK 없음:** `admin_id`와 대상 id에는 FK를 두지 않습니다. 지운 글·댓글·게시판의 기록도 남아야 하고, 기록을 넣을 때 FK 확인이 회원·글 행을 잠가 기존 잠금 순서와 엇갈리지 않게 하기 위해서입니다(26의 `suspended_by_id`와 같은 이유). 그래서 글을 지워도 기록은 연쇄 삭제되지 않습니다.
 - **관리자 닉네임:** 조회할 때 회원 표에서 읽습니다. 그 뒤 탈퇴했으면 "탈퇴한 회원"입니다.
 - **필터:** `adminId`(숫자), `action`(위 표의 값). 둘 다 없으면 전체입니다.

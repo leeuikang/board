@@ -12,6 +12,7 @@ import org.board.notification.repository.NotificationRepository;
 import org.board.notification.service.NotificationService;
 import org.board.post.domain.Post;
 import org.board.post.repository.PostRepository;
+import org.board.report.repository.MessageReportRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -48,6 +49,9 @@ public class SchedulingIntegrationTest {
     /** 메일 토큰 정리(docs/28)도 같은 방법으로 트랜잭션을 본다. */
     @MockitoSpyBean
     MemberTokenRepository memberTokenRepository;
+    /** 쪽지 신고의 내용 정리(docs/57)도 같은 방법으로 트랜잭션을 본다. */
+    @MockitoSpyBean
+    MessageReportRepository messageReportRepository;
     @Autowired
     MemberRepository memberRepository;
     @Autowired
@@ -71,6 +75,7 @@ public class SchedulingIntegrationTest {
     public static final String REFRESH_TOKEN_CLEANUP = "org.board.member.service.RefreshTokenService.deleteExpired";
     public static final String MEMBER_TOKEN_CLEANUP = "org.board.member.service.PasswordResetService.deleteUnusableTokens";
     public static final String ATTACHMENT_CLEANUP = "org.board.attachment.service.AttachmentService.deleteOrphans";
+    public static final String MESSAGE_REPORT_CLEANUP = "org.board.report.service.MessageReportService.clearOldContent";
 
     @Test
     void 세션_모드에서도_알림_정리가_설정한_시각으로_등록되고_리프레시_토큰_정리는_없다() {
@@ -79,6 +84,7 @@ public class SchedulingIntegrationTest {
                 .containsEntry(MEMBER_TOKEN_CLEANUP, "0 0 5 * * *") // 메일 토큰 정리(docs/28)
                 .containsEntry(AUDIT_LOG_CLEANUP, "0 45 4 * * *") // 관리자 작업 기록 정리(docs/40)
                 .containsEntry(ATTACHMENT_CLEANUP, "0 15 * * * *") // 고아 첨부 정리(docs/42)
+                .containsEntry(MESSAGE_REPORT_CLEANUP, "0 15 5 * * *") // 처리된 쪽지 신고의 내용 정리(docs/57)
                 .doesNotContainKey(REFRESH_TOKEN_CLEANUP);
     }
 
@@ -135,6 +141,25 @@ public class SchedulingIntegrationTest {
         scheduledTaskHolder.getScheduledTasks().stream()
                 .map(ScheduledTask::getTask)
                 .filter(task -> MEMBER_TOKEN_CLEANUP.equals(task.getRunnable().toString()))
+                .findFirst().orElseThrow()
+                .getRunnable().run();
+
+        assertThat(readWriteTransaction).isTrue();
+    }
+
+    /** 알림 정리와 같다: 쪽지 신고의 내용 정리(docs/57)도 읽기·쓰기 트랜잭션에서 비운다. */
+    @Test
+    void 등록된_쪽지_신고_내용_정리_작업은_읽기_쓰기_트랜잭션_안에서_비운다() {
+        AtomicBoolean readWriteTransaction = new AtomicBoolean();
+        doAnswer(invocation -> {
+            readWriteTransaction.set(TransactionSynchronizationManager.isActualTransactionActive()
+                    && !TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+            return 0;
+        }).when(messageReportRepository).clearContentProcessedBefore(any(), any());
+
+        scheduledTaskHolder.getScheduledTasks().stream()
+                .map(ScheduledTask::getTask)
+                .filter(task -> MESSAGE_REPORT_CLEANUP.equals(task.getRunnable().toString()))
                 .findFirst().orElseThrow()
                 .getRunnable().run();
 
