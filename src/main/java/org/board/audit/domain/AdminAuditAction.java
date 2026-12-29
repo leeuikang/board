@@ -12,6 +12,8 @@ public enum AdminAuditAction {
     COMMENT_REPORTS_DISMISSED(AdminAuditTargetType.COMMENT),
     POST_REPORTS_RESOLVED(AdminAuditTargetType.POST),
     COMMENT_REPORTS_RESOLVED(AdminAuditTargetType.COMMENT),
+    MESSAGE_REPORTS_DISMISSED(AdminAuditTargetType.MESSAGE),
+    MESSAGE_REPORTS_RESOLVED(AdminAuditTargetType.MESSAGE),
     POST_PINNED(AdminAuditTargetType.POST),
     POST_UNPINNED(AdminAuditTargetType.POST),
     BOARD_CREATED(AdminAuditTargetType.BOARD),

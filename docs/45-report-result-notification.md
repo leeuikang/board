@@ -42,7 +42,7 @@
 - **승인의 신고 수:** 41에서는 처리되지 않은 신고를 따로 셌지만, 이제 읽어 둔 신고의 수를 씁니다. 같은 글 잠금 안이라 값이 같고 쿼리가 하나 줄어듭니다.
 - **알림을 넣는 때:** 승인은 글·댓글을 지우고 보안 로그를 남긴 뒤, 기각은 신고를 처리됨으로 바꾼 뒤에 넣습니다. 둘 다 작업 기록(40)보다 앞이라, 작업 기록이 실패하면 알림도 되돌려집니다(`ReportResolveTransactionIntegrationTest`).
 - **받는 회원 거르기:** 신고한 회원을 한 번에 읽어 탈퇴한 회원을 빼고(`findAllById`), 이 종류를 끈 회원을 한 번에 읽어 뺍니다(39의 `findMemberIdsDisabledAmong`). 신고가 없으면 아무것도 읽지 않습니다(`ReportProcessedNotifierTest`).
-- **대상 종류:** `report/domain`에 `ReportTarget`(`POST`·`COMMENT`)을 두었습니다.
+- **대상 종류:** `report/domain`에 `ReportTarget`(`POST`·`COMMENT`)을 두었습니다. (57 이후) 쪽지 신고를 처리하면 `MESSAGE`입니다([57](57-message-report.md)).
 - **알림 목록:** 행동한 회원을 함께 읽는 `@EntityGraph`는 매핑을 `optional`로 바꿔 바깥 조인이 되므로, 이 알림도 목록에 나옵니다. 읽음·모두 읽음·정리(25)·탈퇴 시 삭제는 글·행동한 회원을 보지 않아 바꾸지 않았습니다.
 
 ## 완료 기준

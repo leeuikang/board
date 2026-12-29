@@ -101,6 +101,15 @@ public class SecurityEventLogger {
         log.info("event=COMMENT_REPORTS_DISMISSED adminId={} commentId={} count={} ip={}", adminId, commentId, count, clientIp());
     }
 
+    /** 쪽지 신고 기각·승인(docs/57). 쪽지마다 신고가 하나라 count는 없고, 쪽지 내용은 남기지 않는다. */
+    public void messageReportsDismissed(Long adminId, Long messageId) {
+        log.info("event=MESSAGE_REPORTS_DISMISSED adminId={} messageId={} ip={}", adminId, messageId, clientIp());
+    }
+
+    public void messageReportsResolved(Long adminId, Long messageId) {
+        log.info("event=MESSAGE_REPORTS_RESOLVED adminId={} messageId={} ip={}", adminId, messageId, clientIp());
+    }
+
     /** 처리되지 않은 신고가 기준 수에 이르러 글을 숨김(docs/33). count는 센 신고 수, ip는 마지막으로 신고한 요청이다. */
     public void postAutoHidden(Long postId, long count) {
         log.info("event=POST_AUTO_HIDDEN postId={} count={} ip={}", postId, count, clientIp());
