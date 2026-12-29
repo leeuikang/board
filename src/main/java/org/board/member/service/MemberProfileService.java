@@ -10,6 +10,7 @@ import org.board.global.exception.BusinessException;
 import org.board.global.exception.ErrorCode;
 import org.board.member.domain.Member;
 import org.board.member.dto.MemberProfileResponse;
+import org.board.member.dto.MemberSearchResponse;
 import org.board.member.dto.ProfileImageFile;
 import org.board.member.dto.ProfileImageResponse;
 import org.board.member.repository.MemberBlockRepository;
@@ -17,6 +18,7 @@ import org.board.member.repository.MemberRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.unit.DataSize;
@@ -26,7 +28,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 공개 프로필과 프로필 이미지(docs/53). 자기소개는 닉네임처럼 {@link MemberService#updateMe}가 고친다.
+ * 공개 프로필과 프로필 이미지(docs/53), 회원 검색(docs/58). 자기소개는 닉네임처럼 {@link MemberService#updateMe}가 고친다.
  * 이미지를 바꾸는 쓰기는 회원 행을 잠가, 동시에 바꿔도 마지막 파일만 남는다.
  */
 @Service
@@ -66,6 +68,15 @@ public class MemberProfileService {
                 && !memberBlockRepository.findBlockedIdsAmong(viewerEmail, List.of(id)).isEmpty();
         return MemberProfileResponse.from(member, postRepository.countVisibleByMemberId(id),
                 commentRepository.countVisibleByMemberId(id), blocked);
+    }
+
+    /** 닉네임으로 회원을 찾는다(docs/58). 멘션·쪽지에 쓸 id를 얻는 자동완성용이라 앞의 size명만 준다. */
+    public List<MemberSearchResponse> search(String viewerEmail, String q, int size) {
+        String nickname = q.strip();
+        // 글 검색(PostService)과 같다: %, _, !도 글자 그대로 찾는다
+        String escaped = nickname.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return memberRepository.searchByNickname(nickname, escaped, viewerEmail, PageRequest.of(0, size)).stream()
+                .map(MemberSearchResponse::from).toList();
     }
 
     /** 파일 확인(400·413) → 정지·인증(403) → 올리기 한도(429, 첨부와 합쳐 셈) 순서는 첨부 올리기(docs/42)와 같다. */

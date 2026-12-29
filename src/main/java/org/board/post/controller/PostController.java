@@ -56,7 +56,8 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 목록·검색 (sort: latest, likes, views, comments)",
-            description = "board(게시판 코드)를 빼면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다.")
+            description = "board(게시판 코드)를 빼면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다. "
+                    + "tag를 주면 그 태그가 붙은 글만.")
     @SecurityRequirements // 로그인 없이 호출할 수 있다
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.INVALID_SORT})
     @GetMapping
@@ -64,13 +65,14 @@ public class PostController {
             Principal principal, // 공개 요청이라 로그인하지 않았으면 null. 로그인했으면 차단한 회원의 글을 뺀다(docs/30)
             @RequestParam(required = false) @Size(max = 20, message = "20자 이하여야 합니다.") String board,
             @RequestParam(required = false) @Size(max = 50, message = "50자 이하여야 합니다.") String keyword,
+            @RequestParam(required = false) @Size(max = 20, message = "20자 이하여야 합니다.") String tag,
             @RequestParam(defaultValue = "latest") String sort,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
             @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
             @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
             @Max(value = 100, message = "100 이하여야 합니다.") int size) {
         return postService.findAll(principal == null ? null : principal.getName(), board, keyword,
-                PostSort.from(sort), page, size);
+                tag, PostSort.from(sort), page, size);
     }
 
     @Operation(summary = "고정 공지 (관리자가 고정한 글, 고정한 시각 최신순)")
@@ -108,7 +110,7 @@ public class PostController {
     }
 
     @Operation(summary = "게시글 수정 (본인만, board를 주면 그 게시판으로 옮김, 제목·본문이 바뀌면 이전 내용을 이력으로 남김)",
-            description = "attachmentIds를 주면 첨부를 그 목록으로 바꾸고(빈 배열이면 모두 뗌), 빼면 그대로 둔다.")
+            description = "attachmentIds를 주면 첨부를 그 목록으로 바꾸고(빈 배열이면 모두 뗌), 빼면 그대로 둔다. tags도 같다.")
     @ApiErrors({ErrorCode.INVALID_BOARD, ErrorCode.FORBIDDEN, ErrorCode.MEMBER_SUSPENDED, ErrorCode.ADMIN_ONLY_BOARD,
             ErrorCode.POST_NOT_FOUND, ErrorCode.POST_EDIT_RATE_LIMITED, ErrorCode.INVALID_ATTACHMENTS,
             ErrorCode.ATTACHMENT_LIMIT_EXCEEDED, ErrorCode.REPORTED_POST_LOCKED})

@@ -86,8 +86,8 @@ class PostEditedServiceTest {
     /** 각 글 목록(id → editedAt). 값이 null일 수 있어 맵으로 모은다. */
     private List<Supplier<Map<Long, LocalDateTime>>> lists() {
         return List.of(
-                () -> editedAt(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content()),
-                () -> editedAt(postService.findAll(READER, "FREE", "글", PostSort.LATEST, 0, 10).content()),
+                () -> editedAt(postService.findAll(READER, null, null, null, PostSort.LATEST, 0, 10).content()),
+                () -> editedAt(postService.findAll(READER, "FREE", "글", null, PostSort.LATEST, 0, 10).content()),
                 () -> editedAt(postService.findPopular(READER, null, PostPeriod.WEEK, 10)),
                 () -> editedAt(postService.findPopular(READER, "FREE", PostPeriod.WEEK, 10)),
                 () -> editedAt(postService.findByMember(READER, writer.getId(), 0, 10).posts().content()),

@@ -10,11 +10,16 @@ import org.board.post.domain.Bookmark;
 import org.board.post.domain.Post;
 import org.board.post.domain.PostSort;
 import org.board.post.domain.PostLike;
+import org.board.post.domain.PostTag;
+import org.board.post.dto.PostSummaryResponse;
+import org.board.post.dto.TagResponse;
 import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.repository.PostTagRepository;
 import org.board.post.repository.ViewerReaction;
 import org.board.post.service.PostService;
+import org.board.post.service.TagService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 실제 PostgreSQL에서만 확인할 수 있는 것: Flyway 스키마와 엔티티 일치(ddl-auto=validate),
- * ON DELETE CASCADE, text 컬럼 검색, 목록의 좋아요·스크랩 읽기(docs/50). Docker가 없으면 건너뛴다.
+ * ON DELETE CASCADE, text 컬럼 검색, 목록의 좋아요·스크랩 읽기(docs/50), 태그(docs/59). Docker가 없으면 건너뛴다.
  * 테스트끼리 DB를 같이 쓰므로 전체 개수가 아니라 각 테스트가 만든 데이터만 확인한다.
  */
 @SpringBootTest
@@ -67,6 +72,12 @@ class PostPostgresTest {
     PostService postService;
 
     @Autowired
+    PostTagRepository postTagRepository;
+
+    @Autowired
+    TagService tagService;
+
+    @Autowired
     JdbcTemplate jdbcTemplate;
 
     private Post savePost(String email, String title, String content) {
@@ -75,7 +86,7 @@ class PostPostgresTest {
     }
 
     private long searchCount(String keyword) {
-        return postService.findAll(null, null, keyword, PostSort.LATEST, 0, 10).totalElements();
+        return postService.findAll(null, null, keyword, null, PostSort.LATEST, 0, 10).totalElements();
     }
 
     @Test
@@ -143,5 +154,23 @@ class PostPostgresTest {
         assertThat(postRepository.findViewerReactions(reader.getEmail(), List.of(liked.getId(), bookmarked.getId())))
                 .containsExactlyInAnyOrder(new ViewerReaction(liked.getId(), true, false),
                         new ViewerReaction(bookmarked.getId(), false, true));
+    }
+
+    @Test
+    void 태그로_거르고_세고_글을_지우면_함께_지워진다() {
+        Post first = savePost("tag1@example.com", "태그 글", "본문");
+        Post second = savePost("tag2@example.com", "태그 글", "본문");
+        postTagRepository.saveAll(List.of(new PostTag(first, "pg_a"), new PostTag(first, "pg_b"),
+                new PostTag(second, "pg_b")));
+
+        // 태그 조건이 없을 때(null)의 타입 추론은 위 검색 테스트가 함께 확인한다(docs/59)
+        assertThat(postService.findAll(null, "FREE", null, "PG_A", PostSort.LATEST, 0, 10).content())
+                .extracting(PostSummaryResponse::id).containsExactly(first.getId());
+        assertThat(postService.findAll(null, null, "태그", "pg_b", PostSort.LATEST, 0, 10).totalElements()).isEqualTo(2);
+        assertThat(tagService.findAll("pg_", 10))
+                .containsExactly(new TagResponse("pg_b", 2), new TagResponse("pg_a", 1));
+
+        postRepository.deleteById(first.getId());
+        assertThat(postTagRepository.findNamesByPostId(first.getId())).isEmpty();
     }
 }

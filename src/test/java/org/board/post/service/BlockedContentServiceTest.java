@@ -96,7 +96,7 @@ class BlockedContentServiceTest {
     }
 
     private List<String> titles(String viewerEmail, String board, String keyword) {
-        return postService.findAll(viewerEmail, board, keyword, PostSort.LATEST, 0, 10).content().stream()
+        return postService.findAll(viewerEmail, board, keyword, null, PostSort.LATEST, 0, 10).content().stream()
                 .map(PostSummaryResponse::title).toList();
     }
 
@@ -112,7 +112,7 @@ class BlockedContentServiceTest {
         assertThat(titles(VIEWER, "QNA", null)).isEmpty();
         assertThat(titles(VIEWER, null, "글")).containsExactly("남 글");
         assertThat(titles(VIEWER, "FREE", "글")).containsExactly("남 글");
-        assertThat(postService.findAll(VIEWER, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
+        assertThat(postService.findAll(VIEWER, null, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
 
         assertThat(titles(null, null, null)).containsExactly("차단 질문", "남 글", "차단 글");
         assertThat(titles(null, null, "글")).containsExactly("남 글", "차단 글");
@@ -212,10 +212,10 @@ class BlockedContentServiceTest {
         flushAndClear();
 
         List<Supplier<Object>> lists = List.of(
-                () -> postService.findAll(VIEWER, null, null, PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, "FREE", null, PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, null, "글", PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, "FREE", "글", PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, null, null, null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, "FREE", null, null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, null, "글", null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, "FREE", "글", null, PostSort.LATEST, 0, 10),
                 () -> postService.findByMember(VIEWER, other.getId(), 0, 10),
                 () -> commentService.findAllByPost(VIEWER, post.getId(), CommentSort.OLDEST, 0, 10),
                 () -> commentService.findReplies(VIEWER, top.getId(), 0, 10));
@@ -229,7 +229,7 @@ class BlockedContentServiceTest {
 
         assertThat(many).isEqualTo(few);
         // 차단 조건은 같은 쿼리의 not exists라 더 읽지 않는다. 비로그인보다 하나 많은 것은 내가 누른 좋아요·스크랩을 한 쿼리로 읽기다(docs/46·50)
-        assertThat(queryCount(() -> postService.findAll(null, null, null, PostSort.LATEST, 0, 10)))
+        assertThat(queryCount(() -> postService.findAll(null, null, null, null, PostSort.LATEST, 0, 10)))
                 .isEqualTo(few.get(0) - 1);
     }
 

@@ -81,7 +81,7 @@ class PostBoardServiceTest {
     private List<String> titles(String boardCode, String keyword, PostSort sort) {
         entityManager.flush();
         entityManager.clear();
-        return postService.findAll(null, boardCode, keyword, sort, 0, 10).content().stream()
+        return postService.findAll(null, boardCode, keyword, null, sort, 0, 10).content().stream()
                 .map(PostSummaryResponse::title).toList();
     }
 
@@ -95,7 +95,7 @@ class PostBoardServiceTest {
 
         assertThat(created.board().code()).isEqualTo("QNA");
         assertThat(created.board().name()).isEqualTo("질문");
-        PageResponse<PostSummaryResponse> list = postService.findAll(null, "QNA", null, PostSort.LATEST, 0, 10);
+        PageResponse<PostSummaryResponse> list = postService.findAll(null, "QNA", null, null, PostSort.LATEST, 0, 10);
         assertThat(list.content()).singleElement().satisfies(p -> assertThat(p.board().code()).isEqualTo("QNA"));
     }
 
@@ -158,7 +158,7 @@ class PostBoardServiceTest {
 
     @Test
     void 모르는_게시판은_목록과_작성_모두_400이다() {
-        assertThat(errorOf(() -> postService.findAll(null, "NONE", null, PostSort.LATEST, 0, 10)))
+        assertThat(errorOf(() -> postService.findAll(null, "NONE", null, null, PostSort.LATEST, 0, 10)))
                 .isEqualTo(ErrorCode.INVALID_BOARD);
         assertThat(errorOf(() -> postService.create(USER, new PostCreateRequest("NONE", "제목", "본문"))))
                 .isEqualTo(ErrorCode.INVALID_BOARD);
