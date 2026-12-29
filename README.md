@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-55 / 57 단계 완료
+55 / 59 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -68,6 +68,8 @@ Spring Boot 게시판 프로젝트.
 | 55 | [쪽지](docs/55-message.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 56 | [소셜 로그인 (구글·카카오)](docs/56-social-login.md) | 🟨 구현 완료, 실제 앱 확인 필요 (구글·카카오 앱 등록) |
 | 57 | [쪽지 신고](docs/57-message-report.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 58 | [회원 검색](docs/58-member-search.md) | ⬜ 예정 |
+| 59 | [태그](docs/59-post-tag.md) | ⬜ 예정 |
 
 ## 구현된 API
 
