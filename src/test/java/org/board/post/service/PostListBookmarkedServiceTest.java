@@ -85,10 +85,10 @@ class PostListBookmarkedServiceTest {
     /** READER가 보는 각 글 목록. 내 글 목록은 WRITER 본인이 본다. */
     private List<Supplier<List<PostSummaryResponse>>> lists(String viewer) {
         return List.of(
-                () -> postService.findAll(viewer, null, null, PostSort.LATEST, 0, 10).content(),
-                () -> postService.findAll(viewer, "FREE", null, PostSort.LATEST, 0, 10).content(),
-                () -> postService.findAll(viewer, null, "글", PostSort.LATEST, 0, 10).content(),
-                () -> postService.findAll(viewer, "FREE", "글", PostSort.LATEST, 0, 10).content(),
+                () -> postService.findAll(viewer, null, null, null, PostSort.LATEST, 0, 10).content(),
+                () -> postService.findAll(viewer, "FREE", null, null, PostSort.LATEST, 0, 10).content(),
+                () -> postService.findAll(viewer, null, "글", null, PostSort.LATEST, 0, 10).content(),
+                () -> postService.findAll(viewer, "FREE", "글", null, PostSort.LATEST, 0, 10).content(),
                 () -> postService.findPopular(viewer, null, PostPeriod.WEEK, 10),
                 () -> postService.findPopular(viewer, "FREE", PostPeriod.WEEK, 10),
                 () -> postService.findByMember(viewer, writer.getId(), 0, 10).posts().content(),

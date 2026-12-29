@@ -28,6 +28,15 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             """;
 
     /**
+     * tag가 붙은 글만 남긴다(docs/59). null이면 거르지 않는다. PostTag.normalize를 거친 값으로 준다.
+     * PostgreSQL이 null 파라미터의 타입을 알 수 있게 cast한다.
+     */
+    String HAS_TAG = """
+             and (cast(:tag as String) is null
+                  or exists (select 1 from PostTag t where t.post.id = p.id and t.name = :tag))
+            """;
+
+    /**
      * 이 글들에 로그인한 내가 좋아요를 눌렀는지·스크랩했는지(docs/46·50). 글마다 한 줄이고, 두 값을 한 쿼리로 읽어 글 수와 무관하게
      * 한 번만 읽는다.
      */
@@ -43,14 +52,17 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     /** 한 게시판의 글(docs/23). 신고로 숨긴 글은 빠진다(docs/33). 관리자만 쓰는 게시판(공지)이면 서비스가 viewerEmail을 null로 넘겨 차단과 무관하게 보인다(docs/30). */
     @EntityGraph(attributePaths = {"member", "board"})
-    @Query("select p from Post p where p.board.id = :boardId and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER)
+    @Query("select p from Post p where p.board.id = :boardId and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER
+            + HAS_TAG)
     Page<Post> findByBoardId(@Param("boardId") Long boardId, @Param("viewerEmail") String viewerEmail,
-                             Pageable pageable);
+                             @Param("tag") String tag, Pageable pageable);
 
     /** board 없이 조회한 전체 목록. 관리자만 쓰는 게시판(공지)의 글과 신고로 숨긴 글(docs/33)은 빠진다(docs/23). */
     @EntityGraph(attributePaths = {"member", "board"})
-    @Query("select p from Post p where p.board.adminOnly = false and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER)
-    Page<Post> findByBoardAdminOnlyFalse(@Param("viewerEmail") String viewerEmail, Pageable pageable);
+    @Query("select p from Post p where p.board.adminOnly = false and p.hiddenAt is null and " + NOT_BLOCKED_BY_VIEWER
+            + HAS_TAG)
+    Page<Post> findByBoardAdminOnlyFalse(@Param("viewerEmail") String viewerEmail, @Param("tag") String tag,
+                                         Pageable pageable);
 
     /** 내 글은 게시판과 무관하게 모두. 신고로 숨긴 글도 나온다(docs/33). */
     @EntityGraph(attributePaths = {"member", "board"})
@@ -174,9 +186,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             where p.board.id = :boardId and p.hiddenAt is null
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
-            """ + "and " + NOT_BLOCKED_BY_VIEWER)
+            """ + "and " + NOT_BLOCKED_BY_VIEWER + HAS_TAG)
     Page<Post> searchInBoard(@Param("boardId") Long boardId, @Param("keyword") String keyword,
-                             @Param("viewerEmail") String viewerEmail, Pageable pageable);
+                             @Param("viewerEmail") String viewerEmail, @Param("tag") String tag,
+                             Pageable pageable);
 
     /** searchInBoard와 같은 조건으로 전체 목록에서 찾는다. 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). */
     @EntityGraph(attributePaths = {"member", "board"})
@@ -185,7 +198,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             where p.board.adminOnly = false and p.hiddenAt is null
               and (lower(p.title) like lower(concat('%', :keyword, '%')) escape '!'
                    or lower(cast(p.content as String)) like lower(concat('%', :keyword, '%')) escape '!')
-            """ + "and " + NOT_BLOCKED_BY_VIEWER)
+            """ + "and " + NOT_BLOCKED_BY_VIEWER + HAS_TAG)
     Page<Post> search(@Param("keyword") String keyword, @Param("viewerEmail") String viewerEmail,
-                      Pageable pageable);
+                      @Param("tag") String tag, Pageable pageable);
 }

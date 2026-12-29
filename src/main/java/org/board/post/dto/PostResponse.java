@@ -9,10 +9,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * hidden은 신고로 숨겨졌는지(docs/33). 작성자 본인·관리자가 아니면 제목·본문을 가리고 첨부(docs/42)도 비운다.
+ * hidden은 신고로 숨겨졌는지(docs/33). 작성자 본인·관리자가 아니면 제목·본문을 가리고 첨부(docs/42)·태그(docs/59)도 비운다.
  * liked·bookmarked는 로그인한 내가 좋아요·스크랩했는지이고, 로그인하지 않았으면 false다(docs/44).
  * editedAt은 제목·본문을 마지막으로 고친 시각이고 고친 적 없으면 null이다. 숨긴 글도 그대로 보여 준다(docs/49).
- * attachments는 올린 순. poll은 투표가 없으면 null이고, 숨긴 글을 가릴 때도 null이다(docs/54).
+ * tags는 붙인 순(docs/59), attachments는 올린 순. poll은 투표가 없으면 null이고, 숨긴 글을 가릴 때도 null이다(docs/54).
  */
 public record PostResponse(
         Long id,
@@ -31,6 +31,7 @@ public record PostResponse(
         boolean hidden,
         boolean liked,
         boolean bookmarked,
+        List<String> tags,
         List<AttachmentResponse> attachments,
         PollResponse poll
 ) {
@@ -38,16 +39,17 @@ public record PostResponse(
     public static final String HIDDEN_CONTENT = "신고로 숨겨진 글입니다.";
 
     /** 글 작성 응답. 새 글이라 좋아요·스크랩이 없다. */
-    public static PostResponse from(Post post, List<AttachmentResponse> attachments, PollResponse poll) {
-        return from(post, false, false, false, attachments, poll);
+    public static PostResponse from(Post post, List<String> tags, List<AttachmentResponse> attachments,
+                                    PollResponse poll) {
+        return from(post, false, false, false, tags, attachments, poll);
     }
 
     /**
-     * mask면 신고로 숨긴 글의 제목·본문·첨부·투표를 가린다(docs/33). 숨기지 않은 글이면 무시한다.
+     * mask면 신고로 숨긴 글의 제목·본문·첨부·투표·태그를 가린다(docs/33). 숨기지 않은 글이면 무시한다.
      * 가려도 liked·bookmarked는 그대로 보여 준다(docs/44).
      */
     public static PostResponse from(Post post, boolean mask, boolean liked, boolean bookmarked,
-                                    List<AttachmentResponse> attachments, PollResponse poll) {
+                                    List<String> tags, List<AttachmentResponse> attachments, PollResponse poll) {
         boolean hide = mask && post.isHidden();
         return new PostResponse(
                 post.getId(),
@@ -66,6 +68,7 @@ public record PostResponse(
                 post.isHidden(),
                 liked,
                 bookmarked,
+                hide ? List.of() : tags,
                 hide ? List.of() : attachments,
                 hide ? null : poll
         );

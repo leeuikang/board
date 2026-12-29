@@ -93,19 +93,19 @@ class PostListLikedServiceTest {
         postService.like(OTHER, othersLike);
         flushAndClear();
 
-        assertThat(liked(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content()))
+        assertThat(liked(postService.findAll(READER, null, null, null, PostSort.LATEST, 0, 10).content()))
                 .containsExactly(liked);
-        assertThat(liked(postService.findAll(READER, "FREE", null, PostSort.LATEST, 0, 10).content()))
+        assertThat(liked(postService.findAll(READER, "FREE", null, null, PostSort.LATEST, 0, 10).content()))
                 .containsExactly(liked);
-        assertThat(liked(postService.findAll(READER, null, "글", PostSort.LATEST, 0, 10).content()))
+        assertThat(liked(postService.findAll(READER, null, "글", null, PostSort.LATEST, 0, 10).content()))
                 .containsExactly(liked);
-        assertThat(liked(postService.findAll(READER, "FREE", "글", PostSort.LATEST, 0, 10).content()))
+        assertThat(liked(postService.findAll(READER, "FREE", "글", null, PostSort.LATEST, 0, 10).content()))
                 .containsExactly(liked);
         assertThat(liked(postService.findPopular(READER, null, PostPeriod.WEEK, 10))).containsExactly(liked);
         assertThat(liked(postService.findPopular(READER, "FREE", PostPeriod.WEEK, 10))).containsExactly(liked);
         assertThat(liked(postService.findByMember(READER, writer.getId(), 0, 10).posts().content()))
                 .containsExactly(liked);
-        assertThat(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(READER, null, null, null, PostSort.LATEST, 0, 10).content())
                 .extracting(PostSummaryResponse::id).contains(plain);
     }
 
@@ -165,9 +165,9 @@ class PostListLikedServiceTest {
         postService.like(READER, id);
         flushAndClear();
 
-        assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(null, null, null, null, PostSort.LATEST, 0, 10).content())
                 .hasSize(1).noneMatch(PostSummaryResponse::liked);
-        assertThat(postService.findAll(null, "FREE", "글", PostSort.LATEST, 0, 10).content())
+        assertThat(postService.findAll(null, "FREE", "글", null, PostSort.LATEST, 0, 10).content())
                 .hasSize(1).noneMatch(PostSummaryResponse::liked);
         assertThat(postService.findPopular(null, null, PostPeriod.WEEK, 10)).hasSize(1).noneMatch(PostSummaryResponse::liked);
         assertThat(postService.findByMember(null, writer.getId(), 0, 10).posts().content())
@@ -180,8 +180,8 @@ class PostListLikedServiceTest {
         Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
         // 각 목록의 liked 값(PostService의 목록과 내 스크랩 목록)
         List<Supplier<List<Boolean>>> lists = List.of(
-                () -> likedFlags(postService.findAll(READER, null, null, PostSort.LATEST, 0, 10).content()),
-                () -> likedFlags(postService.findAll(READER, "FREE", "글", PostSort.LATEST, 0, 10).content()),
+                () -> likedFlags(postService.findAll(READER, null, null, null, PostSort.LATEST, 0, 10).content()),
+                () -> likedFlags(postService.findAll(READER, "FREE", "글", null, PostSort.LATEST, 0, 10).content()),
                 () -> likedFlags(postService.findPopular(READER, null, PostPeriod.WEEK, 10)),
                 () -> likedFlags(postService.findPopular(READER, "FREE", PostPeriod.WEEK, 10)),
                 () -> likedFlags(postService.findByMember(READER, writer.getId(), 0, 10).posts().content()),

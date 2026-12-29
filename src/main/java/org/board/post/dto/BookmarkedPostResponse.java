@@ -4,6 +4,7 @@ import org.board.board.dto.BoardResponse;
 import org.board.post.domain.Bookmark;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 내 스크랩 목록의 한 줄: 글 요약(PostSummaryResponse와 같은 필드)과 스크랩한 시각, 내가 좋아요를 눌렀는지(docs/46).
@@ -23,14 +24,15 @@ public record BookmarkedPostResponse(
         LocalDateTime updatedAt,
         LocalDateTime editedAt,
         LocalDateTime bookmarkedAt,
-        boolean liked
+        boolean liked,
+        List<String> tags
 ) {
 
-    public static BookmarkedPostResponse from(Bookmark bookmark, boolean liked) {
-        PostSummaryResponse post = PostSummaryResponse.from(bookmark.getPost(), liked, true);
+    public static BookmarkedPostResponse from(Bookmark bookmark, boolean liked, List<String> tags) {
+        PostSummaryResponse post = PostSummaryResponse.from(bookmark.getPost(), liked, true, tags);
         return new BookmarkedPostResponse(post.id(), post.board(), post.title(), post.author(), post.authorId(),
                 post.authorImageUrl(),
                 post.likeCount(), post.commentCount(), post.viewCount(), post.createdAt(), post.updatedAt(),
-                post.editedAt(), bookmark.getCreatedAt(), post.liked());
+                post.editedAt(), bookmark.getCreatedAt(), post.liked(), post.tags());
     }
 }

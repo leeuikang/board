@@ -21,6 +21,7 @@ import org.board.post.domain.PostLike;
 import org.board.post.domain.PostPeriod;
 import org.board.post.domain.PostRevision;
 import org.board.post.domain.PostSort;
+import org.board.post.domain.PostTag;
 import org.board.post.dto.MemberPostsResponse;
 import org.board.post.dto.PostCreateRequest;
 import org.board.post.dto.PostResponse;
@@ -31,6 +32,7 @@ import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.board.post.repository.PostRevisionRepository;
+import org.board.post.repository.PostTagRepository;
 import org.board.post.repository.ViewerReaction;
 import org.board.report.repository.PostReportRepository;
 import org.springframework.data.domain.Page;
@@ -67,6 +69,7 @@ public class PostService {
     private final AttachmentService attachmentService;
     private final PostReportRepository postReportRepository;
     private final PollService pollService;
+    private final PostTagRepository postTagRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -75,7 +78,8 @@ public class PostService {
                        ViewCountDeduplicator viewCountDeduplicator,
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
                        AdminAuditLogService adminAuditLogService, AttachmentService attachmentService,
-                       PostReportRepository postReportRepository, PollService pollService) {
+                       PostReportRepository postReportRepository, PollService pollService,
+                       PostTagRepository postTagRepository) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -90,6 +94,7 @@ public class PostService {
         this.attachmentService = attachmentService;
         this.postReportRepository = postReportRepository;
         this.pollService = pollService;
+        this.postTagRepository = postTagRepository;
     }
 
     @Transactional
@@ -108,31 +113,38 @@ public class PostService {
         if (request.attachmentIds() != null) { // 회원 → 게시판 다음에 첨부를 잠근다(docs/42)
             attachmentService.replace(post, member, request.attachmentIds());
         }
+        if (request.tags() != null) {
+            replaceTags(post, request.tags());
+        }
         PollResponse poll = pollService.create(post, request.poll());
         writeRateLimiter.record(WriteRateLimiter.Target.POST, member);
-        return PostResponse.from(post, attachmentService.findByPost(post.getId()), poll);
+        return PostResponse.from(post, postTagRepository.findNamesByPostId(post.getId()),
+                attachmentService.findByPost(post.getId()), poll);
     }
 
     /**
      * board가 없거나 비어 있으면 전체 게시판의 글이고, 관리자만 쓰는 게시판(공지)의 글은 빠진다(docs/23). 없는 게시판은 400.
      * 로그인했으면(viewerEmail) 차단한 회원의 글을 뺀다. 공지 게시판의 글은 차단과 무관하게 보인다(docs/30).
+     * tag가 있으면 그 태그가 붙은 글만이고, 없는 태그면 빈 페이지다(docs/59).
      */
     public PageResponse<PostSummaryResponse> findAll(String viewerEmail, String boardCode, String keyword,
-                                                     PostSort sort, int page, int size) {
+                                                     String tag, PostSort sort, int page, int size) {
         PageRequest pageable = PageRequest.of(page, size, sort.toSort());
         boolean hasKeyword = keyword != null && !keyword.isBlank();
+        String filterTag = tag == null || tag.isBlank() ? null : PostTag.normalize(tag);
         Page<Post> posts;
         if (boardCode == null || boardCode.isBlank()) { // keyword처럼 빈 값(board=)은 조건 없음
-            posts = hasKeyword ? postRepository.search(escapeLike(keyword.strip()), viewerEmail, pageable)
-                    : postRepository.findByBoardAdminOnlyFalse(viewerEmail, pageable);
+            posts = hasKeyword ? postRepository.search(escapeLike(keyword.strip()), viewerEmail, filterTag, pageable)
+                    : postRepository.findByBoardAdminOnlyFalse(viewerEmail, filterTag, pageable);
         } else {
             Board board = boardRepository.findByCode(boardCode)
                     .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_BOARD));
             // 공지 게시판의 글은 차단과 무관하게 보인다. 쿼리에 OR를 두지 않으려고 차단 조건을 끈다(docs/30)
             String filterBy = board.isAdminOnly() ? null : viewerEmail;
             posts = hasKeyword
-                    ? postRepository.searchInBoard(board.getId(), escapeLike(keyword.strip()), filterBy, pageable)
-                    : postRepository.findByBoardId(board.getId(), filterBy, pageable);
+                    ? postRepository.searchInBoard(board.getId(), escapeLike(keyword.strip()), filterBy, filterTag,
+                            pageable)
+                    : postRepository.findByBoardId(board.getId(), filterBy, filterTag, pageable);
         }
         return toPageResponse(posts, viewerEmail);
     }
@@ -159,18 +171,25 @@ public class PostService {
 
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts, String viewerEmail) {
         Map<Long, ViewerReaction> reactions = viewerReactions(viewerEmail, posts.getContent());
-        return PageResponse.from(posts.map(p -> toSummary(p, reactions)));
+        Map<Long, List<String>> tags = tagsOf(posts.getContent());
+        return PageResponse.from(posts.map(p -> toSummary(p, reactions, tags)));
     }
 
     private List<PostSummaryResponse> toSummaries(List<Post> posts, String viewerEmail) {
         Map<Long, ViewerReaction> reactions = viewerReactions(viewerEmail, posts);
-        return posts.stream().map(p -> toSummary(p, reactions)).toList();
+        Map<Long, List<String>> tags = tagsOf(posts);
+        return posts.stream().map(p -> toSummary(p, reactions, tags)).toList();
     }
 
-    private static PostSummaryResponse toSummary(Post post, Map<Long, ViewerReaction> reactions) {
+    private static PostSummaryResponse toSummary(Post post, Map<Long, ViewerReaction> reactions,
+                                                 Map<Long, List<String>> tags) {
         ViewerReaction reaction = reactions.get(post.getId());
         return PostSummaryResponse.from(post, reaction != null && reaction.liked(),
-                reaction != null && reaction.bookmarked());
+                reaction != null && reaction.bookmarked(), tags.getOrDefault(post.getId(), List.of()));
+    }
+
+    private Map<Long, List<String>> tagsOf(List<Post> posts) {
+        return postTagRepository.findNamesByPostIds(posts.stream().map(Post::getId).toList());
     }
 
     /**
@@ -187,7 +206,7 @@ public class PostService {
     }
 
     /** LIKE 와일드카드(%, _)가 검색어의 일부로 취급되도록 '!'로 이스케이프한다. */
-    private static String escapeLike(String keyword) {
+    static String escapeLike(String keyword) {
         return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
@@ -232,7 +251,8 @@ public class PostService {
                 && postLikeRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
         boolean bookmarked = viewerEmail != null
                 && bookmarkRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
-        return PostResponse.from(post, !canSee, liked, bookmarked, attachmentService.findByPost(post.getId()),
+        return PostResponse.from(post, !canSee, liked, bookmarked,
+                postTagRepository.findNamesByPostId(post.getId()), attachmentService.findByPost(post.getId()),
                 canSee ? pollService.findByPost(post.getId(), viewerEmail) : null);
     }
 
@@ -258,6 +278,9 @@ public class PostService {
         if (request.attachmentIds() != null) {
             attachmentService.replace(post, member, request.attachmentIds());
         }
+        if (request.tags() != null) { // 첨부처럼 수정 이력·속도 제한과 무관하다(docs/59)
+            replaceTags(post, request.tags());
+        }
         boolean edited = !request.title().equals(post.getTitle()) || !request.content().equals(post.getContent());
         if (edited) {
             writeRateLimiter.checkAllowed(WriteRateLimiter.Target.POST_EDIT, member);
@@ -268,8 +291,19 @@ public class PostService {
         postRepository.flush(); // 응답에 갱신된 updatedAt을 담기 위해 auditing을 먼저 반영
         // 작성자 = 요청한 본인. 내가 좋아요·스크랩했는지를 담는다(docs/44)
         return PostResponse.from(post, false, postLikeRepository.existsByPostIdAndMemberId(id, member.getId()),
-                bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()), attachmentService.findByPost(id),
+                bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()),
+                postTagRepository.findNamesByPostId(id), attachmentService.findByPost(id),
                 pollService.findByPost(id, email));
+    }
+
+    /** 새 글이거나 글을 잠근 채로 부른다. 정리하면 같아지는 태그는 처음 것만 남긴다(docs/59). */
+    private void replaceTags(Post post, List<String> tags) {
+        List<String> names = tags.stream().map(PostTag::normalize).distinct().toList();
+        if (names.equals(postTagRepository.findNamesByPostId(post.getId()))) {
+            return;
+        }
+        postTagRepository.deleteByPostId(post.getId());
+        postTagRepository.saveAll(names.stream().map(name -> new PostTag(post, name)).toList());
     }
 
     /**

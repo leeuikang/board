@@ -164,7 +164,7 @@ class ReportAutoHideServiceTest {
     }
 
     private List<Long> listIds(String viewerEmail) {
-        return postService.findAll(viewerEmail, null, null, PostSort.LATEST, 0, 10).content().stream()
+        return postService.findAll(viewerEmail, null, null, null, PostSort.LATEST, 0, 10).content().stream()
                 .map(PostSummaryResponse::id).toList();
     }
 
@@ -188,16 +188,16 @@ class ReportAutoHideServiceTest {
         // 작성자 본인·관리자에게도 공개 목록에서는 빠진다
         for (String email : new String[]{null, VIEWER, WRITER, ADMIN}) {
             assertThat(listIds(email)).containsExactly(other);
-            assertThat(postService.findAll(email, "FREE", null, PostSort.LATEST, 0, 10).content())
+            assertThat(postService.findAll(email, "FREE", null, null, PostSort.LATEST, 0, 10).content())
                     .extracting(PostSummaryResponse::id).containsExactly(other);
-            assertThat(postService.findAll(email, null, "글", PostSort.LATEST, 0, 10).content())
+            assertThat(postService.findAll(email, null, "글", null, PostSort.LATEST, 0, 10).content())
                     .extracting(PostSummaryResponse::id).containsExactly(other);
-            assertThat(postService.findAll(email, "FREE", "글", PostSort.LATEST, 0, 10).content())
+            assertThat(postService.findAll(email, "FREE", "글", null, PostSort.LATEST, 0, 10).content())
                     .extracting(PostSummaryResponse::id).containsExactly(other);
             assertThat(postService.findByMember(email, writer.getId(), 0, 10).posts().content())
                     .extracting(PostSummaryResponse::id).containsExactly(other);
         }
-        assertThat(postService.findAll(null, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
+        assertThat(postService.findAll(null, null, null, null, PostSort.LATEST, 0, 10).totalElements()).isEqualTo(1);
         assertThat(postService.findNotices(null, 3)).isEmpty();
         assertThat(bookmarkService.findMine(VIEWER, 0, 10).content()).isEmpty();
 
@@ -392,10 +392,10 @@ class ReportAutoHideServiceTest {
         flushAndClear();
 
         List<Supplier<Object>> lists = List.of(
-                () -> postService.findAll(VIEWER, null, null, PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, "FREE", null, PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, null, "글", PostSort.LATEST, 0, 10),
-                () -> postService.findAll(VIEWER, "FREE", "글", PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, null, null, null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, "FREE", null, null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, null, "글", null, PostSort.LATEST, 0, 10),
+                () -> postService.findAll(VIEWER, "FREE", "글", null, PostSort.LATEST, 0, 10),
                 () -> postService.findByMember(VIEWER, writer.getId(), 0, 10),
                 () -> postService.findNotices(null, 3),
                 () -> postService.findMine(WRITER, 0, 10),
