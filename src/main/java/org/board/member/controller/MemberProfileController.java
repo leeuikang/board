@@ -3,9 +3,14 @@ package org.board.member.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.board.global.config.ApiErrors;
 import org.board.global.exception.ErrorCode;
 import org.board.member.dto.MemberProfileResponse;
+import org.board.member.dto.MemberSearchResponse;
 import org.board.member.dto.ProfileImageFile;
 import org.board.member.dto.ProfileImageResponse;
 import org.board.member.service.MemberProfileService;
@@ -26,8 +31,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 import java.time.Duration;
+import java.util.List;
 
-/** 공개 프로필과 프로필 이미지(docs/53). */
+/** 공개 프로필과 프로필 이미지(docs/53), 회원 검색(docs/58). */
 @Tag(name = "회원")
 @RestController
 @RequestMapping("/api/members")
@@ -37,6 +43,18 @@ public class MemberProfileController {
 
     public MemberProfileController(MemberProfileService memberProfileService) {
         this.memberProfileService = memberProfileService;
+    }
+
+    @Operation(summary = "회원 검색 (닉네임)", description = "멘션의 mentionIds와 쪽지의 recipientId에 쓸 id를 찾는다. "
+            + "닉네임이 똑같은 회원, 앞부분이 같은 회원, 나머지 순. 나와 내가 차단한 회원은 나오지 않는다.")
+    @GetMapping
+    public List<MemberSearchResponse> search(
+            Principal principal,
+            @RequestParam(required = false) @NotBlank(message = "검색어는 필수입니다.")
+            @Size(max = 20, message = "20자 이하여야 합니다.") String q,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 20, message = "20 이하여야 합니다.") int size) {
+        return memberProfileService.search(principal.getName(), q, size);
     }
 
     @Operation(summary = "회원 프로필", description = "id는 글·댓글 응답의 authorId. 없는 회원·탈퇴한 회원은 404.")
