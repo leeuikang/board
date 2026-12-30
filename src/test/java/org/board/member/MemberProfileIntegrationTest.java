@@ -140,7 +140,7 @@ class MemberProfileIntegrationTest {
         suspend(user);
 
         profile(user.id()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(8))
+                .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$.id").value(user.id()))
                 .andExpect(jsonPath("$.nickname").value("회원"))
                 .andExpect(jsonPath("$.bio").value("안녕하세요"))

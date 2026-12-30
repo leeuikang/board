@@ -7,6 +7,7 @@ import org.board.member.domain.Member;
 import org.board.member.domain.MemberBlock;
 import org.board.member.dto.BlockedMemberResponse;
 import org.board.member.repository.MemberBlockRepository;
+import org.board.member.repository.MemberFollowRepository;
 import org.board.member.repository.MemberRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -23,10 +24,13 @@ public class MemberBlockService {
 
     private final MemberBlockRepository memberBlockRepository;
     private final MemberRepository memberRepository;
+    private final MemberFollowRepository memberFollowRepository;
 
-    public MemberBlockService(MemberBlockRepository memberBlockRepository, MemberRepository memberRepository) {
+    public MemberBlockService(MemberBlockRepository memberBlockRepository, MemberRepository memberRepository,
+                              MemberFollowRepository memberFollowRepository) {
         this.memberBlockRepository = memberBlockRepository;
         this.memberRepository = memberRepository;
+        this.memberFollowRepository = memberFollowRepository;
     }
 
     /**
@@ -47,6 +51,7 @@ public class MemberBlockService {
             throw new BusinessException(ErrorCode.BLOCK_LIMIT_EXCEEDED);
         }
         memberBlockRepository.save(new MemberBlock(blocker, target));
+        memberFollowRepository.deleteByFollowerIdAndFollowedId(blocker.getId(), targetId); // 내 팔로우도 지운다(docs/60)
     }
 
     /** 차단하지 않았으면 아무 일도 하지 않는다(멱등). */

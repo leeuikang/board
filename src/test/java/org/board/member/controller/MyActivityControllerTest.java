@@ -70,6 +70,23 @@ class MyActivityControllerTest {
     }
 
     @Test
+    void 팔로우한_회원의_글은_200과_페이지를_반환하고_범위를_벗어나면_400이다() throws Exception {
+        given(postService.findByFollower("user@test.com", 0, 10)).willReturn(new PageResponse<>(List.of(), 0, 10, 0, 0));
+
+        mockMvc.perform(get("/api/members/me/following/posts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/members/me/following/posts").param("page", "-1")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/members/me/following/posts").param("size", "101")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithAnonymousUser
+    void 팔로우한_회원의_글은_로그인_없이_요청하면_401을_반환한다() throws Exception {
+        mockMvc.perform(get("/api/members/me/following/posts")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 내_댓글_목록은_200과_게시글_제목을_포함한_페이지를_반환한다() throws Exception {
         MyCommentResponse comment = new MyCommentResponse(
                 7L, 3L, null, "글 제목", "댓글", false, 0, LocalDateTime.now(), LocalDateTime.now(), LocalDateTime.of(2026, 1, 2, 3, 4, 5));

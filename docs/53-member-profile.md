@@ -11,7 +11,7 @@
 | 프로필 이미지 받기 | GET | /api/members/{id}/profile-image | 200 + 파일 | 404 없는 회원·탈퇴한 회원·이미지 없음 |
 | 프로필 초기화 (관리자) 🔒 | DELETE | /api/admin/members/{id}/profile | 204 | 401, 403 관리자 아님, 404 |
 
-프로필 응답: `{id, nickname, bio, profileImageUrl, joinedAt, postCount, commentCount, blocked}`. 이메일·정지 여부·역할은 넣지 않습니다.
+프로필 응답: `{id, nickname, bio, profileImageUrl, joinedAt, postCount, commentCount, blocked}`. 이메일·정지 여부·역할은 넣지 않습니다. (60 이후) `commentCount` 뒤에 팔로워 수 `followerCount`, `blocked` 뒤에 내가 팔로우했는지 `followed`가 들어갑니다([60](60-member-follow.md)).
 
 ## 규칙
 
