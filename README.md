@@ -7,7 +7,7 @@ Spring Boot 게시판 프로젝트.
 
 ## 진행 상황
 
-57 / 59 단계 완료
+57 / 61 단계 완료
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
@@ -70,6 +70,8 @@ Spring Boot 게시판 프로젝트.
 | 57 | [쪽지 신고](docs/57-message-report.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 58 | [회원 검색](docs/58-member-search.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
 | 59 | [태그](docs/59-post-tag.md) | ✅ 완료 (PostgreSQL 확인은 11과 함께) |
+| 60 | [팔로우](docs/60-member-follow.md) | ⬜ 예정 |
+| 61 | [글 구독 알림](docs/61-post-subscription.md) | ⬜ 예정 |
 
 ## 구현된 API
 
