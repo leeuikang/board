@@ -169,6 +169,12 @@ public class PostService {
                 toPageResponse(postRepository.findByMemberId(memberId, viewerEmail, pageable), viewerEmail));
     }
 
+    /** 팔로우한 회원의 글(docs/60), 최신순. 공지도 나오고 신고로 숨긴 글은 빠진다. 팔로우한 회원이 없으면 빈 페이지다. */
+    public PageResponse<PostSummaryResponse> findByFollower(String email, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return toPageResponse(postRepository.findByFollower(email, pageable), email);
+    }
+
     private PageResponse<PostSummaryResponse> toPageResponse(Page<Post> posts, String viewerEmail) {
         Map<Long, ViewerReaction> reactions = viewerReactions(viewerEmail, posts.getContent());
         Map<Long, List<String>> tags = tagsOf(posts.getContent());

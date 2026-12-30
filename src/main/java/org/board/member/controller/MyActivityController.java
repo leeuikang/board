@@ -49,6 +49,17 @@ public class MyActivityController {
         return postService.findMine(principal.getName(), page, size);
     }
 
+    @Operation(summary = "팔로우한 회원의 글 (최신순, 공지 포함)")
+    @GetMapping("/following/posts")
+    public PageResponse<PostSummaryResponse> followingPosts(
+            Principal principal,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "0 이상이어야 합니다.")
+            @Max(value = 10_000_000, message = "10000000 이하여야 합니다.") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "1 이상이어야 합니다.")
+            @Max(value = 100, message = "100 이하여야 합니다.") int size) {
+        return postService.findByFollower(principal.getName(), page, size);
+    }
+
     @Operation(summary = "내 댓글 목록")
     @GetMapping("/comments")
     public PageResponse<MyCommentResponse> myComments(

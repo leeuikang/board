@@ -22,6 +22,7 @@ import org.board.member.dto.PasswordChangeRequest;
 import org.board.member.dto.RoleChangeRequest;
 import org.board.member.dto.SuspendedMemberResponse;
 import org.board.member.repository.MemberBlockRepository;
+import org.board.member.repository.MemberFollowRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.member.repository.MemberTokenRepository;
 import org.board.member.repository.RefreshTokenRepository;
@@ -79,6 +80,7 @@ public class MemberService {
     private final MessageRepository messageRepository;
     private final SocialAccountRepository socialAccountRepository;
     private final MemberTokenRepository memberTokenRepository;
+    private final MemberFollowRepository memberFollowRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -92,7 +94,8 @@ public class MemberService {
                          NotificationSettingRepository notificationSettingRepository,
                          AdminAuditLogService adminAuditLogService, ImageFiles imageFiles,
                          MessageRepository messageRepository, SocialAccountRepository socialAccountRepository,
-                         MemberTokenRepository memberTokenRepository) {
+                         MemberTokenRepository memberTokenRepository,
+                         MemberFollowRepository memberFollowRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -114,6 +117,7 @@ public class MemberService {
         this.messageRepository = messageRepository;
         this.socialAccountRepository = socialAccountRepository;
         this.memberTokenRepository = memberTokenRepository;
+        this.memberFollowRepository = memberFollowRepository;
     }
 
     @Transactional
@@ -224,6 +228,9 @@ public class MemberService {
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
         notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
+        // 내가 한 팔로우와 나를 대상으로 한 팔로우 모두(docs/60). id 순으로 먼저 잠가 동시 탈퇴끼리 교착하지 않는다
+        memberFollowRepository.lockAllByMemberId(member.getId());
+        memberFollowRepository.deleteAllByMemberId(member.getId());
         emptyMessageBoxes(member.getId()); // 상대의 쪽지함에는 "탈퇴한 회원"으로 남는다(docs/55)
         socialAccountRepository.deleteByMemberId(member.getId()); // 같은 소셜 계정으로 다시 가입할 수 있다(docs/56)
         if (member.getProfileImageName() != null) {

@@ -82,6 +82,19 @@ public interface PostRepository extends JpaRepository<Post, Long> {
                               Pageable pageable);
 
     /**
+     * 팔로우한 회원의 글(docs/60). 회원 글 목록(27)처럼 공지도 나온다. 신고로 숨긴 글(33)은 빠진다. 차단하면 팔로우가 지워지므로
+     * 차단 조건은 없다. 팔로우와 탈퇴가 겹쳐 남은 행으로 탈퇴한 회원의 글이 나오지 않게 한다.
+     */
+    @EntityGraph(attributePaths = {"member", "board"})
+    @Query("""
+            select p from Post p
+            where p.hiddenAt is null and p.member.withdrawnAt is null
+              and exists (select 1 from MemberFollow f
+                          where f.follower.email = :followerEmail and f.followed.id = p.member.id)
+            """)
+    Page<Post> findByFollower(@Param("followerEmail") String followerEmail, Pageable pageable);
+
+    /**
      * 인기 글(docs/34): since 뒤에 작성되고 좋아요가 있는 글. 전체 목록(23)처럼 공지 게시판의 글·숨긴 글(33)·차단한 회원의 글(30)은
      * 빠진다. 정렬·개수는 Pageable로 준다.
      */

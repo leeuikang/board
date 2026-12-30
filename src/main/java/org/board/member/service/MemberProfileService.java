@@ -14,6 +14,7 @@ import org.board.member.dto.MemberSearchResponse;
 import org.board.member.dto.ProfileImageFile;
 import org.board.member.dto.ProfileImageResponse;
 import org.board.member.repository.MemberBlockRepository;
+import org.board.member.repository.MemberFollowRepository;
 import org.board.member.repository.MemberRepository;
 import org.board.post.repository.PostRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,7 @@ public class MemberProfileService {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final MemberBlockRepository memberBlockRepository;
+    private final MemberFollowRepository memberFollowRepository;
     private final WriteRateLimiter writeRateLimiter;
     private final AdminAuditLogService adminAuditLogService;
     private final AttachmentStorage storage;
@@ -47,6 +49,7 @@ public class MemberProfileService {
 
     public MemberProfileService(MemberRepository memberRepository, PostRepository postRepository,
                                 CommentRepository commentRepository, MemberBlockRepository memberBlockRepository,
+                                MemberFollowRepository memberFollowRepository,
                                 WriteRateLimiter writeRateLimiter, AdminAuditLogService adminAuditLogService,
                                 AttachmentStorage storage, ImageFiles imageFiles,
                                 @Value("${board.profile-image.max-file-size}") DataSize maxFileSize) {
@@ -54,6 +57,7 @@ public class MemberProfileService {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.memberBlockRepository = memberBlockRepository;
+        this.memberFollowRepository = memberFollowRepository;
         this.writeRateLimiter = writeRateLimiter;
         this.adminAuditLogService = adminAuditLogService;
         this.storage = storage;
@@ -66,8 +70,11 @@ public class MemberProfileService {
         Member member = checkNotWithdrawn(memberRepository.findById(id));
         boolean blocked = viewerEmail != null
                 && !memberBlockRepository.findBlockedIdsAmong(viewerEmail, List.of(id)).isEmpty();
+        boolean followed = viewerEmail != null
+                && memberFollowRepository.existsByFollowerEmailAndFollowedId(viewerEmail, id);
         return MemberProfileResponse.from(member, postRepository.countVisibleByMemberId(id),
-                commentRepository.countVisibleByMemberId(id), blocked);
+                commentRepository.countVisibleByMemberId(id), memberFollowRepository.countByFollowedId(id), blocked,
+                followed);
     }
 
     /** 닉네임으로 회원을 찾는다(docs/58). 멘션·쪽지에 쓸 id를 얻는 자동완성용이라 앞의 size명만 준다. */
