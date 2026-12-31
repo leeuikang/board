@@ -25,9 +25,9 @@ class ApiDocsIntegrationTest {
     /** 컨트롤러의 모든 경로(+ Security 필터가 처리하는 로그아웃). JWT 모드 전용인 /api/auth/refresh는 세션 모드라 없다. */
     private static final String[] PATHS = {
             "/api/members", "/api/members/me", "/api/members/me/password",
-            "/api/members/me/posts", "/api/members/me/comments", "/api/members/me/bookmarks",
+            "/api/members/me/posts", "/api/members/me/comments", "/api/members/me/bookmarks", "/api/members/me/subscriptions",
             "/api/auth/login", "/api/auth/logout",
-            "/api/posts", "/api/posts/{id}", "/api/posts/{id}/likes", "/api/posts/{id}/bookmarks", "/api/posts/{id}/revisions",
+            "/api/posts", "/api/posts/{id}", "/api/posts/{id}/likes", "/api/posts/{id}/bookmarks", "/api/posts/{id}/subscription", "/api/posts/{id}/revisions",
             "/api/posts/{postId}/comments", "/api/posts/{postId}/reports",
             "/api/comments/{id}", "/api/comments/{id}/replies", "/api/comments/{commentId}/reports",
             "/api/admin/members/role", "/api/admin/reports", "/api/admin/reports/comments",
