@@ -34,6 +34,7 @@ import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostDraftRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
+import org.board.post.repository.PostSubscriptionRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -81,6 +82,7 @@ public class MemberService {
     private final SocialAccountRepository socialAccountRepository;
     private final MemberTokenRepository memberTokenRepository;
     private final MemberFollowRepository memberFollowRepository;
+    private final PostSubscriptionRepository postSubscriptionRepository;
 
     public MemberService(MemberRepository memberRepository, PostRepository postRepository,
                          PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -95,7 +97,8 @@ public class MemberService {
                          AdminAuditLogService adminAuditLogService, ImageFiles imageFiles,
                          MessageRepository messageRepository, SocialAccountRepository socialAccountRepository,
                          MemberTokenRepository memberTokenRepository,
-                         MemberFollowRepository memberFollowRepository) {
+                         MemberFollowRepository memberFollowRepository,
+                         PostSubscriptionRepository postSubscriptionRepository) {
         this.memberRepository = memberRepository;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -118,6 +121,7 @@ public class MemberService {
         this.socialAccountRepository = socialAccountRepository;
         this.memberTokenRepository = memberTokenRepository;
         this.memberFollowRepository = memberFollowRepository;
+        this.postSubscriptionRepository = postSubscriptionRepository;
     }
 
     @Transactional
@@ -196,7 +200,7 @@ public class MemberService {
     }
 
     /**
-     * 탈퇴: 본인의 좋아요·스크랩은 지우고, 글·댓글은 남긴 채 작성자를 "탈퇴한 회원"으로 바꾼다.
+     * 탈퇴: 본인의 좋아요·스크랩·구독은 지우고, 글·댓글은 남긴 채 작성자를 "탈퇴한 회원"으로 바꾼다.
      * 좋아요를 지우기 전에 해당 글을 잠가(00의 "동시 요청 처리") 같은 글의 삭제·다른 요청과 겹쳐도 안전하게 한다.
      */
     @Transactional
@@ -226,6 +230,8 @@ public class MemberService {
         bookmarkRepository.deleteByMemberId(member.getId());
         postDraftRepository.deleteByMemberId(member.getId()); // 임시 글(docs/35)
         notificationRepository.deleteByRecipientId(member.getId()); // 받은 알림만. 내가 행동해 남이 받은 알림은 둔다(docs/22)
+        // 글 구독(docs/61). 글 삭제의 연쇄 삭제(테이블을 만든 순서)와 같게 알림 다음에 지워, PostgreSQL에서 글 삭제와 교착하지 않는다
+        postSubscriptionRepository.deleteByMemberId(member.getId());
         notificationSettingRepository.deleteByMemberId(member.getId()); // 알림 설정(docs/39)
         memberBlockRepository.deleteAllByMemberId(member.getId()); // 내가 한 차단과 나를 대상으로 한 차단 모두(docs/30)
         // 내가 한 팔로우와 나를 대상으로 한 팔로우 모두(docs/60). id 순으로 먼저 잠가 동시 탈퇴끼리 교착하지 않는다

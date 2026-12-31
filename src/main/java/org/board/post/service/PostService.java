@@ -32,6 +32,7 @@ import org.board.post.repository.BookmarkRepository;
 import org.board.post.repository.PostLikeRepository;
 import org.board.post.repository.PostRepository;
 import org.board.post.repository.PostRevisionRepository;
+import org.board.post.repository.PostSubscriptionRepository;
 import org.board.post.repository.PostTagRepository;
 import org.board.post.repository.ViewerReaction;
 import org.board.report.repository.PostReportRepository;
@@ -70,6 +71,7 @@ public class PostService {
     private final PostReportRepository postReportRepository;
     private final PollService pollService;
     private final PostTagRepository postTagRepository;
+    private final PostSubscriptionRepository postSubscriptionRepository;
 
     public PostService(PostRepository postRepository, MemberRepository memberRepository,
                        PostLikeRepository postLikeRepository, BookmarkRepository bookmarkRepository,
@@ -79,7 +81,8 @@ public class PostService {
                        PostRevisionRepository postRevisionRepository, MentionNotifier mentionNotifier,
                        AdminAuditLogService adminAuditLogService, AttachmentService attachmentService,
                        PostReportRepository postReportRepository, PollService pollService,
-                       PostTagRepository postTagRepository) {
+                       PostTagRepository postTagRepository,
+                       PostSubscriptionRepository postSubscriptionRepository) {
         this.postRepository = postRepository;
         this.memberRepository = memberRepository;
         this.postLikeRepository = postLikeRepository;
@@ -95,6 +98,7 @@ public class PostService {
         this.postReportRepository = postReportRepository;
         this.pollService = pollService;
         this.postTagRepository = postTagRepository;
+        this.postSubscriptionRepository = postSubscriptionRepository;
     }
 
     @Transactional
@@ -248,7 +252,7 @@ public class PostService {
     /**
      * 신고로 숨긴 글(docs/33)은 작성자 본인과 관리자에게만 그대로 보이고, 다른 사람에게는 제목·본문을 가린다.
      * 관리자 여부는 숨긴 글을 남이 볼 때만 DB의 현재 역할로 읽는다(docs/13).
-     * 로그인했으면 내가 좋아요·스크랩했는지를 담는다. 가려도 그대로다(docs/44).
+     * 로그인했으면 내가 좋아요·스크랩·구독했는지를 담는다. 가려도 그대로다(docs/44·61).
      */
     private PostResponse toResponse(Post post, String viewerEmail) {
         boolean canSee = !post.isHidden() || viewerEmail != null && (post.isWrittenBy(viewerEmail)
@@ -257,7 +261,9 @@ public class PostService {
                 && postLikeRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
         boolean bookmarked = viewerEmail != null
                 && bookmarkRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
-        return PostResponse.from(post, !canSee, liked, bookmarked,
+        boolean subscribed = viewerEmail != null
+                && postSubscriptionRepository.existsByPostIdAndMemberEmail(post.getId(), viewerEmail);
+        return PostResponse.from(post, !canSee, liked, bookmarked, subscribed,
                 postTagRepository.findNamesByPostId(post.getId()), attachmentService.findByPost(post.getId()),
                 canSee ? pollService.findByPost(post.getId(), viewerEmail) : null);
     }
@@ -298,6 +304,7 @@ public class PostService {
         // 작성자 = 요청한 본인. 내가 좋아요·스크랩했는지를 담는다(docs/44)
         return PostResponse.from(post, false, postLikeRepository.existsByPostIdAndMemberId(id, member.getId()),
                 bookmarkRepository.existsByPostIdAndMemberId(id, member.getId()),
+                false, // 내 글은 구독할 수 없다(docs/61)
                 postTagRepository.findNamesByPostId(id), attachmentService.findByPost(id),
                 pollService.findByPost(id, email));
     }

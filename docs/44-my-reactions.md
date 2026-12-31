@@ -29,7 +29,7 @@
 
 구현하면서 정한 것:
 
-- **필드 위치:** 글 응답은 `hidden` 뒤, `attachments` 앞에 `liked`·`bookmarked`를 둡니다. 댓글·답글 응답은 `likeCount` 바로 뒤에 `liked`를 둡니다. (59 이후) 글 응답의 `bookmarked`와 `attachments` 사이에 `tags`가 들어갑니다([59](59-post-tag.md)).
+- **필드 위치:** 글 응답은 `hidden` 뒤, `attachments` 앞에 `liked`·`bookmarked`를 둡니다. 댓글·답글 응답은 `likeCount` 바로 뒤에 `liked`를 둡니다. (59 이후) 글 응답의 `bookmarked`와 `attachments` 사이에 `tags`가 들어갑니다([59](59-post-tag.md)). (61 이후) `bookmarked` 바로 뒤에 `subscribed`가 들어갑니다([61](61-post-subscription.md)).
 - **글 상세:** 로그인한 이메일로 좋아요·스크랩 행이 있는지 각각 읽습니다(`existsByPostIdAndMemberEmail`). 회원 행을 따로 읽지 않습니다. 임시 글 게시(35)는 글 작성과 같은 응답이라 `false`입니다.
 - **댓글 목록:** 최상위 댓글과 미리 보여 주는 답글을 합친 id로 한 번 읽습니다(`CommentLikeRepository.findLikedCommentIds`). 로그인하지 않았거나 댓글이 없으면 읽지 않습니다.
 - **수정 응답:** 작성자 = 요청한 본인이라 잠근 회원 id로 읽습니다(글은 좋아요·스크랩, 댓글은 좋아요).

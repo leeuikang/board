@@ -105,6 +105,7 @@ public class CommentService {
         postRepository.addCommentCount(post.getId(), 1); // 글을 잠근 채라 댓글 수가 어긋나지 않는다
         Long notifiedId = notify(comment, request.parentId());
         mentionNotifier.notifyFromComment(comment, request.mentionIds(), notifiedId);
+        notifySubscribers(comment, post, request.mentionIds());
         writeRateLimiter.record(WriteRateLimiter.Target.COMMENT, member);
         return CommentResponse.from(comment, false); // 새 댓글이라 좋아요가 없다(docs/44)
     }
@@ -129,6 +130,17 @@ public class CommentService {
         }
         notificationRepository.save(new Notification(recipient, type, comment));
         return recipient.getId();
+    }
+
+    /**
+     * 글 구독자에게 알린다(docs/61). 글 작성자의 COMMENT처럼 최상위 댓글만 알리고, 내용을 볼 수 없는 숨긴 글(docs/33)이면 알리지 않는다.
+     * 이 댓글에서 멘션된 회원은 멘션 알림을 꺼서 받지 않았어도 빼, 한 댓글에 알림이 하나를 넘지 않는다.
+     */
+    private void notifySubscribers(Comment comment, Post post, List<Long> mentionIds) {
+        if (comment.getParent() != null || post.isHidden()) {
+            return;
+        }
+        notificationRepository.insertForSubscribers(comment.getId(), mentionIds == null ? List.of() : mentionIds);
     }
 
     /**

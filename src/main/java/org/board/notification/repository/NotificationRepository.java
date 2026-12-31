@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -18,6 +19,29 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Page<Notification> findByRecipientId(Long recipientId, Pageable pageable);
 
     long countByRecipientIdAndReadAtIsNull(Long recipientId);
+
+    /**
+     * 새 최상위 댓글을 그 글의 구독자들에게 알린다(docs/61). 구독자 수와 무관하게 쿼리 한 번이다. 시각은 댓글의 작성 시각을 쓴다
+     * (JPQL insert는 auditing을 거치지 않음). 댓글을 쓴 본인·이 댓글에서 멘션된 회원(mentionedIds)·쓴 사람을 차단한 회원·
+     * 이 종류를 끈 회원·이 글의 안 읽은 구독 알림이 이미 있는 회원은 뺀다. 탈퇴한 회원은 구독이 지워져 있고, 글 작성자는 구독할 수 없다.
+     * 글을 잠근 채 부르므로 같은 글의 안 읽은 구독 알림이 두 개 생기지 않는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            insert into Notification (recipient, type, post, comment, actor, createdAt, updatedAt)
+            select s.member, org.board.notification.domain.NotificationType.SUBSCRIBED_COMMENT,
+                   c.post, c, c.member, c.createdAt, c.createdAt
+            from PostSubscription s join Comment c on c.post.id = s.post.id
+            where c.id = :commentId and s.member.id <> c.member.id and s.member.id not in :mentionedIds
+              and not exists (select 1 from MemberBlock b
+                              where b.blocker.id = s.member.id and b.blocked.id = c.member.id)
+              and not exists (select 1 from NotificationSetting t where t.member.id = s.member.id
+                              and t.type = org.board.notification.domain.NotificationType.SUBSCRIBED_COMMENT)
+              and not exists (select 1 from Notification n
+                              where n.recipient.id = s.member.id and n.post.id = c.post.id and n.readAt is null
+                              and n.type = org.board.notification.domain.NotificationType.SUBSCRIBED_COMMENT)
+            """)
+    int insertForSubscribers(@Param("commentId") Long commentId, @Param("mentionedIds") Collection<Long> mentionedIds);
 
     /**
      * 내 알림 하나를 읽음으로. 이미 읽었으면 처음 읽은 시각을 그대로 둔다. 바뀐 행 수가 0이면 없거나 남의 알림이다.

@@ -39,6 +39,6 @@
 ## 구현 메모
 
 - **한 쿼리:** `PostRepository.findViewerReactions(email, postIds)`가 페이지의 글마다 `(postId, liked, bookmarked)` 한 줄(`ViewerReaction`)을 돌려줍니다. 두 값은 `post_like`·`bookmark`에 대한 `case when exists (...)`이고, 두 테이블 모두 `(post_id, member_id)` unique 제약이 인덱스를 겸합니다. 글을 기준으로 읽으므로 두 저장소 어느 쪽에도 속하지 않아 `PostRepository`에 둡니다.
-- **쓰는 곳:** 46의 `liked`를 읽던 `PostService`의 목록 변환(목록·검색·인기 글·회원 글·내 글·고정 공지)이 이 쿼리로 바뀌었습니다. 로그인하지 않았거나 목록이 비면 읽지 않습니다. (60 이후) 팔로우한 회원의 글 목록도 같은 변환을 써서 `liked`·`bookmarked`가 들어갑니다([60](60-member-follow.md)).
+- **쓰는 곳:** 46의 `liked`를 읽던 `PostService`의 목록 변환(목록·검색·인기 글·회원 글·내 글·고정 공지)이 이 쿼리로 바뀌었습니다. 로그인하지 않았거나 목록이 비면 읽지 않습니다. (60 이후) 팔로우한 회원의 글 목록도 같은 변환을 써서 `liked`·`bookmarked`가 들어갑니다([60](60-member-follow.md)). (61 이후) 내 구독 목록도 이 쿼리로 `liked`·`bookmarked`를 읽습니다([61](61-post-subscription.md)).
 - **쿼리 수:** 로그인한 목록 조회는 46과 같이 비로그인보다 한 번 많습니다. 그래서 30의 쿼리 수 테스트(`BlockedContentServiceTest`)의 "하나 많음"은 그대로이고 주석만 고쳤습니다.
 - **내 스크랩 목록:** 응답은 그대로이고(`bookmarked` 없음), `liked`는 지금처럼 `PostLikeRepository.findLikedPostIds`로 읽습니다.
